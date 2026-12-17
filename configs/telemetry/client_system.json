@@ -1,0 +1,14 @@
+{
+  "description": "Which optional client_system fields the website collects, from the list in TELEMETRY.md in the service repo. client is always website. Sent in every event and, as X-Client-System, on every API call.",
+  "client": "website",
+  "collect": [
+    "device_type",
+    "os",
+    "os_version",
+    "browser",
+    "browser_version",
+    "language",
+    "screen_width",
+    "screen_height"
+  ]
+}

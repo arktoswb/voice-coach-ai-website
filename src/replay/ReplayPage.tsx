@@ -1,0 +1,315 @@
+// /replay: plays one session's events like a video. The frame in the middle is the
+// app itself in replay mode, at the size of the device the session ran on, its state
+// rebuilt from the events up to the playback position; the list beside it is the
+// events, the current one marked. The page calls no service: the session and the data
+// it needs are passed in, by a file or by the analytics dashboard (messages.ts).
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { replayActions, AppContext, type AppContextValue } from "../app/AppContext";
+import { AppView } from "../app/AppView";
+import { initialState, type AppState } from "../app/state";
+import { replayApi } from "../core/api";
+import { config } from "../core/config";
+import { text } from "../core/text";
+import { NextIcon, PreviousIcon } from "../shell/icons";
+import { replayTelemetry } from "../telemetry/telemetry";
+import { themeById } from "../theme/themes";
+import { startOf, statesOf } from "./fold";
+import { dataMissing, parseReplayInput, type DataNeeds, type ReplayInput } from "./input";
+import { useReplayMessages } from "./messages";
+import { buildTimeline, indexAt, type EventRecord, type Timeline } from "./records";
+import { settingsForSession, type SettingsByUser } from "./settings";
+import { useReplayClock } from "./useReplayClock";
+
+const settings = config["system/replay.json"];
+const START = initialState(themeById(null).id);
+
+function clock(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+export function ReplayPage() {
+  const [input, setInput] = useState<Loaded | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fail = (reason: string) => setError(text("replay.load_failed", { reason }));
+
+  const load = (given: ReplayInput) => {
+    const timeline = buildTimeline(given.records, settings.max_gap_ms);
+    setInput({
+      timeline,
+      userSettings: settingsForSession(timeline.records, given.data.users),
+      missing: dataMissing(given),
+    });
+    setError(null);
+  };
+  useReplayMessages(load, fail);
+
+  const openFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      load(parseReplayInput(JSON.parse(await file.text())));
+    } catch (e) {
+      fail(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const missing = input?.missing.users ?? [];
+  return (
+    <div className="replay">
+      <header className="replay-bar">
+        <h1 className="replay-title">{text("replay.title")}</h1>
+        {input && <SessionInfo record={input.timeline.records[0]} />}
+        <label className="replay-open">
+          {text("replay.open_file")}
+          <input type="file" accept="application/json,.json" onChange={(e) => void openFile(e)} />
+        </label>
+      </header>
+      {error && <p className="replay-error">{error}</p>}
+      {missing.length > 0 && (
+        <p className="replay-missing">
+          {text("replay.missing_data", {
+            missing: missing.map((id) => text("replay.missing_user", { user_id: id })).join(", "),
+          })}
+        </p>
+      )}
+      {input ? (
+        <Player key={input.timeline.times.join()} timeline={input.timeline} userSettings={input.userSettings} />
+      ) : (
+        !error && <p className="replay-empty">{text("replay.empty")}</p>
+      )}
+    </div>
+  );
+}
+
+interface Loaded {
+  timeline: Timeline;
+  userSettings: SettingsByUser;
+  missing: DataNeeds;
+}
+
+function SessionInfo({ record }: { record: EventRecord | undefined }) {
+  if (!record) return null;
+  const system = record.client_system ?? {};
+  const parts = [
+    record.session_id,
+    record.client_version && `v${record.client_version}`,
+    [system.device_type, system.os, system.browser].filter(Boolean).join(" "),
+  ].filter(Boolean);
+  return <span className="replay-session">{parts.join(" · ")}</span>;
+}
+
+type DeviceType = keyof (typeof settings)["frames"];
+
+/** The device the session ran on, from its first event that says, else desktop. */
+function deviceTypeOf(timeline: Timeline): DeviceType {
+  for (const record of timeline.records) {
+    const type = record.client_system?.device_type;
+    if (typeof type === "string" && type in settings.frames) return type as DeviceType;
+  }
+  return "desktop";
+}
+
+/**
+ * The app at the recorded device's size, scaled down to the room it has, so the layout
+ * is the one the user saw: desktop for a desktop session, narrow for a phone.
+ */
+function DeviceFrame({ deviceType, children }: { deviceType: DeviceType; children: ReactNode }) {
+  const frame = settings.frames[deviceType];
+  const roomRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const room = roomRef.current;
+    if (!room) return;
+    const fit = () => {
+      const { width, height } = room.getBoundingClientRect();
+      if (width > 0 && height > 0) setScale(Math.min(1, width / frame.width, height / frame.height));
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(room);
+    return () => observer.disconnect();
+  }, [frame.width, frame.height]);
+  return (
+    <div ref={roomRef} className="replay-room">
+      <div
+        className={`replay-device replay-device--${deviceType}`}
+        style={{ width: frame.width * scale, height: frame.height * scale }}
+      >
+        <div
+          className="replay-device-screen"
+          style={{ width: frame.width, height: frame.height, transform: `scale(${scale})` }}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Player({ timeline, userSettings }: { timeline: Timeline; userSettings: SettingsByUser }) {
+  const [speed, setSpeed] = useState(settings.default_speed);
+  const { position, playing, seek, toggle, pause } = useReplayClock(timeline.duration, speed);
+  const start = useMemo(() => startOf(timeline.records, START, userSettings), [timeline, userSettings]);
+  const states = useMemo(() => statesOf(timeline.records, START, userSettings), [timeline, userSettings]);
+  const index = indexAt(timeline, position);
+
+  // A toast shows for as long as it did live, then the state goes on without it.
+  let state: AppState = index >= 0 ? states[index] : start;
+  const toast = state.toast;
+  if (toast && position - timeline.positions[toast.id] > config["system/shell.json"].error_toast_ms)
+    state = { ...state, toast: null };
+
+  const value: AppContextValue = {
+    mode: "replay",
+    state,
+    actions: replayActions,
+    api: replayApi,
+    telemetry: replayTelemetry,
+  };
+
+  const jump = (to: number) => {
+    const target = Math.max(0, Math.min(timeline.records.length - 1, to));
+    seek(timeline.positions[target]);
+  };
+
+  // Space plays and pauses; the arrows step from event to event.
+  const keys = useRef({ toggle, jump, index });
+  useLayoutEffect(() => {
+    keys.current = { toggle, jump, index };
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+      const k = keys.current;
+      if (event.key === " ") k.toggle();
+      else if (event.key === "ArrowRight") k.jump(k.index + 1);
+      else if (event.key === "ArrowLeft") k.jump(k.index - 1);
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className="replay-main">
+      <section className="replay-stage">
+        <DeviceFrame deviceType={deviceTypeOf(timeline)}>
+          <AppContext.Provider value={value}>
+            <AppView />
+          </AppContext.Provider>
+        </DeviceFrame>
+        <div className="replay-controls">
+          <button
+            type="button"
+            className="replay-btn"
+            onClick={() => jump(index - 1)}
+            aria-label={text("replay.previous_event")}
+          >
+            <PreviousIcon />
+          </button>
+          <button type="button" className="replay-btn replay-btn--play" onClick={toggle}>
+            {playing ? text("replay.pause") : text("replay.play")}
+          </button>
+          <button
+            type="button"
+            className="replay-btn"
+            onClick={() => jump(index + 1)}
+            aria-label={text("replay.next_event")}
+          >
+            <NextIcon />
+          </button>
+          <input
+            className="replay-scrub"
+            type="range"
+            min={0}
+            max={timeline.duration}
+            step={1}
+            value={position}
+            onChange={(e) => {
+              pause();
+              seek(Number(e.target.value));
+            }}
+          />
+          <span className="replay-time">
+            {clock(position)} / {clock(timeline.duration)}
+          </span>
+          <select
+            className="replay-speed"
+            aria-label={text("replay.speed")}
+            value={speed}
+            onChange={(e) => setSpeed(Number(e.target.value))}
+          >
+            {settings.speeds.map((s) => (
+              <option key={s} value={s}>
+                {s}x
+              </option>
+            ))}
+          </select>
+        </div>
+        <p className="replay-note">{text("replay.not_replayed")}</p>
+      </section>
+      <EventList timeline={timeline} current={index} onPick={jump} />
+    </div>
+  );
+}
+
+function EventList({
+  timeline,
+  current,
+  onPick,
+}: {
+  timeline: Timeline;
+  current: number;
+  onPick: (index: number) => void;
+}) {
+  const currentRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    currentRef.current?.scrollIntoView({ block: "nearest" });
+  }, [current]);
+  const start = timeline.times[0] ?? 0;
+  return (
+    <aside className="replay-events">
+      <h2 className="replay-events-title">
+        {text("replay.events")} ({timeline.records.length})
+      </h2>
+      <ol className="replay-event-list">
+        {timeline.records.map((record, i) => {
+          const before = record.state_before?.screen?.toString();
+          const after = record.state_after?.screen?.toString();
+          const data = Object.entries(record.event_data ?? {});
+          return (
+            <li key={record.event_id} ref={i === current ? currentRef : undefined}>
+              <button
+                type="button"
+                className={`replay-event${i === current ? " replay-event--current" : ""}${i > current ? " replay-event--future" : ""}`}
+                onClick={() => onPick(i)}
+              >
+                <span className="replay-event-time">+{clock(timeline.times[i] - start)}</span>
+                <span
+                  className={`replay-event-name replay-event-name--${record.emitter === "server" ? "server" : "client"}`}
+                >
+                  {record.event}
+                </span>
+                {(before || after) && (
+                  <span className="replay-event-screens">
+                    {before && after && before !== after
+                      ? text("replay.screen_change", { before, after })
+                      : (after ?? before)}
+                  </span>
+                )}
+                {data.length > 0 && (
+                  <span className="replay-event-data">
+                    {data.map(([key, value]) => `${key}: ${String(value)}`).join(", ")}
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </aside>
+  );
+}

@@ -1,0 +1,276 @@
+[
+  {
+    "emitter": "website",
+    "client_system": {
+      "client": "website",
+      "device_type": "desktop",
+      "os": "macos",
+      "browser": "chrome"
+    },
+    "client_version": "0.1.0",
+    "api_version": "0.1.0",
+    "session_id": "s_demo",
+    "event_id": "00000000-0000-4000-8000-000000000001",
+    "event": "app_opened",
+    "time_server": "2026-12-07T10:00:00.000Z",
+    "time_user": "2026-12-07T10:00:00.000+01:00",
+    "user_id": null,
+    "state_after": {
+      "screen": "login"
+    },
+    "event_data": {
+      "restored": false
+    }
+  },
+  {
+    "emitter": "server",
+    "client_system": {
+      "client": "website",
+      "device_type": "desktop",
+      "os": "macos",
+      "browser": "chrome"
+    },
+    "client_version": "0.1.0",
+    "api_version": "0.1.0",
+    "session_id": "s_demo",
+    "event_id": "00000000-0000-4000-8000-000000000002",
+    "event": "user_logged_in",
+    "time_server": "2026-12-07T10:00:04.200Z",
+    "time_user": "2026-12-07T10:00:04.200+01:00",
+    "user_id": "1",
+    "event_data": {}
+  },
+  {
+    "emitter": "website",
+    "client_system": {
+      "client": "website",
+      "device_type": "desktop",
+      "os": "macos",
+      "browser": "chrome"
+    },
+    "client_version": "0.1.0",
+    "api_version": "0.1.0",
+    "session_id": "s_demo",
+    "event_id": "00000000-0000-4000-8000-000000000003",
+    "event": "screen_viewed",
+    "time_server": "2026-12-07T10:00:04.500Z",
+    "time_user": "2026-12-07T10:00:04.500+01:00",
+    "user_id": "1",
+    "state_before": {
+      "screen": "login"
+    },
+    "state_after": {
+      "screen": "artifact_list",
+      "artifact_count": 2
+    }
+  },
+  {
+    "emitter": "website",
+    "client_system": {
+      "client": "website",
+      "device_type": "desktop",
+      "os": "macos",
+      "browser": "chrome"
+    },
+    "client_version": "0.1.0",
+    "api_version": "0.1.0",
+    "session_id": "s_demo",
+    "event_id": "00000000-0000-4000-8000-000000000004",
+    "event": "screen_viewed",
+    "time_server": "2026-12-07T10:00:09.000Z",
+    "time_user": "2026-12-07T10:00:09.000+01:00",
+    "user_id": "1",
+    "state_before": {
+      "screen": "artifact_list",
+      "artifact_count": 2
+    },
+    "state_after": {
+      "screen": "settings",
+      "theme": "black",
+      "voice_id": "Leda"
+    }
+  },
+  {
+    "emitter": "server",
+    "client_system": {
+      "client": "website",
+      "device_type": "desktop",
+      "os": "macos",
+      "browser": "chrome"
+    },
+    "client_version": "0.1.0",
+    "api_version": "0.1.0",
+    "session_id": "s_demo",
+    "event_id": "00000000-0000-4000-8000-000000000005",
+    "event": "settings_changed",
+    "time_server": "2026-12-07T10:00:11.000Z",
+    "time_user": "2026-12-07T10:00:11.000+01:00",
+    "user_id": "1",
+    "event_data": {
+      "theme_before": "black",
+      "theme_after": "cyberpunk",
+      "voice_id_before": "Leda",
+      "voice_id_after": "Leda"
+    }
+  },
+  {
+    "emitter": "website",
+    "client_system": {
+      "client": "website",
+      "device_type": "desktop",
+      "os": "macos",
+      "browser": "chrome"
+    },
+    "client_version": "0.1.0",
+    "api_version": "0.1.0",
+    "session_id": "s_demo",
+    "event_id": "00000000-0000-4000-8000-000000000006",
+    "event": "screen_viewed",
+    "time_server": "2026-12-07T10:00:13.000Z",
+    "time_user": "2026-12-07T10:00:13.000+01:00",
+    "user_id": "1",
+    "state_before": {
+      "screen": "settings",
+      "theme": "cyberpunk",
+      "voice_id": "Leda"
+    },
+    "state_after": {
+      "screen": "artifact_list",
+      "artifact_count": 2
+    }
+  },
+  {
+    "emitter": "website",
+    "client_system": {
+      "client": "website",
+      "device_type": "desktop",
+      "os": "macos",
+      "browser": "chrome"
+    },
+    "client_version": "0.1.0",
+    "api_version": "0.1.0",
+    "session_id": "s_demo",
+    "event_id": "00000000-0000-4000-8000-000000000007",
+    "event": "client_error",
+    "time_server": "2026-12-07T10:02:40.000Z",
+    "time_user": "2026-12-07T10:02:40.000+01:00",
+    "user_id": "1",
+    "state_before": {
+      "screen": "artifact_list",
+      "artifact_count": 2
+    },
+    "event_data": {
+      "error_code": "network",
+      "error_message": "Could not reach the service."
+    }
+  },
+  {
+    "emitter": "website",
+    "client_system": {
+      "client": "website",
+      "device_type": "desktop",
+      "os": "macos",
+      "browser": "chrome"
+    },
+    "client_version": "0.1.0",
+    "api_version": "0.1.0",
+    "session_id": "s_demo",
+    "event_id": "00000000-0000-4000-8000-000000000008",
+    "event": "player_started",
+    "time_server": "2026-12-07T10:02:45.000Z",
+    "time_user": "2026-12-07T10:02:45.000+01:00",
+    "user_id": "1",
+    "state_before": {
+      "screen": "artifact",
+      "artifact_id": "7",
+      "step_count": 3,
+      "ai_can_read": true,
+      "shuffle": false,
+      "random": false,
+      "repeat": false
+    },
+    "state_after": {
+      "screen": "player",
+      "artifact_id": "7",
+      "step_count": 3,
+      "step_index": 0,
+      "player_state": "playing",
+      "shuffle": false,
+      "random": false,
+      "repeat": false
+    },
+    "event_data": {
+      "artifact_id": "7",
+      "step_count": 3
+    }
+  },
+  {
+    "emitter": "website",
+    "client_system": {
+      "client": "website",
+      "device_type": "desktop",
+      "os": "macos",
+      "browser": "chrome"
+    },
+    "client_version": "0.1.0",
+    "api_version": "0.1.0",
+    "session_id": "s_demo",
+    "event_id": "00000000-0000-4000-8000-000000000009",
+    "event": "player_command",
+    "time_server": "2026-12-07T10:03:20.000Z",
+    "time_user": "2026-12-07T10:03:20.000+01:00",
+    "user_id": "1",
+    "state_before": {
+      "screen": "player",
+      "artifact_id": "7",
+      "step_index": 0,
+      "player_state": "playing"
+    },
+    "state_after": {
+      "screen": "player",
+      "artifact_id": "7",
+      "step_index": 1,
+      "player_state": "playing"
+    },
+    "event_data": {
+      "artifact_id": "7",
+      "command": "next",
+      "input": "voice",
+      "heard_text": "next"
+    }
+  },
+  {
+    "emitter": "website",
+    "client_system": {
+      "client": "website",
+      "device_type": "desktop",
+      "os": "macos",
+      "browser": "chrome"
+    },
+    "client_version": "0.1.0",
+    "api_version": "0.1.0",
+    "session_id": "s_demo",
+    "event_id": "00000000-0000-4000-8000-000000000010",
+    "event": "player_finished",
+    "time_server": "2026-12-07T10:04:30.000Z",
+    "time_user": "2026-12-07T10:04:30.000+01:00",
+    "user_id": "1",
+    "state_before": {
+      "screen": "player",
+      "artifact_id": "7",
+      "step_index": 2
+    },
+    "state_after": {
+      "screen": "artifact",
+      "artifact_id": "7",
+      "step_count": 3
+    },
+    "event_data": {
+      "artifact_id": "7",
+      "finish_reason": "completed",
+      "duration_ms": 105000,
+      "steps_done": 3,
+      "step_count": 3
+    }
+  }
+]

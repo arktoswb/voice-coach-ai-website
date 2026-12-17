@@ -1,0 +1,59 @@
+{
+  "description": "Text the shell shows, by place. {name} marks a value filled in by code.",
+  "app_title": "Voice Coach",
+  "header": {
+    "open_menu": "Open menu"
+  },
+  "common": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "ok": "OK"
+  },
+  "user_menu": {
+    "title": "Menu"
+  },
+  "theme_picker": {
+    "title": "Pick a theme",
+    "done": "Done"
+  },
+  "licenses": {
+    "title": "Licenses",
+    "intro": "This website is MIT licensed. It bundles these fonts under their own licenses.",
+    "open_license": "Read the license"
+  },
+  "welcome": {
+    "title": "Welcome",
+    "checking": "Connecting to the service...",
+    "connected": "Connected to the service, API version {version}.",
+    "unreachable": "The service is not reachable at {url}. Start it with uv run serve in the service repo.",
+    "retry": "Try again",
+    "next": "Login, artifacts and the coach player come next.",
+    "version_unknown": "The service does not accept API version {version}, which this website is built against. It accepts {accepted}.",
+    "replay": "Service status is not part of a replay."
+  },
+  "errors": {
+    "network": "Could not reach the service.",
+    "unknown": "Something went wrong."
+  },
+  "replay": {
+    "title": "Session replay",
+    "open_file": "Open a session file",
+    "load_failed": "Could not read the session: {reason}",
+    "empty": "Open a session file: its event records, with the data they need, or the records alone.",
+    "play": "Play",
+    "pause": "Pause",
+    "speed": "Speed",
+    "previous_event": "Previous event",
+    "next_event": "Next event",
+    "events": "Events",
+    "not_replayed": "Typing, scrolling and audio are not replayed.",
+    "screen_change": "{before} to {after}",
+    "missing_data": "Not in the session file, so shown in defaults: {missing}.",
+    "missing_user": "settings of user {user_id}"
+  },
+  "placeholder": {
+    "title": "Screen {screen}",
+    "not_built": "This website version has no view of this screen yet. Its recorded state:",
+    "no_fields": "No fields."
+  }
+}

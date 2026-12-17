@@ -1,0 +1,46 @@
+/* The small confirm and acknowledge dialog. */
+.dialog {
+  position: relative;
+  width: 88%;
+  max-width: 420px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--theme-window);
+  color: var(--theme-window-text);
+  opacity: 0;
+  scale: 0.96;
+  transition:
+    opacity var(--overlay-ms) ease-out,
+    scale var(--overlay-ms) ease-out;
+}
+
+.overlay--open .dialog {
+  opacity: 1;
+  scale: 1;
+}
+
+@starting-style {
+  .overlay--open .dialog {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.dialog-title {
+  margin-bottom: 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.dialog-message {
+  font-size: 13px;
+  color: var(--theme-text-80);
+  line-height: 1.45;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}

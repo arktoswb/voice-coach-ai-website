@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { initialState } from "../../src/app/state";
+import { config } from "../../src/core/config";
+import { statesOf } from "../../src/replay/fold";
+import { dataMissing, dataNeeded, parseReplayInput } from "../../src/replay/input";
+import { buildTimeline, indexAt, parseRecords } from "../../src/replay/records";
+import session from "../fixtures/session.json";
+
+const maxGap = config["system/replay.json"].max_gap_ms;
+
+describe("replay timeline", () => {
+  it("orders records by the user's clock and shortens long gaps", () => {
+    const records = parseRecords([...session].reverse());
+    const timeline = buildTimeline(records, maxGap);
+    expect(timeline.records.map((r) => r.event_id)).toEqual(session.map((r) => r.event_id));
+    for (let i = 1; i < timeline.positions.length; i++) {
+      const gap = timeline.positions[i] - timeline.positions[i - 1];
+      expect(gap).toBe(Math.min(timeline.times[i] - timeline.times[i - 1], maxGap));
+    }
+    expect(timeline.duration).toBe(timeline.positions.at(-1));
+  });
+
+  it("finds the record at a position", () => {
+    const timeline = buildTimeline(parseRecords(session), maxGap);
+    expect(indexAt(timeline, -1)).toBe(-1);
+    expect(indexAt(timeline, 0)).toBe(0);
+    expect(indexAt(timeline, timeline.positions[3])).toBe(3);
+    expect(indexAt(timeline, timeline.positions[3] + 0.5)).toBe(3);
+    expect(indexAt(timeline, timeline.duration + 1)).toBe(session.length - 1);
+  });
+
+  it("accepts records wrapped in an object, and refuses anything else", () => {
+    expect(parseRecords({ events: session })).toHaveLength(session.length);
+    expect(() => parseRecords({ nothing: [] })).toThrow();
+    expect(() => parseRecords([{ event: "x" }])).toThrow(/record 0/);
+  });
+});
+
+describe("replay state", () => {
+  const timeline = buildTimeline(parseRecords(session), maxGap);
+  const states = statesOf(timeline.records, initialState("black"));
+  const at = (event: string) => states[timeline.records.findIndex((r) => r.event === event)];
+
+  it("follows the screens", () => {
+    expect(states[0].screen).toEqual({ screen: "login" });
+    expect(at("player_started").screen.screen).toBe("player");
+    expect(states.at(-1)!.screen.screen).toBe("artifact");
+  });
+
+  it("takes the theme the server saved, and the user who logged in", () => {
+    const saved = timeline.records.find((r) => r.event === "settings_changed")!;
+    expect(at("settings_changed").themeId).toBe(saved.event_data!.theme_after);
+    expect(at("user_logged_in").userId).toBe(
+      String(timeline.records.find((r) => r.event === "user_logged_in")!.user_id),
+    );
+  });
+
+  it("shows a client error as a toast", () => {
+    const index = timeline.records.findIndex((r) => r.event === "client_error");
+    expect(states[index].toast).toMatchObject({ id: index, kind: "error" });
+  });
+
+  it("catches up from state_before when an event is missing", () => {
+    const withoutOpen = timeline.records.filter((r) => r.event !== "screen_viewed");
+    const replayed = statesOf(withoutOpen, initialState("black"));
+    const error = withoutOpen.findIndex((r) => r.event === "client_error");
+    expect(replayed[error].screen).toEqual(withoutOpen[error].state_before);
+  });
+});
+
+describe("replay input", () => {
+  it("takes records alone, or records with data", () => {
+    expect(parseReplayInput(session)).toEqual({ records: parseRecords(session), data: {} });
+    const users = { "1": { theme: "x" } };
+    expect(parseReplayInput({ records: session, data: { users } }).data.users).toEqual(users);
+    expect(() => parseReplayInput({ records: session, data: { users: { "1": { theme: 3 } } } })).toThrow(/data/);
+  });
+
+  it("lists what the records need and what the data leaves out", () => {
+    const anonymous = session.map((r) => ({
+      ...r,
+      user_id: "7",
+      event: r.event === "settings_changed" ? "x" : r.event,
+    }));
+    const records = parseRecords(anonymous).map((r) => ({ ...r, state_before: null, state_after: null }));
+    expect(dataNeeded(records)).toEqual({ users: ["7"] });
+    expect(dataMissing({ records, data: {} })).toEqual({ users: ["7"] });
+    expect(dataMissing({ records, data: { users: { "7": {} } } })).toEqual({ users: [] });
+  });
+});

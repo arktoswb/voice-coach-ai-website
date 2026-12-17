@@ -1,0 +1,63 @@
+/* The bar over every screen. Narrow: the menu button on the left, the title in the
+   middle. Desktop: the title on the left, the menu on the right. */
+.header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 64px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--theme-component-10);
+}
+
+.header-title {
+  flex: 1;
+  order: 2;
+  text-align: center;
+  font-size: var(--theme-font-size-title);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-menu {
+  order: 1;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--theme-text);
+}
+
+.header-menu:hover {
+  background: var(--theme-component-08);
+}
+
+/* Keeps the title centered against the menu button. */
+.header-spacer {
+  order: 3;
+  width: 40px;
+  flex-shrink: 0;
+}
+
+@container app (min-width: 720px) {
+  .header {
+    height: 60px;
+    padding: 0 24px;
+  }
+
+  .header-title {
+    order: 1;
+    text-align: left;
+  }
+
+  .header-menu {
+    order: 2;
+  }
+
+  .header-spacer {
+    display: none;
+  }
+}

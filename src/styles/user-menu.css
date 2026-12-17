@@ -1,0 +1,131 @@
+/* The user menu. Narrow: a full screen over the app, opaque, fading in. Desktop: a
+   dropdown under the menu button, closed by a click anywhere else. */
+.user-menu-overlay {
+  z-index: 40;
+}
+
+.user-menu-scrim {
+  position: absolute;
+  inset: 0;
+}
+
+.user-menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  background: var(--theme-bg);
+  opacity: 0;
+  transition:
+    opacity var(--overlay-ms) ease-out,
+    translate var(--overlay-ms) ease-out;
+}
+
+.overlay--open .user-menu {
+  opacity: 1;
+}
+
+@starting-style {
+  .overlay--open .user-menu {
+    opacity: 0;
+  }
+}
+
+.user-menu-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 16px 0 20px;
+}
+
+.user-menu-title {
+  font-size: var(--theme-font-size-title);
+  font-weight: 700;
+}
+
+.user-menu-list {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 16px 0;
+  padding: 6px 0;
+  border: 1px solid var(--theme-component-12);
+  border-radius: 16px;
+  background: var(--theme-window);
+}
+
+.user-menu-row {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--theme-window-text);
+  text-align: left;
+}
+
+.user-menu-row:hover,
+.user-menu-row:active {
+  background: var(--theme-component-08);
+}
+
+.user-menu-row-icon,
+.user-menu-row-chevron {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.user-menu-row-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.user-menu-row-label {
+  flex: 1;
+  margin-left: 12px;
+  font-weight: 600;
+}
+
+.user-menu-row-chevron {
+  color: var(--theme-text-50);
+}
+
+.user-menu-row-chevron svg {
+  width: 16px;
+  height: 16px;
+}
+
+@container app (min-width: 720px) {
+  .user-menu {
+    inset: auto;
+    top: 56px;
+    right: 16px;
+    width: 280px;
+    padding: 0;
+    background: transparent;
+    translate: 0 -6px;
+  }
+
+  .overlay--open .user-menu {
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .overlay--open .user-menu {
+      translate: 0 -6px;
+    }
+  }
+
+  /* A dropdown needs no title or close button: a click outside closes it. */
+  .user-menu-header {
+    display: none;
+  }
+
+  .user-menu-list {
+    margin: 0;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+}

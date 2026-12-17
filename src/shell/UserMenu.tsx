@@ -1,0 +1,69 @@
+import { useRef } from "react";
+import { useApp } from "../app/AppContext";
+import { config } from "../core/config";
+import { text } from "../core/text";
+import { IconButton } from "./Button";
+import { ChevronRightIcon, CloseIcon, DocumentIcon, ThemeIcon } from "./icons";
+import { useModal } from "./useModal";
+import { usePresence } from "./usePresence";
+
+type ItemId = (typeof config)["content/user_menu.json"]["items"][number]["id"];
+
+const ICONS: Record<ItemId, () => React.JSX.Element> = {
+  theme: ThemeIcon,
+  licenses: DocumentIcon,
+};
+
+/**
+ * The user menu, opened from the header: a dropdown on a desktop, a full screen when
+ * narrow. Its rows come from configs/content/user_menu.json.
+ */
+export function UserMenu() {
+  const { state, actions } = useApp();
+  const open = state.overlay === "user_menu";
+  const mounted = usePresence(open);
+  const ref = useRef<HTMLDivElement>(null);
+  useModal(ref, open, actions.closeOverlay);
+  if (!mounted) return null;
+
+  const pick = (id: ItemId) => {
+    switch (id) {
+      case "theme":
+        actions.navigate({ screen: "settings", theme: state.themeId });
+        break;
+      case "licenses":
+        actions.openOverlay("licenses");
+        break;
+    }
+  };
+
+  return (
+    <div className={`overlay user-menu-overlay${open ? " overlay--open" : ""}`}>
+      <div className="user-menu-scrim" onClick={actions.closeOverlay} />
+      <div ref={ref} className="user-menu" role="dialog" aria-modal="true" aria-label={text("user_menu.title")}>
+        <div className="user-menu-header">
+          <h2 className="user-menu-title">{text("user_menu.title")}</h2>
+          <IconButton label={text("common.close")} onClick={actions.closeOverlay}>
+            <CloseIcon />
+          </IconButton>
+        </div>
+        <nav className="user-menu-list">
+          {config["content/user_menu.json"].items.map((item) => {
+            const Icon = ICONS[item.id];
+            return (
+              <button key={item.id} type="button" className="user-menu-row" onClick={() => pick(item.id)}>
+                <span className="user-menu-row-icon">
+                  <Icon />
+                </span>
+                <span className="user-menu-row-label">{item.label}</span>
+                <span className="user-menu-row-chevron">
+                  <ChevronRightIcon />
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </div>
+  );
+}
