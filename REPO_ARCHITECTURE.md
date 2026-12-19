@@ -14,7 +14,7 @@ This repo is the website: the web client of the service, a single page app with 
 - `CLAUDE.md`. Commands, session start and end routine, rules.
 - `REPO_ARCHITECTURE.md`. This file.
 - `package.json`, `package-lock.json`, `.nvmrc`. Dependencies, scripts and the Node version.
-- `tsconfig.json`, `vite.config.ts`, `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `cspell.json`. Tool settings. `vite.config.ts` reads the dev server's host and port from `configs/system/dev_server.json`, the one place outside `src/core/config.ts` that reads a config, since it runs in Node before the app.
+- `tsconfig.json`, `vite.config.ts`, `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `cspell.json`. Tool settings. `vite.config.ts` reads the dev server's host and port from `configs/system/dev_server.json`, and `web_tools/vite.config.ts` the web tools' from `configs/system/web_tools.json`: the only places outside `src/core/config.ts` that read a config, since they run in Node before the app.
 - `index.html`. The page Vite serves and builds from.
 - `configs/`. JSON files that configure the website. All business logic lives here. No loose constants in code. A new feature that can use a config gets one. Every file has a typed model in `src/core/config.ts`, the only code that reads them, and loading fails on a file without a model or a model without a file. Vite bundles them at build time.
   - `versions.json`. The website's own version line: released versions and the version in development, with their changes. The last entry is sent as `X-Client-Version`.
@@ -22,6 +22,7 @@ This repo is the website: the web client of the service, a single page app with 
     - `service.json`. The service's URL, the service API version the website is built against (`X-API-Version`), header names, request timeout.
     - `dev_server.json`. Host and port of `npm run dev` and `npm run preview`.
     - `shell.json`. Overlay transition time, toast times, where the theme is kept before login.
+    - `web_tools.json`. Host and port of `npm run tools`, and the tools its index lists.
     - `replay.json`. Replay speeds, the longest gap replay plays, the frame size of each device type for a session that records no window or screen size, and the window messages and origins the analytics dashboard passes a session by.
   - `content/`. What the website shows.
     - `themes.json`. The color themes, with the same slots and values as the mobile app, the opacities each slot gets as a CSS variable, and each theme's font, font sizes and card shape.
@@ -37,7 +38,7 @@ This repo is the website: the web client of the service, a single page app with 
 - `public/`. Files served as they are.
   - `fonts/`. Bundled font files, each with its license file next to it, such as `ChakraPetch-OFL.txt`.
 - `src/`. Source code: boilerplate that implements the configs.
-  - `main.tsx`. Installs the theme styles, then renders the live app, or the replay page at `/replay`.
+  - `main.tsx`. Installs the theme styles, then renders the live app.
   - `core/`. Code every part uses, with no UI.
     - `config.ts`. The config loader and the typed model of each file.
     - `api.ts`. The service client: sends the version and telemetry headers on every call, turns error answers into `ApiError`. `replayApi` is the client of replay mode, which never calls the service.
@@ -51,9 +52,12 @@ This repo is the website: the web client of the service, a single page app with 
   - `theme/`. `themeCss.ts` turns the themes and fonts configs into CSS classes of variables; `themes.ts` installs them and keeps the theme before login.
   - `shell/`. The patterns every screen is built from: header, user menu, sheet, dialog, toast, buttons, icons, and the hooks that keep an overlay mounted while it closes and make it modal.
   - `screens/`. One file per screen or sheet. A screen draws what the state holds, and loads its data through the data layer, which reads the service live and the passed-in data in replay. `PlaceholderScreen.tsx` shows a screen this version does not draw yet, by its recorded fields.
-  - `replay/`. Replay mode, which calls no service: the input of records and the data they need, and what data a session needs (`input.ts`), the window messages the analytics dashboard passes it by (`messages.ts`), a session's stored records and its timeline (`records.ts`), the state after each record (`fold.ts`), the settings each user plays in, from the session or passed in (`settings.ts`), the playback clock (`useReplayClock.ts`) and the page with the app in a frame of the recorded window size, the controls and the event list (`ReplayPage.tsx`).
+  - `replay/`. How the app is replayed, which calls no service: the input of records and the data they need, and what data a session needs (`input.ts`), a session's stored records and its timeline (`records.ts`), the state after each record (`fold.ts`), the settings each user plays in, from the session or passed in (`settings.ts`). The page that plays it is a web tool, in `web_tools/replay/`.
   - `styles/`. One stylesheet per part of the shell, imported in order by `index.css`. Base rules are the narrow layout; each sheet ends with its desktop rules in `@container app (min-width: 720px)`, which follow the app's width, not the window's, so replay can draw any layout. Colors come only from the `--theme-*` variables, except fixed colors that say why in a comment.
-- `tests/`. Vitest tests, mirroring `src/`. `fixtures/` holds a sample session's stored records, which the replay page can also open. `telemetry/examples.ts` builds a valid example of each event from the catalog.
+- `web_tools/`. Local pages for admins and developers, apart from the website: `npm run tools` serves them at http://127.0.0.1:3001 with their own Vite config (`web_tools/vite.config.ts`), and the website's dev server and build never include them. Each tool is a folder with its `index.html`, `main.tsx` and stylesheet; they import the app from `src/` and draw it, so they always show the real thing. `tools.css` is their shared neutral look, and `main.tsx` the index of tools.
+  - `replay/`. Plays a session like a video: the app in a frame of the recorded window size, the controls and the event list (`ReplayPage.tsx`), the playback clock (`useReplayClock.ts`), and the window messages the analytics dashboard passes a session by (`messages.ts`).
+  - `themes/`. Every value of `configs/content/themes.json` in an editor, drawn at once in the real app (`PreviewApp.tsx`, the app with a stub service and no telemetry), in a specimen of every variable a theme makes, and side by side for all themes (`ThemesPage.tsx`). A draft is checked by the app's own config loader (`draft.ts`); the result is copied or downloaded to replace the file by hand.
+- `tests/`. Vitest tests, mirroring `src/`, and `web_tools/` for the tools. `fixtures/` holds a sample session's stored records, which the replay page can also open. `telemetry/examples.ts` builds a valid example of each event from the catalog.
 - `strategy_docs/`. Decisions and plans.
   - `DECISIONS.md`. Why things are the way they are.
 
@@ -62,7 +66,7 @@ This repo is the website: the web client of the service, a single page app with 
 The app renders from one state (`src/app/state.ts`):
 
 - Live: the user's actions change the state, and each change worth recording is a telemetry event.
-- Replay: a recorded session's events rebuild the state (`src/replay/fold.ts`). The app is inert, the api calls nothing, telemetry sends nothing, and the actions do nothing. The session and the data it needs are passed in, by a file or by the analytics dashboard's window messages; the page calls no service and answers what data a session needs.
+- Replay: a recorded session's events rebuild the state (`src/replay/fold.ts`). The app is inert, the api calls nothing, telemetry sends nothing, and the actions do nothing. The session and the data it needs are passed in to the replay web tool, by a file or by the analytics dashboard's window messages; the page calls no service and answers what data a session needs.
 
 What a screen shows in replay follows one rule for all data: what the session's events show first, else the data as it is now, passed in with the session, else a placeholder. A screen loads its data in both modes through one data layer: live reads the service, replay reads the passed-in data, both in the service's shapes. Components never branch on the mode to change state; they read it only to skip what belongs to a live user, such as moving focus or playing audio. See `strategy_docs/DECISIONS.md`.
 

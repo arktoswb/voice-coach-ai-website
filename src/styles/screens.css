@@ -23,9 +23,11 @@
   background: var(--theme-action-card-fill);
 }
 
-/* Corner brackets: two corners framed in the theme's frame color. */
-.card-frame-corner-brackets .card::before,
-.card-frame-corner-brackets .card::after {
+/* Corner brackets: two corners framed in the theme's frame color. A theme without a
+   frame sets --theme-action-card-frame-on to 0, which makes the lines 0 wide. */
+.card::before,
+.card::after {
+  --frame-width: calc(2px * var(--theme-action-card-frame-on));
   content: "";
   position: absolute;
   width: 18px;
@@ -34,18 +36,18 @@
   pointer-events: none;
 }
 
-.card-frame-corner-brackets .card::before {
+.card::before {
   top: -1px;
   left: -1px;
-  border-top-width: 2px;
-  border-left-width: 2px;
+  border-top-width: var(--frame-width);
+  border-left-width: var(--frame-width);
 }
 
-.card-frame-corner-brackets .card::after {
+.card::after {
   right: -1px;
   bottom: -1px;
-  border-right-width: 2px;
-  border-bottom-width: 2px;
+  border-right-width: var(--frame-width);
+  border-bottom-width: var(--frame-width);
 }
 
 .card--error {

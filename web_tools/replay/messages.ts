@@ -4,8 +4,8 @@
 // not know what to send posts the records alone first, then again with the data.
 
 import { useEffect, useRef } from "react";
-import { config } from "../core/config";
-import { dataNeeded, parseReplayInput, type ReplayInput } from "./input";
+import { config } from "../../src/core/config";
+import { dataNeeded, parseReplayInput, type ReplayInput } from "../../src/replay/input";
 
 const replay = config["system/replay.json"];
 

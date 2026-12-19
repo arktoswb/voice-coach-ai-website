@@ -57,6 +57,8 @@ export function themeVariables(theme: Theme, themes: ThemesConfig, fonts: FontsC
   vars["--theme-action-card-fill"] = resolveColor(theme, card.fill);
   vars["--theme-action-card-frame-color"] =
     card.frame === "none" ? "transparent" : resolveColor(theme, card.frame_color);
+  // 1 draws the frame, 0 hides it: a theme is variables only, and the stylesheet keeps the frame's shape.
+  vars["--theme-action-card-frame-on"] = card.frame === "none" ? "0" : "1";
   return vars;
 }
 
@@ -86,8 +88,7 @@ export function buildThemeCss(themes: ThemesConfig, fonts: FontsConfig): string 
   return rules.join("\n\n");
 }
 
-/** The classes an element wears to show a theme. The card frame is a class of its own,
- * since CSS cannot branch on a variable's value. */
+/** The class an element wears to show a theme. */
 export function themeClass(theme: Theme): string {
-  return `theme-${theme.id} card-frame-${theme.action_card.frame.replace(/_/g, "-")}`;
+  return `theme-${theme.id}`;
 }

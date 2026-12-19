@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { config } from "../../src/core/config";
 import { text } from "../../src/core/text";
-import { ReplayPage } from "../../src/replay/ReplayPage";
+import { ReplayPage } from "../../web_tools/replay/ReplayPage";
 import { allThemes } from "../../src/theme/themes";
 import session from "../fixtures/session.json";
 

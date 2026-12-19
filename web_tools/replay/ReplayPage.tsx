@@ -5,20 +5,20 @@
 // it needs are passed in, by a file or by the analytics dashboard (messages.ts).
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { replayActions, AppContext, type AppContextValue } from "../app/AppContext";
-import { AppView } from "../app/AppView";
-import { initialState, type AppState } from "../app/state";
-import { replayApi } from "../core/api";
-import { config } from "../core/config";
-import { text } from "../core/text";
-import { NextIcon, PreviousIcon } from "../shell/icons";
-import { replayTelemetry } from "../telemetry/telemetry";
-import { themeById } from "../theme/themes";
-import { startOf, statesOf } from "./fold";
-import { dataMissing, parseReplayInput, type DataNeeds, type ReplayInput } from "./input";
+import { replayActions, AppContext, type AppContextValue } from "../../src/app/AppContext";
+import { AppView } from "../../src/app/AppView";
+import { initialState, type AppState } from "../../src/app/state";
+import { replayApi } from "../../src/core/api";
+import { config } from "../../src/core/config";
+import { text } from "../../src/core/text";
+import { NextIcon, PreviousIcon } from "../../src/shell/icons";
+import { replayTelemetry } from "../../src/telemetry/telemetry";
+import { themeById } from "../../src/theme/themes";
+import { startOf, statesOf } from "../../src/replay/fold";
+import { dataMissing, parseReplayInput, type DataNeeds, type ReplayInput } from "../../src/replay/input";
 import { useReplayMessages } from "./messages";
-import { buildTimeline, indexAt, type EventRecord, type Timeline } from "./records";
-import { settingsForSession, type SettingsByUser } from "./settings";
+import { buildTimeline, indexAt, type EventRecord, type Timeline } from "../../src/replay/records";
+import { settingsForSession, type SettingsByUser } from "../../src/replay/settings";
 import { useReplayClock } from "./useReplayClock";
 
 const settings = config["system/replay.json"];
@@ -59,6 +59,9 @@ export function ReplayPage() {
   return (
     <div className="replay">
       <header className="replay-bar">
+        <a className="tools-back" href="../">
+          {text("web_tools.back")}
+        </a>
         <h1 className="replay-title">{text("replay.title")}</h1>
         {input && <SessionInfo record={input.timeline.records[0]} />}
         <label className="replay-open">

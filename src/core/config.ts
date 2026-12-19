@@ -56,6 +56,13 @@ const DevServerSchema = z.object({
   port: z.number().int().positive(),
 });
 
+const WebToolsSchema = z.object({
+  description: z.string(),
+  host: z.string(),
+  port: z.number().int().positive(),
+  tools: z.array(z.enum(["replay", "themes"])).min(1),
+});
+
 const ShellSchema = z.object({
   description: z.string(),
   overlay_transition_ms: z.number().int().nonnegative(),
@@ -271,6 +278,7 @@ export const CONFIG_FILES = {
   "system/dev_server.json": DevServerSchema,
   "system/shell.json": ShellSchema,
   "system/replay.json": ReplaySchema,
+  "system/web_tools.json": WebToolsSchema,
   "content/themes.json": ThemesSchema,
   "content/fonts.json": FontsSchema,
   "content/user_menu.json": UserMenuSchema,

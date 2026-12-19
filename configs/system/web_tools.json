@@ -1,0 +1,6 @@
+{
+  "description": "The local pages in web_tools/, for admins and developers, apart from the website itself: npm run tools serves them on host and port, and the website's build leaves them out. tools lists them in the order the index page shows them; each id is a folder in web_tools/, and its title and description are in configs/content/text.json under web_tools.",
+  "host": "127.0.0.1",
+  "port": 3001,
+  "tools": ["replay", "themes"]
+}

@@ -1,4 +1,4 @@
-// What /replay is given: a session's records and the data they need that the events do
+// What the replay tool is given: a session's records and the data they need that the events do
 // not show, as it is now. Replay calls no service, so this is all it shows. Whoever
 // passes the input, such as the analytics dashboard, asks dataNeeded what to send.
 //

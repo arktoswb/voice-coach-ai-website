@@ -16,7 +16,8 @@ The website is a single page app that Vite builds into static files.
 
 - One class per theme lets any element preview any theme by wearing its class, which is how the theme picker's rows show their own colors with no inline painting.
 - Opacities are listed, not computed in CSS with `color-mix()`, so the values are the mobile app's exactly and a test can check them.
-- The theme class is on the app, not the page, so the replay page keeps its own neutral look around an app in the replayed session's theme.
+- The theme class is on the app, not the page, so the replay and themes tools keep their own neutral look around an app in a theme.
+- A theme is variables only, the card frame included (`--theme-action-card-frame-on`), so swapping the stylesheet redraws every element: the themes tool shows an edit at once by replacing it.
 
 ## Fonts: Chakra Petch only
 
@@ -37,12 +38,12 @@ Analytics should be able to play a user's session like a video: play, pause, spe
 
 - The UI renders from one state (`src/app/state.ts`). Live, the user's actions change it and record telemetry. Replay, the session's events rebuild it (`src/replay/fold.ts`).
 - Components take their actions and services from context. Replay gives actions that do nothing, an api that calls nothing and telemetry that sends nothing, and makes the app inert. Components read the mode only to skip what belongs to a live user: loading data, moving focus, playing audio.
-- `/replay` is a page of the website: the app in a frame of the size each event's `client_system` records, scaled to fit, the controls and the event list. The size is the window's (`window_width`, `window_height`), which the website reads on every event, so the frame follows the user resizing the window; else the screen's, for records from before the window size; else the frame of the device type (`frames` in `configs/system/replay.json`).
+- The replay page is a web tool (`web_tools/replay/`), not a route of the website: the app in a frame of the size each event's `client_system` records, scaled to fit, the controls and the event list. The size is the window's (`window_width`, `window_height`), which the website reads on every event, so the frame follows the user resizing the window; else the screen's, for records from before the window size; else the frame of the device type (`frames` in `configs/system/replay.json`).
 
 Why not a separate replay service:
 
 - Rendering a screen needs the website's own components, so replay lives where they live. A separate service would either embed this website anyway or draw a second copy of every screen that drifts from the real one.
-- The website is static files, so a replay page needs no new process, port or deploy.
+- It runs with the other web tools, from the same code and `npm run tools`, so it needs no service of its own.
 
 ### Replay calls nothing: everything is passed in
 
@@ -76,7 +77,7 @@ The data layer itself comes with the first screens that read user data: login, t
 
 ### What the analytics dashboard needs to add
 
-A play button on each telemetry session that opens `<website>/replay`, and posts that session's records with the data they need, as `dataNeeded` asks for it: users' settings now, and later their artifacts and Session Log rows in the service's shapes. Analytics already stores all of it.
+A play button on each telemetry session that opens `<web tools>/replay/`, and posts that session's records with the data they need, as `dataNeeded` asks for it: users' settings now, and later their artifacts and Session Log rows in the service's shapes. Analytics already stores all of it.
 
 ### Limits
 
@@ -85,6 +86,13 @@ A play button on each telemetry session that opens `<website>/replay`, and posts
 - Events play in `time_user` order. Server events take `time_user` from `X-Client-Time` when the request was sent, so they sit next to the client events that caused them. Gaps longer than `max_gap_ms` in `configs/system/replay.json` play shortened; the list keeps real times.
 - Events lost before a send, such as when a tab is killed, are partly recovered: each event's `state_before` tells replay where the user was.
 - Replay shows what users typed into telemetry fields, such as heard voice commands and AI prompts. Here it is a local tool. A real product puts it behind admin access and the same privacy controls as analytics. The page itself holds no data: it shows only what it is passed.
+
+## Web tools
+
+- Pages for admins and developers live in `web_tools/`, as in the service repo, not as routes of the website: the website's dev server and build never include them, so production holds only the app. They run on their own port with `npm run tools`.
+- A tool imports the app from `src/` and draws it, so replay and the themes preview always show the real components. Their own chrome has a neutral look.
+- The themes tool writes nothing to disk: it is a page, so it gives the edited `themes.json` to copy or download, and a person replaces the file. The draft is checked by the app's own config loader, so a draft the tool accepts is one the app loads.
+- The themes tool edits values, not ids or names: ids are the values the service stores, and the app's theme picker shows the bundled names, so an edited name would not show in the preview.
 
 ## Telemetry sending
 

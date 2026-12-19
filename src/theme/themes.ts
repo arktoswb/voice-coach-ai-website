@@ -1,4 +1,4 @@
-import { config, type Theme } from "../core/config";
+import { config, type Theme, type ThemesConfig } from "../core/config";
 import { buildThemeCss } from "./themeCss";
 
 const themes = config["content/themes.json"];
@@ -27,12 +27,18 @@ export function storeThemeId(id: string): void {
   }
 }
 
-/** Adds the theme classes and the shell's timing variables to the page, once, before the first render. */
+/** The theme classes and the shell's timing variables, as one stylesheet. The themes
+ * tool passes its edited themes; the app the bundled ones. */
+export function themeStylesText(from: ThemesConfig = themes): string {
+  const shell = config["system/shell.json"];
+  return `${buildThemeCss(from, config["content/fonts.json"])}\n\n:root {\n  --overlay-ms: ${shell.overlay_transition_ms}ms;\n}\n`;
+}
+
+/** Adds the theme stylesheet to the page, once, before the first render. */
 export function installThemeStyles(doc: Document = document): void {
   if (doc.getElementById("theme-variables")) return;
   const style = doc.createElement("style");
   style.id = "theme-variables";
-  const shell = config["system/shell.json"];
-  style.textContent = `${buildThemeCss(themes, config["content/fonts.json"])}\n\n:root {\n  --overlay-ms: ${shell.overlay_transition_ms}ms;\n}\n`;
+  style.textContent = themeStylesText();
   doc.head.appendChild(style);
 }
