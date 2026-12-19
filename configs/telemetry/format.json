@@ -1,0 +1,27 @@
+{
+  "description": "The client event format, as the service checks it: a copy of the Client events section of TELEMETRY.md in the service repo, and of its server event names, which a client event may not use. Update it when that doc changes.",
+  "name_pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+  "max_fields": 30,
+  "max_string_length": 10000,
+  "max_events_per_request": 100,
+  "server_events": [
+    "user_registered",
+    "user_logged_in",
+    "user_logged_out",
+    "settings_changed",
+    "artifact_created",
+    "artifact_updated",
+    "artifact_deleted",
+    "artifact_ai_access_changed",
+    "create_requested",
+    "create_finished",
+    "remake_requested",
+    "remake_finished",
+    "change_undone",
+    "session_logged",
+    "session_log_deleted",
+    "speech_served",
+    "feature_request_submitted",
+    "contact_message_submitted"
+  ]
+}

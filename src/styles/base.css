@@ -1,0 +1,84 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  /* Outside the app, such as around the replay page: a neutral dark, not any theme's. */
+  background: #050608;
+  color: #ffffff;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* iOS zooms into a field with text under 16px. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* Shared field surface. */
+.field {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--theme-component-05);
+  border: 1px solid var(--theme-component-10);
+  border-radius: 8px;
+  color: var(--theme-text);
+  outline: none;
+}
+
+.field:focus-visible {
+  border-color: var(--theme-highlight-70);
+}
+
+:focus-visible {
+  outline: 2px solid var(--theme-highlight-70, #888888);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}

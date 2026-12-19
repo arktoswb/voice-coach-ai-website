@@ -1,0 +1,5 @@
+{
+  "description": "Where npm run dev and npm run preview serve the website. The service allows any localhost port in CORS.",
+  "host": "127.0.0.1",
+  "port": 3000
+}

@@ -1,0 +1,44 @@
+/* Fixed dark in every theme, on purpose: a status line floating over whatever screen
+   failed, not a surface of that screen's palette. */
+.toast {
+  position: absolute;
+  z-index: 70;
+  left: 24px;
+  right: 24px;
+  bottom: calc(32px + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast-label {
+  max-width: 340px;
+  padding: 12px 16px;
+  border: 1px solid var(--theme-error-border);
+  border-radius: 10px;
+  background: rgba(17, 24, 39, 0.96);
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1.4;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: toast-in var(--overlay-ms) ease-out;
+}
+
+/* A notice, not a failure: at the top, with the accent instead of the error edge. */
+.toast--notice {
+  top: calc(6px + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+.toast--notice .toast-label {
+  border-color: var(--theme-highlight);
+  text-align: center;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}

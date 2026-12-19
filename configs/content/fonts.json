@@ -1,0 +1,23 @@
+{
+  "description": "Fonts a theme can name. files are served from public/ by weight; a font with no files uses the stack alone. Each bundled font keeps its license file next to it, listed here as license, and the Licenses sheet links it.",
+  "fonts": {
+    "system": {
+      "stack": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+      "files": {}
+    },
+    "chakra_petch": {
+      "family": "Chakra Petch",
+      "stack": "\"Chakra Petch\", system-ui, sans-serif",
+      "files": {
+        "400": "/fonts/ChakraPetch-Regular.ttf",
+        "600": "/fonts/ChakraPetch-SemiBold.ttf",
+        "700": "/fonts/ChakraPetch-Bold.ttf"
+      },
+      "license": {
+        "name": "SIL Open Font License 1.1",
+        "copyright": "Copyright 2018 The Chakra Petch Project Authors",
+        "file": "/fonts/ChakraPetch-OFL.txt"
+      }
+    }
+  }
+}

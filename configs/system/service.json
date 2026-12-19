@@ -1,0 +1,14 @@
+{
+  "description": "The service this website calls. api_version is the service API version the website is built against, sent as X-API-Version on every call; the service accepts it while it lists that version. Telemetry headers carry the envelope that server events take for each call. See integration_docs/API_USER.md and TELEMETRY.md in the service repo.",
+  "base_url": "http://127.0.0.1:8000",
+  "api_version": "0.2.0",
+  "headers": {
+    "api_version": "X-API-Version",
+    "client_version": "X-Client-Version",
+    "client_system": "X-Client-System",
+    "session_id": "X-Session-Id",
+    "client_time": "X-Client-Time",
+    "service_api_version": "X-Service-API-Version"
+  },
+  "request_timeout_seconds": 20
+}

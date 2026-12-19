@@ -1,0 +1,248 @@
+/* The replay page around the device frame: a neutral admin tool, not themed. The
+   app inside wears the replayed session's theme. */
+.replay {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  color: #e5e7eb;
+  font-size: 13px;
+}
+
+.replay-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  border-bottom: 1px solid #23262d;
+}
+
+.replay-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.replay-session {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #9ca3af;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.replay-open {
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 1px solid #3a3f4a;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.replay-open input {
+  display: none;
+}
+
+.replay-error,
+.replay-empty {
+  padding: 24px 20px;
+  color: #9ca3af;
+}
+
+.replay-error {
+  color: #f87171;
+}
+
+.replay-missing {
+  padding: 8px 20px;
+  color: #fbbf24;
+  font-size: 13px;
+}
+
+.replay-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  min-height: 0;
+}
+
+.replay-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  height: calc(100dvh - 58px);
+  padding: 20px;
+}
+
+/* The room the device frame scales into: what the stage has left after the controls. */
+.replay-room {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+}
+
+.replay-device {
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  /* The device's edge: fixed, it belongs to the replay page, not the theme. */
+  box-shadow: 0 0 0 1px #2c3038;
+}
+
+.replay-device--phone,
+.replay-device--tablet {
+  border-radius: 24px;
+  box-shadow:
+    0 0 0 6px #1a1d22,
+    0 0 0 7px #2c3038;
+}
+
+.replay-device-screen {
+  transform-origin: top left;
+}
+
+/* Inside a frame, the app fills the frame, not the window. */
+.replay-device-screen .app-frame {
+  height: 100%;
+}
+
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 560px);
+}
+
+.replay-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 10px;
+  border: 1px solid #3a3f4a;
+  border-radius: 8px;
+  background: #15181d;
+}
+
+.replay-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.replay-btn--play {
+  min-width: 64px;
+  font-weight: 600;
+}
+
+.replay-scrub {
+  flex: 1;
+  min-width: 0;
+}
+
+.replay-time {
+  font-variant-numeric: tabular-nums;
+  color: #9ca3af;
+}
+
+.replay-speed {
+  height: 32px;
+  border: 1px solid #3a3f4a;
+  border-radius: 8px;
+  background: #15181d;
+}
+
+.replay-note {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.replay-events {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100dvh - 58px);
+  border-left: 1px solid #23262d;
+}
+
+.replay-events-title {
+  padding: 14px 16px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #9ca3af;
+}
+
+.replay-event-list {
+  flex: 1;
+  margin: 0;
+  padding: 0 8px 16px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.replay-event {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 2px 8px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+}
+
+.replay-event:hover {
+  background: #15181d;
+}
+
+.replay-event--current {
+  background: #1f2430;
+  box-shadow: inset 2px 0 0 #60a5fa;
+}
+
+.replay-event--future {
+  opacity: 0.5;
+}
+
+.replay-event-time {
+  grid-row: span 3;
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-event-name {
+  font-weight: 600;
+}
+
+/* Server events in their own color: they happened in the service, not on screen. */
+.replay-event-name--server {
+  color: #fbbf24;
+}
+
+.replay-event-screens,
+.replay-event-data {
+  color: #9ca3af;
+  font-size: 12px;
+  word-break: break-word;
+}
+
+@media (max-width: 900px) {
+  .replay-main {
+    grid-template-columns: 1fr;
+  }
+
+  .replay-events {
+    max-height: 50dvh;
+    border-left: 0;
+    border-top: 1px solid #23262d;
+  }
+
+  .replay-stage {
+    height: 75dvh;
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "description": "Text the shell shows, by place. {name} marks a value filled in by code.",
+  "app_title": "Voice Coach",
+  "header": {
+    "open_menu": "Open menu"
+  },
+  "common": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "ok": "OK"
+  },
+  "user_menu": {
+    "title": "Menu"
+  },
+  "theme_picker": {
+    "title": "Pick a theme",
+    "done": "Done"
+  },
+  "licenses": {
+    "title": "Licenses",
+    "intro": "This website is MIT licensed. It bundles these fonts under their own licenses.",
+    "open_license": "Read the license"
+  },
+  "welcome": {
+    "title": "Welcome",
+    "checking": "Connecting to the service...",
+    "connected": "Connected to the service, API version {version}.",
+    "unreachable": "The service is not reachable at {url}. Start it with uv run serve in the service repo.",
+    "retry": "Try again",
+    "next": "Login, artifacts and the coach player come next.",
+    "version_unknown": "The service does not accept API version {version}, which this website is built against. It accepts {accepted}.",
+    "replay": "Service status is not part of a replay."
+  },
+  "errors": {
+    "network": "Could not reach the service.",
+    "unknown": "Something went wrong."
+  },
+  "replay": {
+    "title": "Session replay",
+    "open_file": "Open a session file",
+    "load_failed": "Could not read the session: {reason}",
+    "empty": "Open a session file: its event records, with the data they need, or the records alone.",
+    "play": "Play",
+    "pause": "Pause",
+    "speed": "Speed",
+    "previous_event": "Previous event",
+    "next_event": "Next event",
+    "events": "Events",
+    "not_replayed": "Typing, scrolling and audio are not replayed.",
+    "screen_change": "{before} to {after}",
+    "missing_data": "Not in the session file, so shown in defaults: {missing}.",
+    "missing_user": "settings of user {user_id}"
+  },
+  "placeholder": {
+    "title": "Screen {screen}",
+    "not_built": "This website version has no view of this screen yet. Its recorded state:",
+    "no_fields": "No fields."
+  },
+  "web_tools": {
+    "title": "Web tools",
+    "intro": "Local pages for admins and developers. They are not part of the website.",
+    "back": "All tools",
+    "replay": {
+      "title": "Session replay",
+      "description": "Play a session's telemetry like a video, in the app as the user saw it."
+    },
+    "themes": {
+      "title": "Themes",
+      "description": "Every value in themes.json, drawn in the real app. Edit them, see the result at once, and copy the edited file."
+    }
+  },
+  "themes_tool": {
+    "theme": "Theme",
+    "colors": "Colors",
+    "font": "Font",
+    "font_sizes": "Font sizes, px",
+    "action_card": "Action card",
+    "shared": "Shared by all themes",
+    "alphas": "Opacities, %",
+    "alphas_hint": "Each slot's opacities, comma separated. Each becomes a variable, such as --theme-text-60.",
+    "icon_alphas": "Icon opacities, %",
+    "error": "Error",
+    "color_ref_hint": "A hex color, a slot at an opacity such as component_10, or empty for none.",
+    "copy": "Copy themes.json",
+    "copied": "Copied. Paste it into configs/content/themes.json.",
+    "download": "Download themes.json",
+    "reset": "Reset to the bundled file",
+    "edited": "Edited",
+    "invalid": "Not valid, so the preview keeps the last valid values: {errors}",
+    "app": "The app",
+    "specimen": "Every variable",
+    "all_themes": "All themes",
+    "open_menu": "User menu",
+    "open_picker": "Theme picker",
+    "open_licenses": "Licenses sheet",
+    "open_dialog": "Dialog",
+    "toast": "Toast",
+    "error_toast": "Error toast",
+    "dialog_title": "A dialog",
+    "dialog_message": "A message, with its buttons.",
+    "sample_text": "The quick brown fox jumps over the lazy dog.",
+    "sample_card": "An action card, in the theme's shape, fill and frame.",
+    "sample_error": "An error card, in the shared error color.",
+    "highlight_card": "A highlight card, with a highlight tile inside.",
+    "toast_message": "A notice toast.",
+    "error_toast_message": "An error toast."
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "description": "Replay of one session's telemetry, in the replay web tool. Replay calls no service: everything it shows is passed in, as one input: the session's stored event records, as TELEMETRY.md in the service repo shows them, and the data the session's events do not show, as it is now. The input comes from a JSON file the admin opens, or from the analytics dashboard by window messages: the page posts messages.ready to its opener or parent; the dashboard posts messages.load with the input; the page answers messages.needs with the data that input's records need, so the dashboard can send only records first and then records with data. Messages are taken only from message_origins. Events play in time_user order. A gap between two events longer than max_gap_ms plays as max_gap_ms, so idle time does not stall the replay; the event list still shows real times. The app plays in a frame of the size each event's client_system records, the window's (window_width and window_height) else the screen's, scaled down to fit the page, so the layout is the one the user saw and follows the user resizing the window. An event that records no size keeps the last one. frames is the size for a session that records none, by its client_system.device_type, desktop when unknown.",
+  "speeds": [0.5, 1, 2, 4, 8, 16],
+  "default_speed": 1,
+  "max_gap_ms": 3000,
+  "messages": {
+    "ready": "replay_ready",
+    "load": "replay_load",
+    "needs": "replay_needs"
+  },
+  "message_origins": ["http://127.0.0.1:3100", "http://localhost:3100"],
+  "frames": {
+    "desktop": {
+      "width": 1280,
+      "height": 800
+    },
+    "tablet": {
+      "width": 820,
+      "height": 1180
+    },
+    "phone": {
+      "width": 390,
+      "height": 844
+    }
+  }
+}
