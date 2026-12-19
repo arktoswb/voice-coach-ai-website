@@ -102,21 +102,52 @@ function SessionInfo({ record }: { record: EventRecord | undefined }) {
 
 type DeviceType = keyof (typeof settings)["frames"];
 
-/** The device the session ran on, from its first event that says, else desktop. */
-function deviceTypeOf(timeline: Timeline): DeviceType {
-  for (const record of timeline.records) {
-    const type = record.client_system?.device_type;
-    if (typeof type === "string" && type in settings.frames) return type as DeviceType;
+interface Frame {
+  deviceType: DeviceType;
+  width: number;
+  height: number;
+}
+
+const size = (value: unknown) => (typeof value === "number" && value > 0 ? value : null);
+
+/** The size a client_system records: the window's, else the screen's, else null. */
+function recordedSize(system: Record<string, unknown>): { width: number; height: number } | null {
+  for (const [w, h] of [
+    ["window_width", "window_height"],
+    ["screen_width", "screen_height"],
+  ]) {
+    const width = size(system[w]);
+    const height = size(system[h]);
+    if (width && height) return { width, height };
   }
-  return "desktop";
+  return null;
 }
 
 /**
- * The app at the recorded device's size, scaled down to the room it has, so the layout
- * is the one the user saw: desktop for a desktop session, narrow for a phone.
+ * The size the app had at each event: the size its client_system records, carried
+ * forward to events that record none, such as server events without the header, and
+ * back to those before the first. A session that records no size plays in the frame
+ * of its device type, desktop when unknown.
  */
-function DeviceFrame({ deviceType, children }: { deviceType: DeviceType; children: ReactNode }) {
-  const frame = settings.frames[deviceType];
+function framesOf(timeline: Timeline): { start: Frame; at: Frame[] } {
+  const systems = timeline.records.map((r) => r.client_system ?? {});
+  const typed = systems.map((s) => s.device_type).find((t) => typeof t === "string" && t in settings.frames);
+  const deviceType = (typed ?? "desktop") as DeviceType;
+  const sizes = systems.map(recordedSize);
+  let last = sizes.find((s) => s !== null) ?? settings.frames[deviceType];
+  const start = { deviceType, ...last };
+  const at = sizes.map((s) => {
+    last = s ?? last;
+    return { deviceType, ...last };
+  });
+  return { start, at };
+}
+
+/**
+ * The app at the size it had, scaled down to the room it has, so the layout is the one
+ * the user saw: desktop for a desktop session, narrow for a phone or a narrow window.
+ */
+function DeviceFrame({ frame, children }: { frame: Frame; children: ReactNode }) {
   const roomRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   useLayoutEffect(() => {
@@ -134,7 +165,7 @@ function DeviceFrame({ deviceType, children }: { deviceType: DeviceType; childre
   return (
     <div ref={roomRef} className="replay-room">
       <div
-        className={`replay-device replay-device--${deviceType}`}
+        className={`replay-device replay-device--${frame.deviceType}`}
         style={{ width: frame.width * scale, height: frame.height * scale }}
       >
         <div
@@ -153,6 +184,7 @@ function Player({ timeline, userSettings }: { timeline: Timeline; userSettings: 
   const { position, playing, seek, toggle, pause } = useReplayClock(timeline.duration, speed);
   const start = useMemo(() => startOf(timeline.records, START, userSettings), [timeline, userSettings]);
   const states = useMemo(() => statesOf(timeline.records, START, userSettings), [timeline, userSettings]);
+  const frames = useMemo(() => framesOf(timeline), [timeline]);
   const index = indexAt(timeline, position);
 
   // A toast shows for as long as it did live, then the state goes on without it.
@@ -196,7 +228,7 @@ function Player({ timeline, userSettings }: { timeline: Timeline; userSettings: 
   return (
     <div className="replay-main">
       <section className="replay-stage">
-        <DeviceFrame deviceType={deviceTypeOf(timeline)}>
+        <DeviceFrame frame={index >= 0 ? frames.at[index] : frames.start}>
           <AppContext.Provider value={value}>
             <AppView />
           </AppContext.Provider>

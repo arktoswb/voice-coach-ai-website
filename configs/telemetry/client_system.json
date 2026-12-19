@@ -1,5 +1,5 @@
 {
-  "description": "Which optional client_system fields the website collects, from the list in TELEMETRY.md in the service repo. client is always website. Sent in every event and, as X-Client-System, on every API call.",
+  "description": "Which optional client_system fields the website collects, from the list in TELEMETRY.md in the service repo. client is always website. Sent in every event and, as X-Client-System, on every API call, read at that moment, so window_width and window_height follow the user resizing the window.",
   "client": "website",
   "collect": [
     "device_type",
@@ -9,6 +9,8 @@
     "browser_version",
     "language",
     "screen_width",
-    "screen_height"
+    "screen_height",
+    "window_width",
+    "window_height"
   ]
 }

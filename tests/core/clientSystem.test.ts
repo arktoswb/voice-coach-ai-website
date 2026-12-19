@@ -10,10 +10,20 @@ const ALL = [
   "language",
   "screen_width",
   "screen_height",
+  "window_width",
+  "window_height",
 ];
 const detect = (userAgent: string, maxTouchPoints = 0) =>
   detectClientSystem(
-    { userAgent, maxTouchPoints, language: "en-US", screenWidth: 390, screenHeight: 844 },
+    {
+      userAgent,
+      maxTouchPoints,
+      language: "en-US",
+      screenWidth: 390,
+      screenHeight: 844,
+      windowWidth: 390,
+      windowHeight: 700,
+    },
     ALL,
     "website",
   );
@@ -83,6 +93,8 @@ describe("client system", () => {
         language: "en",
         screenWidth: 1,
         screenHeight: 1,
+        windowWidth: 1,
+        windowHeight: 1,
       },
       ["browser"],
       "website",
