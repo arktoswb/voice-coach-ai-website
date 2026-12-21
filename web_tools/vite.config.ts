@@ -5,9 +5,9 @@ import { defineConfig } from "vite";
 
 // The web tools' own server and build, apart from the website's: root is this folder,
 // so the website's dev server and build never see these pages. Host, port and the list
-// of tools come from configs/system/web_tools.json. This file runs in Node, so it reads
+// of tools come from configs/web_tools/web_tools.json. This file runs in Node, so it reads
 // the JSON itself; pages read configs only through src/core/config.ts.
-const webTools = JSON.parse(readFileSync(new URL("../configs/system/web_tools.json", import.meta.url), "utf8")) as {
+const webTools = JSON.parse(readFileSync(new URL("../configs/web_tools/web_tools.json", import.meta.url), "utf8")) as {
   host: string;
   port: number;
   tools: string[];

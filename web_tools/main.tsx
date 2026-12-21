@@ -1,4 +1,4 @@
-// The index of the web tools: one link per tool in configs/system/web_tools.json.
+// The index of the web tools: one link per tool in configs/web_tools/web_tools.json.
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -13,7 +13,7 @@ function ToolsIndex() {
       <h1>{text("web_tools.title")}</h1>
       <p>{text("web_tools.intro")}</p>
       <ul className="tools-list">
-        {config["system/web_tools.json"].tools.map((tool) => (
+        {config["web_tools/web_tools.json"].tools.map((tool) => (
           <li key={tool}>
             <a href={`./${tool}/`}>
               <strong>{text(`web_tools.${tool}.title`)}</strong>

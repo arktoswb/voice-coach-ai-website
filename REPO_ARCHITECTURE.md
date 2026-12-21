@@ -14,7 +14,7 @@ This repo is the website: the web client of the service, a single page app with 
 - `CLAUDE.md`. Commands, session start and end routine, rules.
 - `REPO_ARCHITECTURE.md`. This file.
 - `package.json`, `package-lock.json`, `.nvmrc`. Dependencies, scripts and the Node version.
-- `tsconfig.json`, `vite.config.ts`, `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `cspell.json`. Tool settings. `vite.config.ts` reads the dev server's host and port from `configs/system/dev_server.json`, and `web_tools/vite.config.ts` the web tools' from `configs/system/web_tools.json`: the only places outside `src/core/config.ts` that read a config, since they run in Node before the app.
+- `tsconfig.json`, `vite.config.ts`, `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `cspell.json`. Tool settings. `vite.config.ts` reads the dev server's host and port from `configs/system/dev_server.json`, and `web_tools/vite.config.ts` the web tools' from `configs/web_tools/web_tools.json`: the only places outside `src/core/config.ts` that read a config, since they run in Node before the app.
 - `index.html`. The page Vite serves and builds from.
 - `configs/`. JSON files that configure the website. All business logic lives here. No loose constants in code. A new feature that can use a config gets one. Every file has a typed model in `src/core/config.ts`, the only code that reads them, and loading fails on a file without a model or a model without a file. Vite bundles them at build time.
   - `versions.json`. The website's own version line: released versions and the version in development, with their changes. The last entry is sent as `X-Client-Version`.
@@ -22,8 +22,8 @@ This repo is the website: the web client of the service, a single page app with 
     - `service.json`. The service's URL, the service API version the website is built against (`X-API-Version`), header names, request timeout.
     - `dev_server.json`. Host and port of `npm run dev` and `npm run preview`.
     - `shell.json`. Overlay transition time, toast times, where the theme is kept before login.
-    - `web_tools.json`. Host and port of `npm run tools`, and the tools its index lists.
   - `web_tools/`. Settings of the web tools, which the website itself does not use.
+    - `web_tools.json`. Host and port of `npm run tools`, and the tools its index lists.
     - `replay.json`. Replay speeds, the longest gap replay plays, the frame size of each device type for a session that records no size, and the window messages and origins the analytics dashboard passes a session by.
   - `content/`. What the website shows.
     - `themes.json`. The color themes, with the same slots and values as the mobile app, the opacities each slot gets as a CSS variable, and each theme's font, font sizes and card shape.
