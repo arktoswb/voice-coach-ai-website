@@ -38,7 +38,7 @@ Analytics should be able to play a user's session like a video: play, pause, spe
 
 - The UI renders from one state (`src/app/state.ts`). Live, the user's actions change it and record telemetry. Replay, the session's events rebuild it (`src/replay/fold.ts`).
 - Components take their actions and services from context. Replay gives actions that do nothing, an api that calls nothing and telemetry that sends nothing, and makes the app inert. Components read the mode only to skip what belongs to a live user: loading data, moving focus, playing audio.
-- The replay page is a web tool (`web_tools/replay/`), not a route of the website: the app in a frame of the size each event's `client_system` records, scaled to fit, the controls and the event list. The size is the window's (`window_width`, `window_height`), which the website reads on every event, so the frame follows the user resizing the window; else the screen's, for records from before the window size; else the frame of the device type (`frames` in `configs/system/replay.json`).
+- The replay page is a web tool (`web_tools/replay/`), not a route of the website: the app in a frame of the size each event's `client_system` records, scaled to fit, the controls and the event list. The size is `screen_width` and `screen_height`, which the website fills with the size the app draws in, the browser's viewport, not the monitor's. It reads them on every event, so the frame follows the user resizing the window. A session that records no size plays in the frame of its device type (`frames` in `configs/system/replay.json`).
 
 Why not a separate replay service:
 

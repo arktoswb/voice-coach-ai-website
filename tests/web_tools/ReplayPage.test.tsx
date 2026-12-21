@@ -99,12 +99,12 @@ describe("replay page", () => {
     expect(container.querySelector(".replay-device--desktop")).toBeTruthy();
   });
 
-  it("plays in the window size each event recorded, else the screen size", async () => {
+  it("plays in the size each event recorded", async () => {
     const { container } = render(<ReplayPage />);
-    const screenOnly = { client: "website", device_type: "desktop", screen_width: 1512, screen_height: 982 };
-    const resized = { ...screenOnly, window_width: 900, window_height: 700 };
+    const wide = { client: "website", device_type: "desktop", screen_width: 1512, screen_height: 982 };
+    const resized = { ...wide, screen_width: 900, screen_height: 700 };
     const last = session.length - 1;
-    post(session.map((r, i) => ({ ...r, client_system: i === last ? resized : screenOnly })));
+    post(session.map((r, i) => ({ ...r, client_system: i === last ? resized : wide })));
     await screen.findAllByRole("button", { name: /app_opened/ });
     const frame = () => {
       const style = container.querySelector<HTMLElement>(".replay-device-screen")!.style;

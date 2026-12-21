@@ -257,8 +257,6 @@ const ClientSystemSchema = z.object({
       "language",
       "screen_width",
       "screen_height",
-      "window_width",
-      "window_height",
     ]),
   ),
 });

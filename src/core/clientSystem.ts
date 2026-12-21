@@ -1,7 +1,7 @@
 // client_system for every event and the X-Client-System header: the client and the
-// system it runs on, read from the user agent, and the window's size when the event
-// happens, so replay can show it at the size the user saw. Only the fields listed in
-// configs/telemetry/client_system.json are kept.
+// system it runs on, read from the user agent, and the size the app draws in when the
+// event happens, so replay can show it at the size the user saw. Only the fields listed
+// in configs/telemetry/client_system.json are kept.
 
 import { config } from "./config";
 
@@ -11,10 +11,9 @@ export interface SystemSource {
   userAgent: string;
   maxTouchPoints: number;
   language: string;
+  /** The size the app draws in: the browser's viewport, not the monitor. */
   screenWidth: number;
   screenHeight: number;
-  windowWidth: number;
-  windowHeight: number;
 }
 
 // First match wins: Edge, Opera and Samsung Internet also say Chrome, and Chrome also
@@ -75,8 +74,6 @@ export function detectClientSystem(source: SystemSource, collect: readonly strin
     language: source.language || undefined,
     screen_width: source.screenWidth || undefined,
     screen_height: source.screenHeight || undefined,
-    window_width: source.windowWidth || undefined,
-    window_height: source.windowHeight || undefined,
   };
   const out: ClientSystem = { client };
   for (const key of collect) {
@@ -94,10 +91,8 @@ export function clientSystem(): ClientSystem {
       userAgent: navigator.userAgent,
       maxTouchPoints: navigator.maxTouchPoints ?? 0,
       language: navigator.language,
-      screenWidth: window.screen?.width ?? 0,
-      screenHeight: window.screen?.height ?? 0,
-      windowWidth: window.innerWidth,
-      windowHeight: window.innerHeight,
+      screenWidth: window.innerWidth,
+      screenHeight: window.innerHeight,
     },
     settings.collect,
     settings.client,

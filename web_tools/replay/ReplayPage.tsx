@@ -113,17 +113,11 @@ interface Frame {
 
 const size = (value: unknown) => (typeof value === "number" && value > 0 ? value : null);
 
-/** The size a client_system records: the window's, else the screen's, else null. */
+/** The size the app drew in, as a client_system records it, else null. */
 function recordedSize(system: Record<string, unknown>): { width: number; height: number } | null {
-  for (const [w, h] of [
-    ["window_width", "window_height"],
-    ["screen_width", "screen_height"],
-  ]) {
-    const width = size(system[w]);
-    const height = size(system[h]);
-    if (width && height) return { width, height };
-  }
-  return null;
+  const width = size(system.screen_width);
+  const height = size(system.screen_height);
+  return width && height ? { width, height } : null;
 }
 
 /**
