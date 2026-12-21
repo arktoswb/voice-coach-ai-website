@@ -38,7 +38,7 @@ Analytics should be able to play a user's session like a video: play, pause, spe
 
 - The UI renders from one state (`src/app/state.ts`). Live, the user's actions change it and record telemetry. Replay, the session's events rebuild it (`src/replay/fold.ts`).
 - Components take their actions and services from context. Replay gives actions that do nothing, an api that calls nothing and telemetry that sends nothing, and makes the app inert. Components read the mode only to skip what belongs to a live user: loading data, moving focus, playing audio.
-- The replay page is a web tool (`web_tools/replay/`), not a route of the website: the app in a frame of the size each event's `client_system` records, scaled to fit, the controls and the event list. The size is `screen_width` and `screen_height`, which the website fills with the size the app draws in, the browser's viewport, not the monitor's. It reads them on every event, so the frame follows the user resizing the window. A session that records no size plays in the frame of its device type (`frames` in `configs/system/replay.json`).
+- The replay page is a web tool (`web_tools/replay/`), not a route of the website: the app in a frame of the size each event's `client_system` records, scaled to fit, the controls and the event list. The size is `screen_width` and `screen_height`, which the website fills with the size the app draws in, the browser's viewport, not the monitor's. It reads them on every event, so the frame follows the user resizing the window. A session that records no size plays in the frame of its device type (`frames` in `configs/web_tools/replay.json`).
 
 Why not a separate replay service:
 
@@ -52,7 +52,7 @@ The replay page calls no service, neither the service nor analytics. Everything 
 - Input: `{ "records": [...], "data": { "users": { "<user_id>": { "theme": ..., "voice_id": ... } } } }`, or a bare list of records with no data. Records are stored event records as `TELEMETRY.md` shows them.
 - What to pass: the page answers it. Given records, `dataNeeded` returns, by kind, the ids whose data the events do not show, such as `{ "users": ["7"] }` for a user whose settings the session never shows. Whoever passes the input asks first when unsure.
 - From a file: the admin opens a JSON file of the input. Data the records need and the file lacks is named above the player, and those parts show in defaults.
-- From the analytics dashboard, by window messages (`messages` and `message_origins` in `configs/system/replay.json`, `src/replay/messages.ts`). The dashboard opens or embeds the page, which posts `replay_ready` to it. The dashboard posts `replay_load` with the input, and the page answers `replay_needs` with what those records need. A dashboard that does not know what to send posts the records alone, then again with the data. Messages count only from the listed origins.
+- From the analytics dashboard, by window messages (`messages` and `message_origins` in `configs/web_tools/replay.json`, `src/replay/messages.ts`). The dashboard opens or embeds the page, which posts `replay_ready` to it. The dashboard posts `replay_load` with the input, and the page answers `replay_needs` with what those records need. A dashboard that does not know what to send posts the records alone, then again with the data. Messages count only from the listed origins.
 - Messages, not a URL to fetch: a URL would make the page call analytics, and a session does not fit in a query string.
 
 ### Data: the session's own, else as it is now
@@ -83,7 +83,7 @@ A play button on each telemetry session that opens `<web tools>/replay/`, and po
 
 - Typing, scrolling, focus and audio are not replayed. The user menu and sheets that are not telemetry screens are not shown either; a field or an event would add them.
 - A screen this website version does not draw, such as one from a newer or a removed version, shows as a placeholder with its recorded fields, so any session plays.
-- Events play in `time_user` order. Server events take `time_user` from `X-Client-Time` when the request was sent, so they sit next to the client events that caused them. Gaps longer than `max_gap_ms` in `configs/system/replay.json` play shortened; the list keeps real times.
+- Events play in `time_user` order. Server events take `time_user` from `X-Client-Time` when the request was sent, so they sit next to the client events that caused them. Gaps longer than `max_gap_ms` in `configs/web_tools/replay.json` play shortened; the list keeps real times.
 - Events lost before a send, such as when a tab is killed, are partly recovered: each event's `state_before` tells replay where the user was.
 - Replay shows what users typed into telemetry fields, such as heard voice commands and AI prompts. Here it is a local tool. A real product puts it behind admin access and the same privacy controls as analytics. The page itself holds no data: it shows only what it is passed.
 

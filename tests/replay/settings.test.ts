@@ -7,7 +7,7 @@ import { settingsForSession, settingsFromEvents, usersNeedingSettings } from "..
 import { allThemes } from "../../src/theme/themes";
 import session from "../fixtures/session.json";
 
-const records = buildTimeline(parseRecords(session), config["system/replay.json"].max_gap_ms).records;
+const records = buildTimeline(parseRecords(session), config["web_tools/replay.json"].max_gap_ms).records;
 const defaultTheme = config["content/themes.json"].default;
 const [themeA, themeB, themeC] = allThemes.filter((t) => t.id !== defaultTheme).map((t) => t.id);
 

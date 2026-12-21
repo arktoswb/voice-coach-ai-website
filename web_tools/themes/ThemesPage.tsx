@@ -12,7 +12,7 @@ import { themeVariables } from "../../src/theme/themeCss";
 import { bundledThemes, checkDraft, copyThemes, draftJson, parseAlphas, parseColorRef, type Draft } from "./draft";
 import { PreviewApp, usePreviewApp } from "./PreviewApp";
 
-type Width = keyof (typeof config)["system/replay.json"]["frames"];
+type Width = keyof (typeof config)["web_tools/replay.json"]["frames"];
 
 interface Edit {
   draft: Draft;
@@ -334,7 +334,7 @@ function HexField({
 
 function AppPreview({ themeId, onPickTheme }: { themeId: string; onPickTheme: (id: string) => void }) {
   const { value, actions } = usePreviewApp(themeId, onPickTheme);
-  const frames = config["system/replay.json"].frames;
+  const frames = config["web_tools/replay.json"].frames;
   const [width, setWidth] = useState<Width>("desktop");
   const [dialog, setDialog] = useState(false);
   return (

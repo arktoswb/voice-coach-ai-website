@@ -23,7 +23,8 @@ This repo is the website: the web client of the service, a single page app with 
     - `dev_server.json`. Host and port of `npm run dev` and `npm run preview`.
     - `shell.json`. Overlay transition time, toast times, where the theme is kept before login.
     - `web_tools.json`. Host and port of `npm run tools`, and the tools its index lists.
-    - `replay.json`. Replay speeds, the longest gap replay plays, the frame size of each device type for a session that records no window or screen size, and the window messages and origins the analytics dashboard passes a session by.
+  - `web_tools/`. Settings of the web tools, which the website itself does not use.
+    - `replay.json`. Replay speeds, the longest gap replay plays, the frame size of each device type for a session that records no size, and the window messages and origins the analytics dashboard passes a session by.
   - `content/`. What the website shows.
     - `themes.json`. The color themes, with the same slots and values as the mobile app, the opacities each slot gets as a CSS variable, and each theme's font, font sizes and card shape.
     - `fonts.json`. Bundled fonts by name: CSS stack, files by weight, license.

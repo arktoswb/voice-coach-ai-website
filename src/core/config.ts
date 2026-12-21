@@ -275,7 +275,7 @@ export const CONFIG_FILES = {
   "system/service.json": ServiceSchema,
   "system/dev_server.json": DevServerSchema,
   "system/shell.json": ShellSchema,
-  "system/replay.json": ReplaySchema,
+  "web_tools/replay.json": ReplaySchema,
   "system/web_tools.json": WebToolsSchema,
   "content/themes.json": ThemesSchema,
   "content/fonts.json": FontsSchema,

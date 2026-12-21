@@ -21,7 +21,7 @@ import { buildTimeline, indexAt, type EventRecord, type Timeline } from "../../s
 import { settingsForSession, type SettingsByUser } from "../../src/replay/settings";
 import { useReplayClock } from "./useReplayClock";
 
-const settings = config["system/replay.json"];
+const settings = config["web_tools/replay.json"];
 const START = initialState(themeById(null).id);
 
 function clock(ms: number): string {

@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 import { config } from "../../src/core/config";
 import { dataNeeded, parseReplayInput, type ReplayInput } from "../../src/replay/input";
 
-const replay = config["system/replay.json"];
+const replay = config["web_tools/replay.json"];
 
 /** The window that opened or embeds this page, if any. */
 function host(): Window | null {

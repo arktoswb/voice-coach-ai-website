@@ -6,7 +6,7 @@ import { ReplayPage } from "../../web_tools/replay/ReplayPage";
 import { allThemes } from "../../src/theme/themes";
 import session from "../fixtures/session.json";
 
-const replay = config["system/replay.json"];
+const replay = config["web_tools/replay.json"];
 const dashboard = replay.message_origins[0];
 
 /** A message to the page as the analytics dashboard would post it; returns the dashboard's inbox. */

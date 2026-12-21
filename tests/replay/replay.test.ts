@@ -6,7 +6,7 @@ import { dataMissing, dataNeeded, parseReplayInput } from "../../src/replay/inpu
 import { buildTimeline, indexAt, parseRecords } from "../../src/replay/records";
 import session from "../fixtures/session.json";
 
-const maxGap = config["system/replay.json"].max_gap_ms;
+const maxGap = config["web_tools/replay.json"].max_gap_ms;
 
 describe("replay timeline", () => {
   it("orders records by the user's clock and shortens long gaps", () => {
