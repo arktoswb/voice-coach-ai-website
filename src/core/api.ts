@@ -51,7 +51,12 @@ export function createApi(context: ApiContext): Api {
   const names = service.headers;
   const doFetch = context.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
 
-  async function raw(path: string, request: ApiRequest = {}): Promise<Response> {
+  /**
+   * Sends a call and answers its successful response with the deadline still running,
+   * so a body read after it is cut off too; done() ends the deadline. An error answer's
+   * body is read here, under the deadline.
+   */
+  async function send(path: string, request: ApiRequest): Promise<{ response: Response; done: () => void }> {
     const headers: Record<string, string> = {
       [names.api_version]: service.api_version,
       [names.client_version]: clientVersion,
@@ -65,28 +70,47 @@ export function createApi(context: ApiContext): Api {
 
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), service.request_timeout_seconds * 1000);
-    let response: Response;
+    const done = () => clearTimeout(timer);
     try {
-      response = await doFetch(service.base_url + path, {
+      const response = await doFetch(service.base_url + path, {
         method: request.method ?? "GET",
         headers,
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
         keepalive: request.keepalive,
         signal: abort.signal,
       });
+      if (!response.ok) {
+        const error = await errorFrom(response);
+        if (abort.signal.aborted) throw timedOut();
+        throw error;
+      }
+      return { response, done };
     } catch (error) {
-      if (abort.signal.aborted) throw new ApiError(0, "timeout", "The service did not answer in time.");
+      done();
+      if (error instanceof ApiError) throw error;
+      if (abort.signal.aborted) throw timedOut();
       throw new ApiError(0, "network", error instanceof Error ? error.message : "Network error");
-    } finally {
-      clearTimeout(timer);
     }
-    if (!response.ok) throw await errorFrom(response);
+  }
+
+  async function raw(path: string, request: ApiRequest = {}): Promise<Response> {
+    // The body is the caller's to read, for as long as it takes, such as streamed audio.
+    const { response, done } = await send(path, request);
+    done();
     return response;
   }
 
-  async function json<T>(path: string, request?: ApiRequest): Promise<T> {
-    const response = await raw(path, request);
-    const body = await response.text();
+  async function json<T>(path: string, request: ApiRequest = {}): Promise<T> {
+    const { response, done } = await send(path, request);
+    let body: string;
+    try {
+      body = await response.text();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") throw timedOut();
+      throw new ApiError(0, "network", error instanceof Error ? error.message : "Network error");
+    } finally {
+      done();
+    }
     if (!body) return null as T;
     try {
       return JSON.parse(body) as T;
@@ -102,6 +126,8 @@ export function createApi(context: ApiContext): Api {
 
   return { json, raw };
 }
+
+const timedOut = () => new ApiError(0, "timeout", "The service did not answer in time.");
 
 // The service's error shape: {"error": {"code", "message", ...}}. FastAPI's own 422
 // answers {"detail": [...]} instead, for a body that does not match the endpoint.

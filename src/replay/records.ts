@@ -50,7 +50,11 @@ export interface Timeline {
   records: EventRecord[];
   /** Each record's real time, in ms since the epoch. */
   times: number[];
-  /** Each record's place in the replay, in ms from the start, with long gaps shortened. */
+  /**
+   * Each record's place in the replay, in ms from the start, with long gaps shortened.
+   * Each place is after the one before, also for records at the same time, so every
+   * record can be picked and stepped to; times keep the real times.
+   */
   positions: number[];
   duration: number;
 }
@@ -63,7 +67,8 @@ export function buildTimeline(records: EventRecord[], maxGapMs: number): Timelin
   const positions: number[] = [];
   let position = 0;
   sorted.forEach((item, i) => {
-    if (i > 0) position += Math.min(item.time - sorted[i - 1].time, maxGapMs);
+    // At least 1 ms, the scrubber's step, apart: records at the same time play in order.
+    if (i > 0) position += Math.max(1, Math.min(item.time - sorted[i - 1].time, maxGapMs));
     positions.push(position);
   });
   return { records: sorted.map((s) => s.record), times: sorted.map((s) => s.time), positions, duration: position };

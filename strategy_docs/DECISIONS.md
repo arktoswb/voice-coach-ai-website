@@ -71,7 +71,7 @@ Settings follow the rule this way, and are built already (`src/replay/settings.t
 
 - The earliest value of each setting in the session's events is the user's setting at its start. A `settings_changed` shows the value before the change; the settings screen's state shows the values it was opened with.
 - Otherwise the user's settings passed in. Otherwise the defaults.
-- A user's settings apply at their login. Before anyone logs in, the session shows in its first user's settings, the ones the browser most likely kept. A change during the session applies from then on, and again at that user's next login.
+- A user's settings apply at their login, and a user whose settings are unknown shows in the defaults, never in those of a user before them on the same browser. Before anyone logs in, the session shows in its first user's settings, the ones the browser most likely kept. A change during the session applies from then on, and again at that user's next login.
 
 The data layer itself comes with the first screens that read user data: login, the artifact list and the Session Log.
 
@@ -96,7 +96,7 @@ A play button on each telemetry session that opens `<web tools>/replay/`, and po
 
 ## Telemetry sending
 
-- Events queue in memory and go in batches, on a timer and when the page is hidden. The page-hide send uses `fetch` with `keepalive`, not `sendBeacon`, since `sendBeacon` cannot send the version headers.
+- Events queue in memory and go in batches, one request at a time, on a timer and when a batch fills. When the page is hidden or closed, all queued events go at once, in batches started together, since a closed page runs no code to send the next after an answer; the service orders events by their times. The page-hide send uses `fetch` with `keepalive`, not `sendBeacon`, since `sendBeacon` cannot send the version headers. Browsers allow about 64 KiB of keepalive bodies in flight, so it stops at `keepalive_max_bytes` and the rest wait in the queue.
 - A failed request is resent with the same event ids, so the service drops duplicates. A rejected event is never resent: it is a bug, logged as an error.
 - Each event is checked against `configs/telemetry/events.json` before it is queued, the same check in tests and in the browser.
 

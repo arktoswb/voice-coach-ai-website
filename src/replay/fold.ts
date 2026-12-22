@@ -4,7 +4,7 @@
 import { reduce, type AppState, type ScreenState } from "../app/state";
 import { themeById } from "../theme/themes";
 import type { EventRecord } from "./records";
-import { userIdOf, usersOf, type SettingsByUser } from "./settings";
+import { ownOf, userIdOf, usersOf, type SettingsByUser } from "./settings";
 
 function asScreen(state: EventRecord["state_after"]): ScreenState | null {
   return state && typeof state.screen === "string" ? (state as ScreenState) : null;
@@ -15,9 +15,14 @@ function sameScreen(a: ScreenState, b: ScreenState): boolean {
   return [...keys].every((key) => a[key] === b[key]);
 }
 
+/**
+ * The state in a user's settings. A user whose theme is unknown shows in the default
+ * theme, never in the one a previous user left: replay does not give one user's
+ * settings to another.
+ */
 function withSettings(state: AppState, userId: string | undefined, settings: SettingsByUser): AppState {
-  const theme = userId ? settings[userId]?.theme : undefined;
-  return theme ? reduce(state, { type: "theme", themeId: themeById(theme).id }) : state;
+  if (!userId) return state;
+  return reduce(state, { type: "theme", themeId: themeById(ownOf(settings, userId)?.theme).id });
 }
 
 /**
@@ -71,7 +76,9 @@ export function startOf(records: EventRecord[], initial: AppState, settings: Set
  * settings change in the session is kept for that user's next login.
  */
 export function statesOf(records: EventRecord[], initial: AppState, settings: SettingsByUser = {}): AppState[] {
-  const current: SettingsByUser = structuredClone(settings);
+  // Keyed by user ids from records, so with no prototype: an id such as __proto__ is an
+  // ordinary key, and a write for it changes only this object.
+  const current: SettingsByUser = Object.assign(Object.create(null), structuredClone(settings));
   const states: AppState[] = [];
   let state = startOf(records, initial, current);
   records.forEach((record, index) => {

@@ -15,9 +15,17 @@ describe("replay timeline", () => {
     expect(timeline.records.map((r) => r.event_id)).toEqual(session.map((r) => r.event_id));
     for (let i = 1; i < timeline.positions.length; i++) {
       const gap = timeline.positions[i] - timeline.positions[i - 1];
-      expect(gap).toBe(Math.min(timeline.times[i] - timeline.times[i - 1], maxGap));
+      expect(gap).toBe(Math.max(1, Math.min(timeline.times[i] - timeline.times[i - 1], maxGap)));
     }
     expect(timeline.duration).toBe(timeline.positions.at(-1));
+  });
+
+  it("gives events at the same time their own places, so each can be picked and stepped to", () => {
+    const [first, second, third] = parseRecords(session);
+    const same = { time_user: first.time_user, time_server: first.time_server };
+    const timeline = buildTimeline([first, { ...second, ...same }, { ...third, ...same }], maxGap);
+    expect(timeline.times[0]).toBe(timeline.times[2]);
+    timeline.positions.forEach((position, i) => expect(indexAt(timeline, position)).toBe(i));
   });
 
   it("finds the record at a position", () => {

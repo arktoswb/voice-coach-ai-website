@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, createApi } from "../../src/core/api";
 import { clientVersion, config } from "../../src/core/config";
 
@@ -15,6 +15,60 @@ function fakeFetch(response: Response | Error) {
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+/**
+ * A fetch whose headers arrive at once and whose body never ends, as from a service
+ * that stalls mid-answer. Like the browser's, the body fails when the call is aborted.
+ */
+function stalledFetch(status = 200) {
+  return vi.fn<typeof fetch>(async (_url, init) => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"partial":'));
+        init?.signal?.addEventListener("abort", () =>
+          controller.error(new DOMException("The operation was aborted.", "AbortError")),
+        );
+      },
+    });
+    return new Response(body, { status, headers: { "Content-Type": "application/json" } });
+  });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("api client deadline", () => {
+  const timeoutMs = service.request_timeout_seconds * 1000;
+  const api = (fetch: typeof globalThis.fetch) =>
+    createApi({ sessionId: "s_1", token: () => null, clientSystem: () => SYSTEM, fetch });
+
+  it("covers reading a JSON body: a stalled one is a timeout", async () => {
+    vi.useFakeTimers();
+    const answer = api(stalledFetch()).json("/health");
+    const caught = answer.catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(timeoutMs);
+    expect(await caught).toMatchObject({ status: 0, code: "timeout" });
+  });
+
+  it("covers reading an error body", async () => {
+    vi.useFakeTimers();
+    const caught = api(stalledFetch(500))
+      .json("/health")
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(timeoutMs);
+    expect(await caught).toMatchObject({ status: 0, code: "timeout" });
+  });
+
+  it("ends when raw answers, so a body such as audio streams for as long as it takes", async () => {
+    vi.useFakeTimers();
+    const response = await api(stalledFetch()).raw("/speech");
+    await vi.advanceTimersByTimeAsync(timeoutMs * 2);
+    const reader = response.body!.getReader();
+    expect((await reader.read()).done).toBe(false);
+    reader.releaseLock();
+  });
+});
 
 describe("api client", () => {
   it("sends the version and telemetry headers on every call", async () => {

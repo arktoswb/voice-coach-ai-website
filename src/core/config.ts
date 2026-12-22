@@ -267,6 +267,7 @@ const SendingSchema = z.object({
   flush_interval_ms: z.number().int().positive(),
   max_attempts: z.number().int().positive(),
   max_queue: z.number().int().positive(),
+  keepalive_max_bytes: z.number().int().positive(),
   session_storage_key: z.string(),
 });
 

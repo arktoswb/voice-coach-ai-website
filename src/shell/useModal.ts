@@ -4,24 +4,62 @@ import { useApp } from "../app/AppContext";
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
-// A modal surface: Escape closes it, focus moves into it on open and back on close.
-// Not in replay, where the viewer's focus belongs to the replay controls.
+// The open modals, the last on top. Only the top one takes Escape and keeps focus.
+const openModals: HTMLElement[] = [];
+
+/** Whether an element shows: no ancestor up to the modal is hidden, as a desktop hides the menu's close button. */
+function shows(element: HTMLElement, container: HTMLElement): boolean {
+  for (let node: HTMLElement | null = element; node && node !== container.parentElement; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+  }
+  return true;
+}
+
+function controlsIn(container: HTMLElement): HTMLElement[] {
+  return [...container.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) => shows(element, container));
+}
+
+// A modal surface: Escape closes it; focus moves to its first control that shows on
+// open, stays inside it while it is open, and goes back on close. Not in replay, where
+// the viewer's focus belongs to the replay controls.
 export function useModal(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void): void {
   const { mode } = useApp();
   useEffect(() => {
-    if (!open || mode === "replay") return;
-    const previous = document.activeElement as HTMLElement | null;
     const container = ref.current;
-    (container?.querySelector<HTMLElement>(FOCUSABLE) ?? container)?.focus();
+    if (!open || mode === "replay" || !container) return;
+    const previous = document.activeElement as HTMLElement | null;
+    openModals.push(container);
+    (controlsIn(container)[0] ?? container).focus();
+
     const onKey = (event: KeyboardEvent) => {
+      if (openModals.at(-1) !== container) return;
       if (event.key === "Escape") {
         event.stopPropagation();
         onClose();
+      } else if (event.key === "Tab") {
+        // The browser moves focus between controls inside; this wraps it at the ends
+        // and brings it back from anywhere outside.
+        const inside = controlsIn(container);
+        if (inside.length === 0) {
+          event.preventDefault();
+          container.focus();
+          return;
+        }
+        const first = inside[0];
+        const last = inside[inside.length - 1];
+        const at = document.activeElement;
+        const outside = !(at instanceof Node && container.contains(at));
+        if (outside || (event.shiftKey ? at === first : at === last)) {
+          event.preventDefault();
+          (event.shiftKey && !outside ? last : first).focus();
+        }
       }
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      openModals.splice(openModals.indexOf(container), 1);
       previous?.focus?.();
     };
   }, [open, mode, ref, onClose]);

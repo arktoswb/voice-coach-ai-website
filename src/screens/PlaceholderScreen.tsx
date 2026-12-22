@@ -1,13 +1,13 @@
-import { useApp } from "../app/AppContext";
+import type { ScreenState } from "../app/state";
 import { text } from "../core/text";
 
 /**
  * A screen this website version does not draw yet, as in a replay recorded by a newer
- * version: its name and the state fields telemetry recorded for it.
+ * version: its name and the state fields telemetry recorded for it. It draws the screen
+ * it is given, which is the one under a full screen such as settings.
  */
-export function PlaceholderScreen() {
-  const { state } = useApp();
-  const { screen, ...fields } = state.screen;
+export function PlaceholderScreen({ screen: shown }: { screen: ScreenState }) {
+  const { screen, ...fields } = shown;
   const entries = Object.entries(fields);
   return (
     <div className="screen-body">

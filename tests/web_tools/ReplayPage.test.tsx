@@ -117,6 +117,16 @@ describe("replay page", () => {
     expect(frame()).toEqual(["900px", "700px"]);
   });
 
+  it("shows a screen whose name is an object property as a placeholder", async () => {
+    const { container } = render(<ReplayPage />);
+    const name = "constructor";
+    post(session.map((r) => ({ ...r, state_before: null, state_after: { screen: name } })));
+    await screen.findAllByRole("button", { name: /app_opened/ });
+    const events = container.querySelectorAll<HTMLButtonElement>(".replay-event");
+    fireEvent.click(events[events.length - 1]);
+    expect(screen.getByText(text("placeholder.title", { screen: name }))).toBeTruthy();
+  });
+
   it("opens a session file", async () => {
     const { container } = render(<ReplayPage />);
     const json = JSON.stringify({ records: session });

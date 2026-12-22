@@ -13,10 +13,15 @@ import { UserMenu } from "../shell/UserMenu";
 import { themeClass } from "../theme/themeCss";
 import { themeById } from "../theme/themes";
 import { useApp } from "./AppContext";
-import { FULL_SCREENS, START_SCREEN } from "./state";
+import { FULL_SCREENS, START_SCREEN, type ScreenState } from "./state";
 
-/** The screens drawn under the header, by telemetry screen name. Others show as a placeholder. */
-const SCREENS: Record<string, () => JSX.Element> = {
+/**
+ * The screens drawn under the header, by telemetry screen name. Others show as a
+ * placeholder. Replay takes names from records, so only own keys count: a name such as
+ * constructor is a screen this version does not draw, not a property of every object.
+ * Each gets the screen it draws, which is not state.screen while a full screen is over it.
+ */
+const SCREENS: Record<string, (props: { screen: ScreenState }) => JSX.Element> = {
   login: WelcomeScreen,
 };
 
@@ -24,14 +29,14 @@ export function AppView() {
   const { state, mode } = useApp();
   // A screen over another, such as settings, keeps the one it was opened from under it.
   const base = FULL_SCREENS.includes(state.screen.screen) ? (state.previousScreen ?? START_SCREEN) : state.screen;
-  const Screen = SCREENS[base.screen] ?? PlaceholderScreen;
+  const Screen = Object.hasOwn(SCREENS, base.screen) ? SCREENS[base.screen] : PlaceholderScreen;
   return (
     <div className="app-frame">
       <div className={`app ${themeClass(themeById(state.themeId))}`} inert={mode === "replay"}>
         <Header />
         <main className="screen" key={base.screen}>
           <div className="screen-content">
-            <Screen />
+            <Screen screen={base} />
           </div>
         </main>
         <ThemePicker />

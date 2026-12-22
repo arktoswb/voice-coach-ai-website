@@ -83,3 +83,43 @@ describe("replay settings", () => {
     expect(statesOf(anonymous, initialState(defaultTheme), {})[0].themeId).toBe(defaultTheme);
   });
 });
+
+describe("replay settings and user ids", () => {
+  it("takes a user id that names an object property as an ordinary id", () => {
+    const id = "__proto__";
+    const session = [event({ event: "settings_changed", user_id: id, event_data: { theme_before: themeA } }, 1)];
+    const found = settingsFromEvents(session);
+    expect(Object.hasOwn(found, id)).toBe(true);
+    expect(found[id]).toEqual({ theme: themeA });
+    expect(({} as Record<string, unknown>).theme).toBeUndefined();
+    const passed = JSON.parse(`{"${id}": {"voice_id": "v1"}}`) as Record<string, { voice_id: string }>;
+    expect(settingsForSession(session, passed)[id]).toEqual({ theme: themeA, voice_id: "v1" });
+  });
+});
+
+describe("replay settings kept through a session", () => {
+  it("keeps a change for a user id that names an object property, and changes no other object", () => {
+    const id = "__proto__";
+    const session = [
+      event({ event: "settings_changed", user_id: id, event_data: { theme_before: themeA, theme_after: themeB } }, 1),
+      event({ event: "user_logged_out", user_id: id }, 2),
+      event({ event: "screen_viewed", user_id: "2" }, 3),
+      event({ event: "screen_viewed", user_id: id }, 4),
+    ];
+    const states = statesOf(session, initialState(defaultTheme), {});
+    expect(({} as Record<string, unknown>).theme).toBeUndefined();
+    expect(states.at(-1)!.themeId).toBe(themeB);
+  });
+});
+
+describe("replay settings across users", () => {
+  it("shows a user whose theme is unknown in the default theme, not the previous user's", () => {
+    const session = [
+      event({ event: "screen_viewed", user_id: "1" }, 1),
+      event({ event: "user_logged_out", user_id: "1" }, 2),
+      event({ event: "screen_viewed", user_id: "2" }, 3),
+    ];
+    const states = statesOf(session, initialState(defaultTheme), { "1": { theme: themeA } });
+    expect(states.map((s) => s.themeId)).toEqual([themeA, themeA, defaultTheme]);
+  });
+});

@@ -10,7 +10,12 @@ export interface UserSettings {
   voice_id?: string;
 }
 
+// User ids come from records, so lookups by id are of own keys only, and results are
+// built with Object.fromEntries: an id such as __proto__ is then an ordinary id.
 export type SettingsByUser = Record<string, UserSettings>;
+
+export const ownOf = (byUser: SettingsByUser, id: string): UserSettings | undefined =>
+  Object.hasOwn(byUser, id) ? byUser[id] : undefined;
 
 export const SETTING_KEYS = ["theme", "voice_id"] as const;
 
@@ -30,11 +35,12 @@ export function usersOf(records: EventRecord[]): string[] {
  * the settings screen shows the values it was opened with.
  */
 export function settingsFromEvents(records: EventRecord[]): SettingsByUser {
-  const found: SettingsByUser = {};
+  const found = new Map<string, UserSettings>();
   for (const record of records) {
     const userId = userIdOf(record);
     if (!userId) continue;
-    const known = (found[userId] ??= {});
+    const known = found.get(userId) ?? {};
+    found.set(userId, known);
     const take = (key: (typeof SETTING_KEYS)[number], value: unknown) => {
       if (known[key] === undefined && typeof value === "string") known[key] = value;
     };
@@ -43,22 +49,24 @@ export function settingsFromEvents(records: EventRecord[]): SettingsByUser {
     for (const state of [record.state_before, record.state_after])
       if (state?.screen === "settings") for (const key of SETTING_KEYS) take(key, state[key]);
   }
-  return found;
+  return Object.fromEntries(found);
 }
 
 /** The users whose start settings the session's events do not show in full. */
 export function usersNeedingSettings(records: EventRecord[]): string[] {
   const fromEvents = settingsFromEvents(records);
-  return usersOf(records).filter((id) => SETTING_KEYS.some((key) => fromEvents[id]?.[key] === undefined));
+  return usersOf(records).filter((id) => SETTING_KEYS.some((key) => ownOf(fromEvents, id)?.[key] === undefined));
 }
 
 /** The settings of every user in the session: the session's own first, then those passed in. */
 export function settingsForSession(records: EventRecord[], passed: SettingsByUser = {}): SettingsByUser {
   const fromEvents = settingsFromEvents(records);
-  const out: SettingsByUser = {};
-  for (const id of usersOf(records))
-    out[id] = { ...stripUndefined(passed[id] ?? {}), ...stripUndefined(fromEvents[id] ?? {}) };
-  return out;
+  return Object.fromEntries(
+    usersOf(records).map((id) => [
+      id,
+      { ...stripUndefined(ownOf(passed, id) ?? {}), ...stripUndefined(ownOf(fromEvents, id) ?? {}) },
+    ]),
+  );
 }
 
 function stripUndefined(settings: UserSettings): UserSettings {
