@@ -3,6 +3,7 @@
 // Vite bundles the files at build time, so the browser never fetches them.
 
 import { z } from "zod";
+import { PassedDataSchema } from "../data/shapes";
 
 const hexColor = z.string().regex(/^#[0-9a-f]{6}$/, "a color is #rrggbb, lowercase");
 const version = z.string().regex(/^\d+\.\d+\.\d+$/, "a version is MAJOR.MINOR.PATCH");
@@ -69,7 +70,32 @@ const ShellSchema = z.object({
   toast_ms: z.number().int().positive(),
   error_toast_ms: z.number().int().positive(),
   theme_storage_key: z.string(),
+  login_storage_key: z.string(),
 });
+
+const RoutesSchema = z
+  .object({
+    description: z.string(),
+    home: snakeName,
+    login: snakeName,
+    over_param: snakeName,
+    screens: z.record(
+      snakeName,
+      z.object({
+        path: z.string().regex(/^(\/([a-z0-9-]+|\{[a-z0-9_]+\}))+$/, "a path is /words or /{field}, by segment"),
+        query: z.array(snakeName),
+        requires_login: z.boolean(),
+      }),
+    ),
+  })
+  .superRefine((value, ctx) => {
+    for (const screen of [value.home, value.login])
+      if (!(screen in value.screens)) ctx.addIssue({ code: "custom", message: `${screen} has no route` });
+    if (value.screens[value.login]?.requires_login)
+      ctx.addIssue({ code: "custom", message: "the login screen cannot require a login" });
+  });
+
+const ThemesToolSchema = z.object({ description: z.string(), user_id: z.string(), data: PassedDataSchema });
 
 const Frame = z.object({ width: z.number().int().positive(), height: z.number().int().positive() });
 
@@ -179,7 +205,13 @@ const FontsSchema = z.object({
 
 const UserMenuSchema = z.object({
   description: z.string(),
-  items: z.array(z.object({ id: z.enum(["theme", "licenses"]), label: z.string() })),
+  items: z.array(
+    z.object({
+      id: z.enum(["artifacts", "session_log", "settings", "licenses", "logout"]),
+      label: z.string(),
+      requires_login: z.boolean(),
+    }),
+  ),
 });
 
 // Text is free-form by place; code reads the keys it needs through text() in text.ts.
@@ -282,7 +314,9 @@ export const CONFIG_FILES = {
   "system/service.json": ServiceSchema,
   "system/dev_server.json": DevServerSchema,
   "system/shell.json": ShellSchema,
+  "system/routes.json": RoutesSchema,
   "web_tools/replay.json": ReplaySchema,
+  "web_tools/themes.json": ThemesToolSchema,
   "web_tools/web_tools.json": WebToolsSchema,
   "content/themes.json": ThemesSchema,
   "content/fonts.json": FontsSchema,
@@ -334,6 +368,14 @@ export function loadConfig(raw: Record<string, unknown>): Config {
     for (const event of events.events)
       if (format.server_events.includes(event.name))
         problems.push(`telemetry/events.json: ${event.name} is a server event name`);
+    for (const [screen, route] of Object.entries(cfg["system/routes.json"].screens)) {
+      const fields = [...route.path.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).concat(route.query);
+      if (!(screen in events.screens)) problems.push(`system/routes.json: unknown screen ${screen}`);
+      else
+        for (const field of fields)
+          if (!(field in events.screens[screen].fields))
+            problems.push(`system/routes.json: screen ${screen} has no field ${field}`);
+    }
   }
 
   if (problems.length > 0) throw new Error(`Bad configs:\n${problems.join("\n")}`);

@@ -91,6 +91,128 @@
   word-break: break-word;
 }
 
+/* A screen's title with a button back to the list before it. */
+.screen-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.screen-head .screen-title {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.screen-head .icon-btn {
+  flex-shrink: 0;
+}
+
+/* A list of cards, each with its words and a round button after them. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px 0 0;
+}
+
+.row .icon-btn {
+  flex-shrink: 0;
+}
+
+.row-open,
+.row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 0 16px 16px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.row-title {
+  font-weight: 600;
+}
+
+.row-detail {
+  font-size: var(--theme-font-size-small);
+  line-height: 1.4;
+  color: var(--theme-text-60);
+}
+
+.examples-hint {
+  margin-bottom: 16px;
+}
+
+.artifact-label {
+  margin: 24px 0 4px;
+  font-size: var(--theme-font-size-small);
+  font-weight: 600;
+  color: var(--theme-text-60);
+}
+
+.artifact-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.artifact-step {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--theme-component-08);
+  line-height: 1.4;
+}
+
+.artifact-step-number {
+  min-width: 24px;
+  color: var(--theme-text-50);
+}
+
+.artifact-step-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.artifact-step-answer {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--theme-font-size-small);
+  color: var(--theme-text-60);
+}
+
+.artifact-step-amount {
+  flex-shrink: 0;
+  color: var(--theme-text-70);
+}
+
+.create-prompt {
+  display: block;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.create-submit,
+.create-status {
+  margin-top: 14px;
+}
+
 .licenses-intro {
   margin-bottom: 16px;
   line-height: 1.5;

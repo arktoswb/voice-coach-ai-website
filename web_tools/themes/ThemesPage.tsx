@@ -359,6 +359,12 @@ function AppPreview({ themeId, onPickTheme }: { themeId: string; onPickTheme: (i
         <button type="button" className="tool-btn" onClick={() => actions.openOverlay("user_menu")}>
           {text("themes_tool.open_menu")}
         </button>
+        <button type="button" className="tool-btn" onClick={() => actions.navigate({ screen: "artifact_list" })}>
+          {text("themes_tool.open_list")}
+        </button>
+        <button type="button" className="tool-btn" onClick={() => actions.navigate({ screen: "session_log" })}>
+          {text("themes_tool.open_session_log")}
+        </button>
         <button
           type="button"
           className="tool-btn"
@@ -385,7 +391,7 @@ function AppPreview({ themeId, onPickTheme }: { themeId: string; onPickTheme: (i
       </div>
       <div className="themes-app" style={{ width: frames[width].width, height: Math.min(frames[width].height, 720) }}>
         <PreviewApp value={value}>
-          {/* The dialog pattern has no place in the app yet, so it shows over the app here. */}
+          {/* The bare dialog pattern, over the app. */}
           <div className={`themes-dialog-layer theme-${themeId}`}>
             <Dialog
               open={dialog}

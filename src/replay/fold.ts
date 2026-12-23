@@ -1,7 +1,7 @@
 // Rebuilds the app state from a session's events, one record at a time. This is the
 // replay half of the rule in src/app/state.ts: the UI shows what telemetry recorded.
 
-import { reduce, type AppState, type ScreenState } from "../app/state";
+import { EMPTY_CREATE, reduce, sameScreen, type AppState, type ScreenState } from "../app/state";
 import { themeById } from "../theme/themes";
 import type { EventRecord } from "./records";
 import { ownOf, userIdOf, usersOf, type SettingsByUser } from "./settings";
@@ -10,19 +10,16 @@ function asScreen(state: EventRecord["state_after"]): ScreenState | null {
   return state && typeof state.screen === "string" ? (state as ScreenState) : null;
 }
 
-function sameScreen(a: ScreenState, b: ScreenState): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  return [...keys].every((key) => a[key] === b[key]);
-}
-
 /**
  * The state in a user's settings. A user whose theme is unknown shows in the default
- * theme, never in the one a previous user left: replay does not give one user's
- * settings to another.
+ * theme, and one whose voice is unknown with none picked, never in what a previous user
+ * left: replay does not give one user's settings to another.
  */
 function withSettings(state: AppState, userId: string | undefined, settings: SettingsByUser): AppState {
   if (!userId) return state;
-  return reduce(state, { type: "theme", themeId: themeById(ownOf(settings, userId)?.theme).id });
+  const own = ownOf(settings, userId);
+  const themed = reduce(state, { type: "theme", themeId: themeById(own?.theme).id });
+  return reduce(themed, { type: "voice", voiceId: own?.voice_id ?? null });
 }
 
 /**
@@ -49,18 +46,36 @@ export function applyRecord(
   const after = asScreen(record.state_after);
   if (after) next = reduce(next, { type: "navigate", screen: after });
 
-  // The theme: as the settings screen shows it, or as the server saved it.
-  for (const shown of [before, after]) {
-    const theme = shown?.screen === "settings" ? shown.theme : undefined;
-    if (typeof theme === "string") next = reduce(next, { type: "theme", themeId: themeById(theme).id });
+  const data = record.event_data ?? {};
+
+  // The settings: as the settings screen shows them, or as the server saved them.
+  const shownSettings = [before, after].filter((screen) => screen?.screen === "settings");
+  const savedSettings =
+    record.event === "settings_changed" ? [{ theme: data.theme_after, voice_id: data.voice_id_after }] : [];
+  for (const shown of [...shownSettings, ...savedSettings]) {
+    if (typeof shown?.theme === "string") next = reduce(next, { type: "theme", themeId: themeById(shown.theme).id });
+    if (typeof shown?.voice_id === "string") next = reduce(next, { type: "voice", voiceId: shown.voice_id });
   }
-  const savedTheme = record.event === "settings_changed" ? record.event_data?.theme_after : undefined;
-  if (typeof savedTheme === "string") next = reduce(next, { type: "theme", themeId: themeById(savedTheme).id });
+
+  // The create box. Its text is not recorded as typed, only as the request it sent.
+  // create_finished is not used: it carries the time the request was sent, not its own.
+  // A task that made an artifact shows as the move to it, and one that failed as a client_error.
+  if (record.event === "example_prompt_picked" || record.event === "user_logged_out")
+    next = reduce(next, { type: "create", create: EMPTY_CREATE });
+  if (record.event === "create_requested") {
+    const taskId = typeof data.task_id === "string" ? data.task_id : null;
+    const prompt = typeof data.prompt === "string" ? data.prompt : "";
+    next = reduce(next, { type: "create", create: { prompt, taskId, status: "waiting", error: null } });
+  }
+  if (next.create.status === "waiting" && before?.screen === "create" && after && after.screen !== "settings")
+    next = reduce(next, { type: "create", create: EMPTY_CREATE });
 
   if (record.event === "client_error") {
-    const data = record.event_data ?? {};
     const message = String(data.error_message ?? data.error_code ?? record.event);
-    next = reduce(next, { type: "toast", toast: { id: index, message, kind: "error" } });
+    if (before?.screen === "create")
+      // The create screen shows its own error, where others show a toast.
+      next = reduce(next, { type: "create", create: { ...next.create, status: "failed", error: message } });
+    else next = reduce(next, { type: "toast", toast: { id: index, message, kind: "error" } });
   }
   return next;
 }

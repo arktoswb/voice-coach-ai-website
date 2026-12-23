@@ -3,29 +3,29 @@
 // passes the input, such as the analytics dashboard, asks dataNeeded what to send.
 //
 // The input is a JSON object { records, data }, or a bare list of records with no data.
-// data.users maps a user id to that user's settings now: { theme, voice_id }. A screen
-// that shows more user data adds its kind here, with its need in dataNeeded.
+// The kinds of data, in the service's shapes, are in src/data/shapes.ts and
+// integration_docs/REPLAY.md. A screen that shows a new kind adds it there, with its
+// need in dataNeeded.
 
 import { z } from "zod";
+import { CONTENT_KINDS, PassedDataSchema, USER_KINDS, type DataKind, type PassedData } from "../data/shapes";
 import { parseRecords, recordTime, type EventRecord } from "./records";
-import { usersNeedingSettings, type SettingsByUser } from "./settings";
-
-const DataSchema = z.object({
-  users: z.record(z.string(), z.object({ theme: z.string().optional(), voice_id: z.string().optional() })).optional(),
-});
-
-export interface ReplayData {
-  users?: SettingsByUser;
-}
+import { userIdOf, usersNeedingSettings } from "./settings";
 
 export interface ReplayInput {
   records: EventRecord[];
-  data: ReplayData;
+  data: PassedData;
 }
 
-/** The data a replay can use for these records: by kind, the ids it needs. */
+/** The data a replay can use for these records: by kind, the ids or names it needs. */
 export interface DataNeeds {
+  /** Users whose settings the events do not show. */
   users: string[];
+  /** Users whose artifacts, or Session Log, a screen shows. */
+  artifacts: string[];
+  session_log: string[];
+  /** Names of the data that is the same for every user. */
+  content: string[];
 }
 
 export function parseReplayInput(json: unknown): ReplayInput {
@@ -34,18 +34,49 @@ export function parseReplayInput(json: unknown): ReplayInput {
   if (records.every((record) => Number.isNaN(recordTime(record))))
     throw new Error("no event records with a readable time");
   const rawData = Array.isArray(json) ? undefined : (json as { data?: unknown }).data;
-  const parsed = DataSchema.safeParse(rawData ?? {});
+  const parsed = PassedDataSchema.safeParse(rawData ?? {});
   if (!parsed.success) throw new Error(`data: ${z.prettifyError(parsed.error)}`);
   return { records, data: parsed.data };
 }
 
+type Shown = NonNullable<EventRecord["state_after"]>;
+
+/** Whether a recorded screen shows a kind of data. */
+const SHOWS: Record<DataKind, (state: Shown) => boolean> = {
+  login_users: (state) => state.screen === "login",
+  // The examples show only on an empty list.
+  example_prompts: (state) => state.screen === "artifact_list" && state.artifact_count === 0,
+  voices: (state) => state.screen === "settings",
+  // A list recorded as empty needs nothing.
+  artifacts: (state) => state.screen === "artifact" || (state.screen === "artifact_list" && state.artifact_count !== 0),
+  session_log: (state) => state.screen === "session_log" && state.session_count !== 0,
+};
+
 /** What the records need passed in: what their own events do not show. */
 export function dataNeeded(records: EventRecord[]): DataNeeds {
-  return { users: usersNeedingSettings(records) };
+  const showing = (kind: DataKind) =>
+    records.filter((record) => [record.state_before, record.state_after].some((state) => state && SHOWS[kind](state)));
+  const usersShown = (kind: DataKind) => [
+    ...new Set(
+      showing(kind)
+        .map(userIdOf)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+  return {
+    users: usersNeedingSettings(records),
+    artifacts: usersShown("artifacts"),
+    session_log: usersShown("session_log"),
+    content: CONTENT_KINDS.filter((kind) => showing(kind).length > 0),
+  };
 }
 
 /** What the records need that the data does not hold. */
-export function dataMissing(input: ReplayInput): DataNeeds {
-  const needs = dataNeeded(input.records);
-  return { users: needs.users.filter((id) => !input.data.users?.[id]) };
+export function dataMissing({ records, data }: ReplayInput): DataNeeds {
+  const needs = dataNeeded(records);
+  const missing: DataNeeds = { ...needs };
+  for (const kind of ["users", ...USER_KINDS] as const)
+    missing[kind] = needs[kind].filter((id) => !Object.hasOwn(data[kind] ?? {}, id));
+  missing.content = needs.content.filter((name) => !Object.hasOwn(data.content ?? {}, name));
+  return missing;
 }

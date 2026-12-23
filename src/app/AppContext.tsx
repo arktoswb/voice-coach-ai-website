@@ -1,23 +1,42 @@
 // What every component reads: the state, the actions that change it, and the services
 // of the mode the app runs in. Components never branch on the mode to change state:
 // in replay the actions do nothing and the services reach nothing. They read the mode
-// only to skip side effects that belong to a live user, such as loading data, moving
-// focus or playing audio.
+// only to skip side effects that belong to a live user, such as moving focus.
 
 import { createContext, useContext } from "react";
 import type { Api } from "../core/api";
+import type { DataLayer } from "../data/data";
+import type { ExamplePrompt } from "../data/shapes";
 import type { Telemetry } from "../telemetry/telemetry";
-import type { AppState, Overlay, ScreenState } from "./state";
+import type { AppState, DeleteTarget, Overlay, ScreenState } from "./state";
 
 export type AppMode = "live" | "replay";
 
+/** Those that return a promise resolve when done, and never reject: they report their own errors. */
 export interface AppActions {
   navigate(screen: ScreenState): void;
   /** Closes a full-screen screen, back to where it was opened. */
   back(): void;
-  openOverlay(overlay: Exclude<Overlay, null>): void;
+  openOverlay(overlay: Exclude<Overlay, "delete" | null>): void;
   closeOverlay(): void;
+  login(userId: string | number): Promise<void>;
+  /** Creates a user with this name and logs them in. */
+  register(name: string): Promise<void>;
+  logout(): void;
+  /** Shows a theme at once, and saves it to the user's settings when logged in. */
   setTheme(themeId: string): void;
+  setVoice(voiceId: string): void;
+  /** Plays a sample of a voice, until it ends or is stopped. */
+  previewVoice(voiceId: string): Promise<void>;
+  stopPreview(): void;
+  /** Opens the create box with an example, and asks AI to create it. */
+  pickExample(example: ExamplePrompt): void;
+  editPrompt(prompt: string): void;
+  /** Asks AI to create what the create box holds. */
+  submitCreate(): void;
+  /** Asks the user first; confirmDelete deletes it. */
+  askDelete(target: DeleteTarget): void;
+  confirmDelete(): void;
   showToast(message: string, kind?: "error" | "notice"): void;
   dismissToast(): void;
   /** Shows an error and records it as client_error. */
@@ -28,6 +47,7 @@ export interface AppContextValue {
   mode: AppMode;
   state: AppState;
   actions: AppActions;
+  data: DataLayer;
   api: Api;
   telemetry: Telemetry;
 }
@@ -46,7 +66,18 @@ export const replayActions: AppActions = {
   back: () => undefined,
   openOverlay: () => undefined,
   closeOverlay: () => undefined,
+  login: () => Promise.resolve(),
+  register: () => Promise.resolve(),
+  logout: () => undefined,
   setTheme: () => undefined,
+  setVoice: () => undefined,
+  previewVoice: () => Promise.resolve(),
+  stopPreview: () => undefined,
+  pickExample: () => undefined,
+  editPrompt: () => undefined,
+  submitCreate: () => undefined,
+  askDelete: () => undefined,
+  confirmDelete: () => undefined,
   showToast: () => undefined,
   dismissToast: () => undefined,
   reportError: () => undefined,

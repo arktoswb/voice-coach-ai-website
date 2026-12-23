@@ -3,15 +3,18 @@ import { useApp } from "../app/AppContext";
 import { config } from "../core/config";
 import { text } from "../core/text";
 import { IconButton } from "./Button";
-import { ChevronRightIcon, CloseIcon, DocumentIcon, ThemeIcon } from "./icons";
+import { ChevronRightIcon, ClockIcon, CloseIcon, DocumentIcon, ListIcon, LogoutIcon, ThemeIcon } from "./icons";
 import { useModal } from "./useModal";
 import { usePresence } from "./usePresence";
 
 type ItemId = (typeof config)["content/user_menu.json"]["items"][number]["id"];
 
 const ICONS: Record<ItemId, () => React.JSX.Element> = {
-  theme: ThemeIcon,
+  artifacts: ListIcon,
+  session_log: ClockIcon,
+  settings: ThemeIcon,
   licenses: DocumentIcon,
+  logout: LogoutIcon,
 };
 
 /**
@@ -28,14 +31,25 @@ export function UserMenu() {
 
   const pick = (id: ItemId) => {
     switch (id) {
-      case "theme":
-        actions.navigate({ screen: "settings", theme: state.themeId });
+      case "artifacts":
+        actions.navigate({ screen: "artifact_list" });
+        break;
+      case "session_log":
+        actions.navigate({ screen: "session_log" });
+        break;
+      case "settings":
+        actions.navigate({ screen: "settings" });
         break;
       case "licenses":
         actions.openOverlay("licenses");
         break;
+      case "logout":
+        actions.logout();
+        break;
     }
   };
+
+  const items = config["content/user_menu.json"].items.filter((item) => !item.requires_login || state.userId !== null);
 
   return (
     <div className={`overlay user-menu-overlay${open ? " overlay--open" : ""}`}>
@@ -48,7 +62,10 @@ export function UserMenu() {
           </IconButton>
         </div>
         <nav className="user-menu-list">
-          {config["content/user_menu.json"].items.map((item) => {
+          {state.userName !== null && (
+            <p className="user-menu-user">{text("user_menu.logged_in_as", { name: state.userName })}</p>
+          )}
+          {items.map((item) => {
             const Icon = ICONS[item.id];
             return (
               <button key={item.id} type="button" className="user-menu-row" onClick={() => pick(item.id)}>

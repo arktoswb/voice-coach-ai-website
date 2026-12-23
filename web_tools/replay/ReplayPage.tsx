@@ -24,6 +24,8 @@ import { text } from "../../src/core/text";
 import { NextIcon, PreviousIcon } from "../../src/shell/icons";
 import { replayTelemetry } from "../../src/telemetry/telemetry";
 import { themeById } from "../../src/theme/themes";
+import { replayData } from "../../src/data/replay";
+import type { PassedData } from "../../src/data/shapes";
 import { startOf, statesOf } from "../../src/replay/fold";
 import { dataMissing, parseReplayInput, type DataNeeds, type ReplayInput } from "../../src/replay/input";
 import { useReplayMessages } from "./messages";
@@ -49,6 +51,7 @@ export function ReplayPage() {
     setInput({
       timeline,
       userSettings: settingsForSession(timeline.records, given.data.users),
+      data: given.data,
       missing: dataMissing(given),
     });
     setError(null);
@@ -65,7 +68,7 @@ export function ReplayPage() {
     }
   };
 
-  const missing = input?.missing.users ?? [];
+  const missing = input ? missingNames(input.missing) : [];
   return (
     <div className="replay">
       <header className="replay-bar">
@@ -83,12 +86,17 @@ export function ReplayPage() {
       {missing.length > 0 && (
         <p className="replay-missing">
           {text("replay.missing_data", {
-            missing: missing.map((id) => text("replay.missing_user", { user_id: id })).join(", "),
+            missing: missing.join(", "),
           })}
         </p>
       )}
       {input ? (
-        <Player key={input.timeline.times.join()} timeline={input.timeline} userSettings={input.userSettings} />
+        <Player
+          key={input.timeline.times.join()}
+          timeline={input.timeline}
+          userSettings={input.userSettings}
+          data={input.data}
+        />
       ) : (
         !error && <p className="replay-empty">{text("replay.empty")}</p>
       )}
@@ -99,7 +107,19 @@ export function ReplayPage() {
 interface Loaded {
   timeline: Timeline;
   userSettings: SettingsByUser;
+  data: PassedData;
   missing: DataNeeds;
+}
+
+/** What the input lacks, each in words. */
+function missingNames(missing: DataNeeds): string[] {
+  const ofUsers = (key: string, ids: string[]) => ids.map((id) => text(`replay.${key}`, { user_id: id }));
+  return [
+    ...ofUsers("missing_user", missing.users),
+    ...ofUsers("missing_artifacts", missing.artifacts),
+    ...ofUsers("missing_session_log", missing.session_log),
+    ...missing.content.map((name) => text(`replay.content_names.${name}`)),
+  ];
 }
 
 function SessionInfo({ record }: { record: EventRecord | undefined }) {
@@ -186,7 +206,15 @@ function DeviceFrame({ frame, children }: { frame: Frame; children: ReactNode })
   );
 }
 
-function Player({ timeline, userSettings }: { timeline: Timeline; userSettings: SettingsByUser }) {
+function Player({
+  timeline,
+  userSettings,
+  data: passed,
+}: {
+  timeline: Timeline;
+  userSettings: SettingsByUser;
+  data: PassedData;
+}) {
   const [speed, setSpeed] = useState(settings.default_speed);
   const { position, playing, seek, toggle, pause } = useReplayClock(timeline.duration, speed);
   const start = useMemo(() => startOf(timeline.records, START, userSettings), [timeline, userSettings]);
@@ -195,7 +223,9 @@ function Player({ timeline, userSettings }: { timeline: Timeline; userSettings: 
   const index = indexAt(timeline, position);
 
   // A toast shows for as long as it did live, then the state goes on without it.
-  let state: AppState = index >= 0 ? states[index] : start;
+  const recorded = index >= 0 ? states[index] : start;
+  const data = useMemo(() => replayData(passed, recorded), [passed, recorded]);
+  let state: AppState = recorded;
   const toast = state.toast;
   if (toast && position - timeline.positions[toast.id] > config["system/shell.json"].error_toast_ms)
     state = { ...state, toast: null };
@@ -204,6 +234,7 @@ function Player({ timeline, userSettings }: { timeline: Timeline; userSettings: 
     mode: "replay",
     state,
     actions: replayActions,
+    data,
     api: replayApi,
     telemetry: replayTelemetry,
   };

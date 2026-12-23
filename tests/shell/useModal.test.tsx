@@ -5,6 +5,7 @@ import { AppContext, replayActions } from "../../src/app/AppContext";
 import { initialState } from "../../src/app/state";
 import { replayApi } from "../../src/core/api";
 import { config } from "../../src/core/config";
+import { replayData } from "../../src/data/replay";
 import { useModal } from "../../src/shell/useModal";
 import { replayTelemetry } from "../../src/telemetry/telemetry";
 
@@ -26,10 +27,12 @@ function Modal({ name, onClose }: { name: string; onClose: () => void }) {
 }
 
 function App({ modals }: { modals: { name: string; onClose: () => void }[] }) {
+  const state = initialState(config["content/themes.json"].default);
   const value = {
     mode: "live" as const,
-    state: initialState(config["content/themes.json"].default),
+    state,
     actions: replayActions,
+    data: replayData({}, state),
     api: replayApi,
     telemetry: replayTelemetry,
   };

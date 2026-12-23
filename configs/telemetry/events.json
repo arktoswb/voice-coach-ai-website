@@ -8,6 +8,14 @@
           "type": "string",
           "description": "An artifact's id."
         },
+        "artifact_title": {
+          "type": "string",
+          "description": "The artifact's title when the user saw it, so an event reads well and a replay can name an artifact deleted since."
+        },
+        "artifact_updated_at": {
+          "type": "string",
+          "description": "The artifact's updated_at when the user saw it, as the service gives it. A replay compares it with the artifact now, to say when the steps it shows were changed since."
+        },
         "step_count": {
           "type": "integer",
           "description": "Number of steps in the artifact."
@@ -54,7 +62,12 @@
     },
     "create": {
       "description": "The box where the user describes a new artifact for AI to create.",
-      "fields": {}
+      "fields": {
+        "task_id": {
+          "type": "string",
+          "description": "The create task the screen started, as in the service's create_requested. Absent before the user asks."
+        }
+      }
     },
     "feature_request": {
       "description": "The feature request form.",
@@ -195,7 +208,7 @@
     },
     {
       "name": "example_prompt_picked",
-      "description": "The user picked an example prompt, which opens the create box filled with it.",
+      "description": "The user picked an example prompt, which opens the create box filled with it and starts the create request.",
       "requires_user": true,
       "state_before": {
         "screens": ["artifact_list"],

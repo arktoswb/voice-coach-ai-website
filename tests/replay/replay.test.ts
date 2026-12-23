@@ -3,7 +3,7 @@ import { initialState } from "../../src/app/state";
 import { config } from "../../src/core/config";
 import { statesOf } from "../../src/replay/fold";
 import { dataMissing, dataNeeded, parseReplayInput } from "../../src/replay/input";
-import { buildTimeline, indexAt, parseRecords } from "../../src/replay/records";
+import { buildTimeline, indexAt, parseRecords, type EventRecord } from "../../src/replay/records";
 import session from "../fixtures/session.json";
 
 const maxGap = config["web_tools/replay.json"].max_gap_ms;
@@ -91,8 +91,21 @@ describe("replay input", () => {
       event: r.event === "settings_changed" ? "x" : r.event,
     }));
     const records = parseRecords(anonymous).map((r) => ({ ...r, state_before: null, state_after: null }));
-    expect(dataNeeded(records)).toEqual({ users: ["7"] });
-    expect(dataMissing({ records, data: {} })).toEqual({ users: ["7"] });
-    expect(dataMissing({ records, data: { users: { "7": {} } } })).toEqual({ users: [] });
+    const nothing = { users: [], artifacts: [], session_log: [], content: [] };
+    expect(dataNeeded(records)).toEqual({ ...nothing, users: ["7"] });
+    expect(dataMissing({ records, data: {} })).toEqual({ ...nothing, users: ["7"] });
+    expect(dataMissing({ records, data: { users: { "7": {} } } })).toEqual(nothing);
+  });
+
+  it("asks for the lists that screens show, and for examples only when the list was empty", () => {
+    const at = (state_after: EventRecord["state_after"], user_id: string | null = "7") => ({
+      ...parseRecords(session)[0],
+      user_id,
+      state_after,
+    });
+    const full = [at({ screen: "artifact_list", artifact_count: 2 }), at({ screen: "session_log" }, "8")];
+    expect(dataNeeded(full)).toMatchObject({ artifacts: ["7"], session_log: ["8"], content: [] });
+    const empty = [at({ screen: "login" }, null), at({ screen: "artifact_list", artifact_count: 0 })];
+    expect(dataNeeded(empty)).toMatchObject({ artifacts: [], content: ["login_users", "example_prompts"] });
   });
 });

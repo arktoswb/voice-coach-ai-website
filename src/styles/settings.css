@@ -1,0 +1,75 @@
+/* The settings window: the theme picker and the voice picker. */
+.settings-label {
+  margin-bottom: 10px;
+  font-size: var(--theme-font-size-small);
+  font-weight: 600;
+  color: var(--theme-text-60);
+}
+
+.settings-done {
+  width: 100%;
+  margin-top: 28px;
+}
+
+/* The theme picker's rows: each wears its own theme's class and previews that theme's window. */
+.theme-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.theme-picker-row {
+  height: 48px;
+  padding: 0 16px;
+  border: 2px solid var(--theme-window-component-40);
+  border-radius: var(--theme-control-radius);
+  background: var(--theme-window);
+  color: var(--theme-window-text);
+  font-family: var(--theme-font);
+  font-size: var(--theme-font-size-body);
+  font-weight: 600;
+  transition: scale 150ms ease-out;
+}
+
+.theme-picker-row--selected {
+  border-color: var(--theme-window-highlight);
+  scale: 1.02;
+}
+
+.theme-picker-list + .settings-label {
+  margin-top: 28px;
+}
+
+.voice-picker-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.voice-picker-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-right: 6px;
+  border: 1px solid var(--theme-window-component-40);
+  border-radius: var(--theme-control-radius);
+}
+
+.voice-picker-row--selected {
+  border-color: var(--theme-window-highlight);
+  box-shadow: inset 0 0 0 1px var(--theme-window-highlight);
+}
+
+.voice-picker-name {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 4px 0 12px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--theme-control-radius);
+  background: transparent;
+  color: var(--theme-window-text);
+  text-align: left;
+  text-overflow: ellipsis;
+}

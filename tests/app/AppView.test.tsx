@@ -5,6 +5,7 @@ import { AppView } from "../../src/app/AppView";
 import { initialState, reduce } from "../../src/app/state";
 import { config } from "../../src/core/config";
 import { replayApi } from "../../src/core/api";
+import { replayData } from "../../src/data/replay";
 import { text } from "../../src/core/text";
 import { replayTelemetry } from "../../src/telemetry/telemetry";
 
@@ -17,7 +18,14 @@ describe("app view", () => {
     state = reduce(state, { type: "navigate", screen: { screen: "settings", theme: state.themeId } });
     const { container } = render(
       <AppContext.Provider
-        value={{ mode: "replay", state, actions: replayActions, api: replayApi, telemetry: replayTelemetry }}
+        value={{
+          mode: "replay",
+          state,
+          actions: replayActions,
+          data: replayData({}, state),
+          api: replayApi,
+          telemetry: replayTelemetry,
+        }}
       >
         <AppView />
       </AppContext.Provider>,

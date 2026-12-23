@@ -50,7 +50,7 @@ Why not a separate replay service:
 
 The replay page calls no service, neither the service nor analytics. Everything it shows is passed in as one input (`src/replay/input.ts`): the session's records, and the data those records need that their events do not show. So the website does not depend on analytics' endpoints or its URL, and analytics decides what it hands out.
 
-- Input: `{ "records": [...], "data": { "users": { "<user_id>": { "theme": ..., "voice_id": ... } } } }`, or a bare list of records with no data. Records are stored event records as `TELEMETRY.md` shows them.
+- Input: `{ "records": [...], "data": {...} }`, or a bare list of records with no data. The kinds of data are in `integration_docs/REPLAY.md`. Records are stored event records as `TELEMETRY.md` shows them.
 - What to pass: the page answers it. Given records, `dataNeeded` returns, by kind, the ids whose data the events do not show, such as `{ "users": ["7"] }` for a user whose settings the session never shows. Whoever passes the input asks first when unsure.
 - From a file: the admin opens a JSON file of the input. Data the records need and the file lacks is named above the player, and those parts show in defaults.
 - From the analytics dashboard, by window messages (`messages` and `message_origins` in `configs/web_tools/replay.json`, `src/replay/messages.ts`). The dashboard opens or embeds the page, which posts `replay_ready` to it. The dashboard posts `replay_load` with the input, and the page answers `replay_needs` with what those records need. A dashboard that does not know what to send posts the records alone, then again with the data. Messages count only from the listed origins.
@@ -61,7 +61,7 @@ The replay page calls no service, neither the service nor analytics. Everything 
 Replay does not try to show everything as it was. For every piece of data a screen shows, the same rule applies, so no session plays in defaults or empty screens when the user's data exists:
 
 1. What the session's events show. Events win where they say something: a screen's state fields (`step_index`, `player_state`), and the values before and after a change in a server event (`theme_before`, `theme_after`).
-2. Otherwise, the data as it is now, passed in with the session. Analytics keeps the service's data from the change feed (users and their settings, artifacts with their documents, Session Log rows), so the dashboard has it to pass. It may have changed since the session; that is accepted.
+2. Otherwise, the data as it is now, passed in with the session. It may have changed since the session; that is accepted.
 3. Otherwise, nothing: data not passed, or deleted since, shows as a placeholder or in defaults, and the session still plays.
 
 So a screen loads its data in both modes through one data layer with a live and a replay side: live reads the service as the logged-in user, replay reads the passed-in data for the user the session shows at that moment. Passed-in data comes in the service's own shapes from `API_USER.md`, so screens have one set of types and never know which side answered. Writes stay live only: in replay, actions do nothing. Content that is not user data, such as the example prompts and the coach voices, is passed in the same way.
@@ -74,11 +74,19 @@ Settings follow the rule this way, and are built already (`src/replay/settings.t
 - Otherwise the user's settings passed in. Otherwise the defaults.
 - A user's settings apply at their login, and a user whose settings are unknown shows in the defaults, never in those of a user before them on the same browser. Before anyone logs in, the session shows in its first user's settings, the ones the browser most likely kept. A change during the session applies from then on, and again at that user's next login.
 
-The data layer itself comes with the first screens that read user data: login, the artifact list and the Session Log.
+Lists follow it in `src/data/replay.ts`: a list recorded as empty shows empty whatever was added since, one recorded with rows never shows as empty, and an open artifact shows the playlist and AI permission recorded with it. The create box shows the request from `create_requested`. `create_finished` is not used, since it carries the time its request was sent: the move to the artifact, or the `client_error`, shows how it ended.
 
 ### What the analytics dashboard needs to add
 
-A play button on each telemetry session that opens `<web tools>/replay/`, and posts that session's records with the data they need, as `dataNeeded` asks for it, as `integration_docs/REPLAY.md` describes: users' settings now, and later their artifacts and Session Log rows in the service's shapes. Analytics already stores all of it.
+A play button on each telemetry session that opens `<web tools>/replay/`, and posts that session's records with the data they need, as `dataNeeded` asks for it, as `integration_docs/REPLAY.md` describes: users' settings, artifacts and Session Log rows, and the service's content, in the service's shapes.
+
+### Where replayed content comes from
+
+Analytics stores only the fields its views use (`stored` in its `configs/entities.json`): users with their names and settings, but no artifact documents, no titles, start times or steps of Session Log rows, and no example prompts or voices. Three sources cover the rest:
+
+- Events hold the small content an event is about, as the user saw it: an open artifact's `artifact_title` and `artifact_updated_at`, and with the coach player the text of the current step. They stay true after the artifact is changed or deleted. An event does not hold an artifact's whole list of steps: state repeats before and after every event, and 200 steps do not fit a field.
+- The analytics backend asks the service for the rest when an admin plays a session, and stores none of it, so analytics keeps no copy that outlives a deleted artifact. This is content as it is now; when `artifact_updated_at` differs, the replay says the artifact changed since. `integration_docs/REPLAY.md` says what the service and analytics add for it.
+- A placeholder shows for what neither gives.
 
 ### Limits
 
@@ -87,6 +95,21 @@ A play button on each telemetry session that opens `<web tools>/replay/`, and po
 - Events play in `time_user` order. Server events take `time_user` from `X-Client-Time` when the request was sent, so they sit next to the client events that caused them. Gaps longer than `max_gap_ms` in `configs/web_tools/replay.json` play shortened; the list keeps real times.
 - Events lost before a send, such as when a tab is killed, are partly recovered: each event's `state_before` tells replay where the user was.
 - Replay shows what users typed into telemetry fields, such as heard voice commands and AI prompts. Here it is a local tool. A real product puts it behind admin access and the same privacy controls as analytics. The page itself holds no data: it shows only what it is passed.
+
+## Login, routes and a refresh
+
+- The login is the service's token, kept with the user it was given for and their settings, since the token says nothing itself. It is in `sessionStorage`, not `localStorage`: a refresh stays the same user even when another tab logs in as someone else. The cost is that a new tab asks who you are, which is one click with no password. On load the settings are read again, which also checks the token.
+- Any call that answers `not_logged_in` ends the login, unless another one began meanwhile.
+- The route is in the URL's hash, `#/artifacts/7`, so any static host serves the website with no rewrite rules. It says what is open, not what is known about it. Settings, a window over a screen, carry the route under them in `over`.
+- A create task is in the route too (`task_id`, a field of the `create` screen), so a refresh goes on waiting for it.
+
+## Live data and writes
+
+- The live data layer keeps what it read, so a screen opens at once and is read again behind it. A write changes that copy at once. A read asked for before a write is made again, so an older answer never brings back a deleted row.
+- Deleting asks first, since the service has no trash. A delete that fails puts the row back in its place.
+- Settings are saved one call after another, so the last choice wins, each with the token of the user who made it. After the last call, what the service holds shows, which undoes a choice it did not save.
+- Picking an example prompt sends the create request at once, and opens the create box filled with it, so a request that failed can be changed and sent again.
+- Voice previews play with Web Audio, not a media element: the audio arrives after the click, when Safari no longer lets a media element start.
 
 ## Web tools
 

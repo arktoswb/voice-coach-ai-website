@@ -9,13 +9,12 @@ const service = config["system/service.json"];
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
+  history.replaceState(null, "", "/");
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
-      if (url.endsWith("/health"))
-        return new Response(
-          JSON.stringify({ api_version: service.api_version, accepted_api_versions: [service.api_version] }),
-        );
+      if (url.endsWith("/users")) return new Response(JSON.stringify({ users: [] }));
       return new Response(JSON.stringify({ accepted: [], rejected: [] }));
     }),
   );
@@ -27,9 +26,16 @@ afterEach(() => {
 });
 
 describe("app shell", () => {
-  it("checks the service on the first screen", async () => {
+  it("names the API versions when the service does not know this one", async () => {
+    const accepted = ["98.0.0", "99.0.0"];
+    const error = { code: "api_version_unknown", message: "Unknown.", accepted_api_versions: accepted };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error }), { status: 400 })),
+    );
     render(<LiveApp />);
-    expect(await screen.findByText(text("welcome.connected", { version: service.api_version }))).toBeTruthy();
+    const message = text("errors.version_unknown", { version: service.api_version, accepted: accepted.join(", ") });
+    expect(await screen.findByText(message)).toBeTruthy();
   });
 
   it("opens the user menu, picks a theme, and keeps it", async () => {
@@ -37,7 +43,9 @@ describe("app shell", () => {
     const app = container.querySelector(".app")!;
     fireEvent.click(screen.getByRole("button", { name: text("header.open_menu") }));
     fireEvent.click(
-      screen.getByRole("button", { name: config["content/user_menu.json"].items.find((i) => i.id === "theme")!.label }),
+      screen.getByRole("button", {
+        name: config["content/user_menu.json"].items.find((i) => i.id === "settings")!.label,
+      }),
     );
 
     const other = allThemes.find((t) => t.id !== config["content/themes.json"].default)!;
@@ -46,7 +54,7 @@ describe("app shell", () => {
     expect(localStorage.getItem(config["system/shell.json"].theme_storage_key)).toBe(other.id);
     expect(screen.getByRole("radio", { name: other.name }).getAttribute("aria-checked")).toBe("true");
 
-    fireEvent.click(screen.getByRole("button", { name: text("theme_picker.done") }));
+    fireEvent.click(screen.getByRole("button", { name: text("settings.done") }));
     await waitFor(() => expect(screen.queryByRole("radiogroup")).toBeNull());
   });
 
@@ -56,7 +64,9 @@ describe("app shell", () => {
     render(<LiveApp />);
     fireEvent.click(screen.getByRole("button", { name: text("header.open_menu") }));
     fireEvent.click(
-      screen.getByRole("button", { name: config["content/user_menu.json"].items.find((i) => i.id === "theme")!.label }),
+      screen.getByRole("button", {
+        name: config["content/user_menu.json"].items.find((i) => i.id === "settings")!.label,
+      }),
     );
     const row = await screen.findByRole("radio", { name: selected.name });
     expect(row.getAttribute("aria-checked")).toBe("true");

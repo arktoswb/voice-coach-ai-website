@@ -1,0 +1,14 @@
+{
+  "description": "The website's screens by URL, so a refresh, a link and the browser's back button keep the screen. A route is the URL's hash, such as #/artifacts/7, which any static host serves with no rewrite rules. Each key is a screen of configs/telemetry/events.json: path is its route, with {field} for a field of the screen that says what is open; query lists fields that may follow as ?field=value; requires_login keeps the screen behind the login. A screen shown over another, such as settings, carries the route of the one under it in over_param. home is the screen a user lands on after login, and login the one without a login.",
+  "home": "artifact_list",
+  "login": "login",
+  "over_param": "over",
+  "screens": {
+    "login": { "path": "/login", "query": [], "requires_login": false },
+    "artifact_list": { "path": "/artifacts", "query": [], "requires_login": true },
+    "artifact": { "path": "/artifacts/{artifact_id}", "query": [], "requires_login": true },
+    "create": { "path": "/create", "query": ["task_id"], "requires_login": true },
+    "session_log": { "path": "/session-log", "query": [], "requires_login": true },
+    "settings": { "path": "/settings", "query": [], "requires_login": false }
+  }
+}

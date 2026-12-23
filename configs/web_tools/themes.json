@@ -1,0 +1,65 @@
+{
+  "description": "What the themes tool's app shows, since it calls no service: sample data in the shapes of the replay input (src/replay/input.ts), as the user with id user_id.",
+  "user_id": "1",
+  "data": {
+    "artifacts": {
+      "1": [
+        {
+          "id": 2,
+          "created_at": "2026-12-08T09:15:02Z",
+          "updated_at": "2026-12-08T09:15:02Z",
+          "document": {
+            "title": "Morning yoga",
+            "description": "A gentle flow for a beginner.",
+            "step_kind": "timed",
+            "steps": [
+              { "text": "Mountain pose", "seconds": 60 },
+              { "text": "Downward dog", "seconds": 45 }
+            ],
+            "playlist": { "shuffle": false, "random": false, "repeat": true },
+            "ai_can_read": true
+          }
+        },
+        {
+          "id": 1,
+          "created_at": "2026-12-07T09:15:02Z",
+          "updated_at": "2026-12-07T09:15:02Z",
+          "document": {
+            "title": "Trigonometry drill",
+            "description": "Common angles.",
+            "step_kind": "timed",
+            "steps": [{ "text": "What is the sine of 30 degrees?", "seconds": 20, "answer": "One half" }],
+            "playlist": { "shuffle": true, "random": false, "repeat": false },
+            "ai_can_read": true
+          }
+        }
+      ]
+    },
+    "session_log": {
+      "1": [
+        {
+          "id": 1,
+          "artifact_id": 2,
+          "artifact_title": "Morning yoga",
+          "started_at": "2026-12-09T06:00:00Z",
+          "duration_seconds": 630,
+          "steps": [{ "text": "Mountain pose", "seconds": 60 }]
+        }
+      ]
+    },
+    "content": {
+      "login_users": [
+        { "id": 1, "name": "Anna" },
+        { "id": 2, "name": "Ben" }
+      ],
+      "example_prompts": [{ "id": "yoga_flow", "title": "Yoga flow", "prompt": "10 minute morning yoga flow." }],
+      "voices": {
+        "default": "Leda",
+        "voices": [
+          { "id": "Leda", "name": "Leda" },
+          { "id": "Puck", "name": "Puck" }
+        ]
+      }
+    }
+  }
+}

@@ -45,6 +45,49 @@ export const DocumentIcon = () => (
   </svg>
 );
 
+export const BackIcon = () => (
+  <svg {...base}>
+    <path d="M14 6l-6 6 6 6" />
+  </svg>
+);
+
+export const ListIcon = () => (
+  <svg {...base}>
+    <path d="M9 7h11M9 12h11M9 17h11M4 7h1M4 12h1M4 17h1" />
+  </svg>
+);
+
+export const ClockIcon = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+);
+
+export const LogoutIcon = () => (
+  <svg {...base}>
+    <path d="M14 4H6v16h8M11 12h9M17 9l3 3-3 3" />
+  </svg>
+);
+
+export const DeleteIcon = () => (
+  <svg {...base}>
+    <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5" />
+  </svg>
+);
+
+export const PlayIcon = () => (
+  <svg {...base}>
+    <path d="M8 5l11 7-11 7z" />
+  </svg>
+);
+
+export const StopIcon = () => (
+  <svg {...base}>
+    <path d="M7 7h10v10H7z" />
+  </svg>
+);
+
 export const PreviousIcon = () => (
   <svg {...base}>
     <path d="M7 6v12M18 6l-8 6 8 6z" />

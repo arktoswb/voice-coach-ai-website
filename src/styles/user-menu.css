@@ -56,6 +56,14 @@
   background: var(--theme-window);
 }
 
+.user-menu-user {
+  padding: 8px 16px 10px;
+  border-bottom: 1px solid var(--theme-component-10);
+  font-size: var(--theme-font-size-small);
+  color: var(--theme-window-text);
+  overflow-wrap: anywhere;
+}
+
 .user-menu-row {
   display: flex;
   align-items: center;

@@ -21,14 +21,16 @@ This repo is the website: the web client of the service, a single page app with 
   - `system/`
     - `service.json`. The service's URL, the service API version the website is built against (`X-API-Version`), header names, request timeout.
     - `dev_server.json`. Host and port of `npm run dev` and `npm run preview`.
-    - `shell.json`. Overlay transition time, toast times, where the theme is kept before login.
+    - `shell.json`. Overlay transition time, toast times, where the browser keeps the theme before login and a tab keeps its login.
+    - `routes.json`. The URL of each screen, which screens need a login, and the screen a user lands on.
   - `web_tools/`. Settings of the web tools, which the website itself does not use.
     - `web_tools.json`. Host and port of `npm run tools`, and the tools its index lists.
     - `replay.json`. Replay speeds, the longest gap replay plays, the frame size of each device type for a session that records no size, and the window messages and origins the analytics dashboard passes a session by.
+    - `themes.json`. The sample data the themes tool's app shows.
   - `content/`. What the website shows.
     - `themes.json`. The color themes, with the same slots and values as the mobile app, the opacities each slot gets as a CSS variable, and each theme's font, font sizes, corners, button padding and card shape.
     - `fonts.json`. Bundled fonts by name: CSS stack, files by weight, license.
-    - `user_menu.json`. The user menu's rows, in order.
+    - `user_menu.json`. The user menu's rows, in order, and which need a login.
     - `text.json`. Text the website shows, by place, with `{name}` values.
     - Later issues add voice command words and timings here.
   - `telemetry/`. The website's telemetry, in the service's format (`TELEMETRY.md` in the service repo).
@@ -43,12 +45,14 @@ This repo is the website: the web client of the service, a single page app with 
   - `core/`. Code every part uses, with no UI.
     - `config.ts`. The config loader and the typed model of each file.
     - `api.ts`. The service client: sends the version and telemetry headers on every call, turns error answers into `ApiError`. `replayApi` is the client of replay mode, which never calls the service.
-    - `clientSystem.ts` (device, OS and browser from the user agent), `session.ts` (the telemetry session id), `ids.ts`, `time.ts`, `text.ts` (text from `configs/content/text.json`).
+    - `clientSystem.ts` (device, OS and browser from the user agent), `session.ts` (the telemetry session id), `ids.ts`, `time.ts`, `text.ts` (text from `configs/content/text.json`), `format.ts` (amounts and times in words), `audio.ts` (plays one sound at a time).
   - `app/`. The app's state and its two modes.
     - `state.ts`. The one state the UI renders from, and its reducer. A screen's state is the screen name and fields that telemetry records for it.
-    - `AppContext.tsx`. What every component reads: mode, state, actions, api, telemetry. `replayActions` do nothing.
+    - `AppContext.tsx`. What every component reads: mode, state, actions, data, api, telemetry. `replayActions` do nothing.
     - `AppView.tsx`. The app: header, the current screen, overlays, toast. The same in both modes. It fills its frame, and its layout follows the frame's width: desktop when wide, narrow for a phone or a narrow window.
-    - `LiveApp.tsx`. Live mode: the reducer, the real api and telemetry, and actions that record the events they cause.
+    - `live.ts`. Live mode, apart from React: the store of the state, the real api, data and telemetry, and the actions, which call the service and record the events they cause. `LiveApp.tsx` draws it.
+    - `routes.ts` (a screen to its URL and back), `login.ts` (the login a tab keeps).
+  - `data/`. The data layer: how a screen gets the data it shows. `data.ts` is what screens use (`useData`), `live.ts` reads the service, `replay.ts` reads what was passed in with the session, `shapes.ts` has the service's shapes and the kinds of data.
   - `telemetry/`. `check.ts` checks an event against `configs/telemetry/`; `telemetry.ts` queues, batches and sends events, and `replayTelemetry` sends nothing.
   - `theme/`. `themeCss.ts` turns the themes and fonts configs into CSS classes of variables; `themes.ts` installs them and keeps the theme before login.
   - `shell/`. The patterns every screen is built from: header, user menu, window, dialog, toast, buttons, icons, and the hooks that keep an overlay mounted while it closes and make it modal.
