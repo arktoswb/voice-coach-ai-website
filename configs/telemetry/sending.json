@@ -1,0 +1,9 @@
+{
+  "description": "How events reach POST /telemetry/events. Events queue in memory and go in batches, one request at a time: when the queue reaches batch_size, and every flush_interval_ms. When the page is hidden or closed, all queued events go at once, in batches sent together with fetch keepalive, which keeps the version headers and outlives the page; browsers allow about 64 KiB of keepalive bodies in flight for a page, so those sends stop at keepalive_max_bytes and the rest stay queued. A failed request is resent with the same event ids, so the service drops duplicates; after max_attempts the batch is dropped and logged. Rejected events are a bug and are logged as errors, never resent. max_queue caps memory when the service is down: the oldest events go first.",
+  "batch_size": 20,
+  "flush_interval_ms": 5000,
+  "max_attempts": 5,
+  "max_queue": 500,
+  "keepalive_max_bytes": 60000,
+  "session_storage_key": "telemetry_session_id"
+}

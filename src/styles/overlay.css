@@ -1,0 +1,35 @@
+/* The overlay vocabulary every window and dialog is built from. An overlay is mounted
+   with --open and animates in from @starting-style; on close it loses --open and
+   animates out before it unmounts (usePresence, which waits --overlay-ms).
+   Overlays sit inside the app, never against the window, so replay draws them in
+   its frame. Layers, low to high: screen, user menu, window, dialog, toast. */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+}
+
+.dialog-overlay {
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transition: opacity var(--overlay-ms) ease-out;
+}
+
+.overlay--open .backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .overlay--open .backdrop {
+    opacity: 0;
+  }
+}

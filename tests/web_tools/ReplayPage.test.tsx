@@ -1,0 +1,196 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { config } from "../../src/core/config";
+import { text } from "../../src/core/text";
+import { ReplayPage } from "../../web_tools/replay/ReplayPage";
+import { allThemes } from "../../src/theme/themes";
+import session from "../fixtures/session.json";
+
+const replay = config["web_tools/replay.json"];
+const dashboard = replay.message_origins[0];
+
+/** A message to the page as the analytics dashboard would post it; returns the dashboard's inbox. */
+function post(input: unknown, origin = dashboard) {
+  const source = { postMessage: vi.fn() };
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin,
+        data: { type: replay.messages.load, input },
+        source: source as unknown as Window,
+      }),
+    );
+  });
+  return source.postMessage;
+}
+
+const quiet = session.filter(
+  (r) =>
+    r.event !== "settings_changed" && r.state_after?.screen !== "settings" && r.state_before?.screen !== "settings",
+);
+
+beforeEach(() => {
+  // jsdom has no layout, so no scrolling.
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("{}")),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("replay page", () => {
+  it("plays a session the dashboard posts, and jumps to an event", async () => {
+    const { container } = render(<ReplayPage />);
+    post({ records: session, data: {} });
+    const events = await screen.findAllByRole("button", { name: /player_started/ });
+    const app = container.querySelector(".app")!;
+    expect(app.hasAttribute("inert")).toBe(true);
+    // The fixture was recorded on a desktop, so it plays in a desktop-sized frame.
+    expect(container.querySelector(".replay-device--desktop")).toBeTruthy();
+
+    fireEvent.click(events[0]);
+    // The player screen is not drawn by this version yet, so it shows its recorded state.
+    expect(screen.getByText(text("placeholder.title", { screen: "player" }))).toBeTruthy();
+
+    const saved = session.find((r) => r.event === "settings_changed")!.event_data as { theme_after: string };
+    expect(app.className).toContain(`theme-${saved.theme_after}`);
+  });
+
+  it("answers what data the records need, and plays in the user's settings once they come", async () => {
+    const theme = allThemes.find((t) => t.id !== config["content/themes.json"].default)!.id;
+    const { container } = render(<ReplayPage />);
+
+    const inbox = post(quiet);
+    expect(inbox).toHaveBeenCalledWith({ type: replay.messages.needs, needs: { users: ["1"] } }, dashboard);
+    await screen.findAllByRole("button", { name: /app_opened/ });
+    expect(screen.getByText(new RegExp(text("replay.missing_user", { user_id: "1" })))).toBeTruthy();
+
+    post({ records: quiet, data: { users: { "1": { theme } } } });
+    expect(container.querySelector(".app")!.className).toContain(`theme-${theme}`);
+    expect(container.querySelector(".replay-missing")).toBeNull();
+  });
+
+  it("ignores messages from other origins", () => {
+    render(<ReplayPage />);
+    const inbox = post(session, "http://elsewhere.test");
+    expect(inbox).not.toHaveBeenCalled();
+    expect(screen.getByText(text("replay.empty"))).toBeTruthy();
+  });
+
+  it("plays a phone session in a phone frame, and one with no device type as desktop", async () => {
+    const { container } = render(<ReplayPage />);
+    post(session.map((r) => ({ ...r, client_system: { client: "website", device_type: "phone" } })));
+    await screen.findAllByRole("button", { name: /app_opened/ });
+    expect(container.querySelector(".replay-device--phone")).toBeTruthy();
+
+    post(session.map((r) => ({ ...r, client_system: { client: "website" } })));
+    expect(container.querySelector(".replay-device--desktop")).toBeTruthy();
+  });
+
+  it("plays in the size each event recorded", async () => {
+    const { container } = render(<ReplayPage />);
+    const wide = { client: "website", device_type: "desktop", screen_width: 1512, screen_height: 982 };
+    const resized = { ...wide, screen_width: 900, screen_height: 700 };
+    const last = session.length - 1;
+    post(session.map((r, i) => ({ ...r, client_system: i === last ? resized : wide })));
+    await screen.findAllByRole("button", { name: /app_opened/ });
+    const frame = () => {
+      const style = container.querySelector<HTMLElement>(".replay-device-screen")!.style;
+      return [style.width, style.height];
+    };
+    expect(frame()).toEqual(["1512px", "982px"]);
+
+    const events = container.querySelectorAll<HTMLButtonElement>(".replay-event");
+    fireEvent.click(events[events.length - 1]);
+    expect(frame()).toEqual(["900px", "700px"]);
+  });
+
+  it("shows a screen whose name is an object property as a placeholder", async () => {
+    const { container } = render(<ReplayPage />);
+    const name = "constructor";
+    post(session.map((r) => ({ ...r, state_before: null, state_after: { screen: name } })));
+    await screen.findAllByRole("button", { name: /app_opened/ });
+    const events = container.querySelectorAll<HTMLButtonElement>(".replay-event");
+    fireEvent.click(events[events.length - 1]);
+    expect(screen.getByText(text("placeholder.title", { screen: name }))).toBeTruthy();
+  });
+
+  it.each([
+    ["no records", []],
+    ["no record with a time", session.map((r) => ({ ...r, time_user: null, time_server: "not a time" }))],
+  ])("shows an error, not a player, for a session with %s", (_name, records) => {
+    const { container } = render(<ReplayPage />);
+    const answer = post({ records });
+    expect(container.querySelector(".replay-error")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: text("replay.previous_event") })).toBeNull();
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it("builds the event list again only when the current event changes", () => {
+    const at = (ms: number) => new Date(Date.parse(session[0].time_server) + ms).toISOString();
+    const marked = { marker: "row" };
+    const step = Math.min(1000, replay.max_gap_ms);
+    const { container } = render(<ReplayPage />);
+    post(session.slice(0, 2).map((r, i) => ({ ...r, time_user: null, time_server: at(i * step), event_data: marked })));
+    const scrub = container.querySelector(".replay-scrub")!;
+    // Each row reads its record's event_data when it is built.
+    const entries = vi.spyOn(Object, "entries");
+    const rowsBuilt = () => entries.mock.calls.filter(([o]) => (o as { marker?: string })?.marker === "row").length;
+    try {
+      fireEvent.change(scrub, { target: { value: String(step / 2) } });
+      fireEvent.change(scrub, { target: { value: String(step / 2 + 1) } });
+      expect(rowsBuilt()).toBe(0);
+      fireEvent.change(scrub, { target: { value: String(step) } });
+      expect(rowsBuilt()).toBeGreaterThan(0);
+      expect(container.querySelectorAll(".replay-event")[1].className).toContain("replay-event--current");
+    } finally {
+      entries.mockRestore();
+    }
+  });
+
+  it("lets the keyboard reach the file input", () => {
+    const style = document.createElement("style");
+    // Tests run from the repo root.
+    style.textContent = readFileSync(join(process.cwd(), "web_tools", "replay", "replay.css"), "utf8");
+    document.head.append(style);
+    try {
+      render(<ReplayPage />);
+      const shown = getComputedStyle(screen.getByLabelText(text("replay.open_file")));
+      expect(shown.display).not.toBe("none");
+      expect(shown.visibility).not.toBe("hidden");
+    } finally {
+      style.remove();
+    }
+  });
+
+  it("opens a session file", async () => {
+    const { container } = render(<ReplayPage />);
+    const json = JSON.stringify({ records: session });
+    // jsdom's File cannot read itself.
+    const file = Object.assign(new File([json], "session.json"), { text: async () => json });
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    expect(await screen.findAllByRole("button", { name: /app_opened/ })).not.toHaveLength(0);
+  });
+
+  it("calls no service", async () => {
+    render(<ReplayPage />);
+    post(session);
+    await screen.findAllByRole("button", { name: /app_opened/ });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByText(text("welcome.replay"))).toBeTruthy();
+  });
+});

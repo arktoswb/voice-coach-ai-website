@@ -1,0 +1,7 @@
+{
+  "description": "The user menu, opened from the header's menu button: its items in order. Each id is handled in src/shell/UserMenu.tsx; label is what the row shows.",
+  "items": [
+    { "id": "theme", "label": "Theme" },
+    { "id": "licenses", "label": "Licenses" }
+  ]
+}

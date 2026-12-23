@@ -1,0 +1,15 @@
+/* Every themed color resolves through the --theme-* variables that src/theme/themeCss.ts
+   generates from configs/content/themes.json. No stylesheet names a theme color itself;
+   the few fixed colors (toast, device frame, danger) say why. Font sizes and corners
+   come from the same variables: tests/theme/styles.test.ts fails on a fixed one. */
+@import "./base.css";
+@import "./app.css";
+@import "./header.css";
+@import "./buttons.css";
+@import "./overlay.css";
+@import "./window.css";
+@import "./dialog.css";
+@import "./toast.css";
+@import "./user-menu.css";
+@import "./theme-picker.css";
+@import "./screens.css";

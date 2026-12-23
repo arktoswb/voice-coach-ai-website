@@ -1,0 +1,29 @@
+/* The theme picker's rows: each wears its own theme's class and previews that theme's window. */
+.theme-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.theme-picker-row {
+  height: 48px;
+  padding: 0 16px;
+  border: 2px solid var(--theme-window-component-40);
+  border-radius: var(--theme-control-radius);
+  background: var(--theme-window);
+  color: var(--theme-window-text);
+  font-family: var(--theme-font);
+  font-size: var(--theme-font-size-body);
+  font-weight: 600;
+  transition: scale 150ms ease-out;
+}
+
+.theme-picker-row--selected {
+  border-color: var(--theme-window-highlight);
+  scale: 1.02;
+}
+
+.theme-picker-done {
+  width: 100%;
+  margin-top: 28px;
+}

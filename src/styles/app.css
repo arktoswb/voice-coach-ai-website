@@ -1,0 +1,40 @@
+/* The app fills its frame: the browser window when live, a device-sized frame in
+   replay. Every layout rule follows the frame's width, not the window's, through the
+   "app" container, so replay can draw a desktop or a phone session on any screen.
+   The base rules are the narrow layout, for a phone or a narrow window; the desktop
+   layout overrides them in @container app (min-width: 720px) blocks, in each sheet. */
+
+.app-frame {
+  container: app / inline-size;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--theme-bg);
+  color: var(--theme-text);
+  font-family: var(--theme-font);
+  font-size: var(--theme-font-size-body);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.screen {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The page's column: full width when narrow, centered and capped on a desktop. */
+.screen-content {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+}

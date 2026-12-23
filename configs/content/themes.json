@@ -1,0 +1,149 @@
+{
+  "description": "The color themes a user can pick, in display order, with the same slots and values as the mobile app. Each theme becomes a .theme-<id> class of CSS variables (src/theme/themeCss.ts): one per color slot, and one per opacity listed in alphas, such as --theme-text-60 for text at 60%. Ids are the values the service stores in the theme setting (configs/services/users.json in the service repo). An unknown id falls back to default. A theme also names its font from fonts.json, its font sizes in px, and its shape in px, which the mobile app's themes do not have: control_radius, the corners of buttons, fields, theme rows and toasts; panel_radius, the corners of dialogs, windows and menus; control_padding_y and control_padding_x, the space inside a button. Then its action card shape: radius and tile_radius in px; border, fill and frame_color as a hex color, a slot at an opacity such as component_10, or null for none; frame is none or corner_brackets.",
+  "default": "black",
+  "slots": {
+    "bg": "Screen background.",
+    "text": "Primary text and icon color on bg.",
+    "component": "Non-text uses on bg: borders, icon strokes and fills.",
+    "window": "Card, menu, window and dialog surface.",
+    "window_text": "Primary text and icon color on window.",
+    "window_component": "Non-text uses on window.",
+    "highlight": "Accent on bg: buttons, selected state.",
+    "window_highlight": "Accent on window surfaces.",
+    "icon": "The color app chrome icons take, at the icon alphas. Not a slice of component: a theme may set it on its own.",
+    "highlight_card": "A card tinted by the accent, such as an empty state.",
+    "highlight_tile": "The tile inside a highlight card."
+  },
+  "alphas": {
+    "text": [90, 80, 70, 65, 60, 55, 50, 40, 20],
+    "component": [90, 80, 60, 50, 40, 30, 25, 20, 15, 12, 10, 8, 7, 6, 5, 4, 3],
+    "highlight": [90, 70, 40, 20, 10, 5],
+    "bg": [85],
+    "window_component": [40]
+  },
+  "icon_alphas": {
+    "icon": 60,
+    "icon-mid": 50,
+    "icon-dim": 40
+  },
+  "error": {
+    "description": "Red in every theme, not a per-theme accent: a failure shown in a green accent would read as success.",
+    "color": "#ef4444",
+    "bg_alpha": 8,
+    "border_alpha": 35
+  },
+  "themes": [
+    {
+      "id": "black",
+      "name": "Black",
+      "colors": {
+        "bg": "#0e1116",
+        "text": "#ffffff",
+        "component": "#ffffff",
+        "window": "#161b22",
+        "window_text": "#ffffff",
+        "window_component": "#ffffff",
+        "highlight": "#ec407a",
+        "window_highlight": "#ec407a",
+        "icon": "#ffffff",
+        "highlight_card": "#2b1f2b",
+        "highlight_tile": "#3e2233"
+      },
+      "font": "system",
+      "font_sizes": { "small": 12, "body": 14, "title": 18 },
+      "shape": { "control_radius": 8, "panel_radius": 16, "control_padding_y": 10, "control_padding_x": 20 },
+      "action_card": { "radius": 8, "tile_radius": 12, "border": "component_10", "fill": null, "frame": "none" }
+    },
+    {
+      "id": "blue",
+      "name": "Blue",
+      "colors": {
+        "bg": "#1b2a4f",
+        "text": "#ffffff",
+        "component": "#ffffff",
+        "window": "#253759",
+        "window_text": "#ffffff",
+        "window_component": "#ffffff",
+        "highlight": "#e8622a",
+        "window_highlight": "#e8622a",
+        "icon": "#ffffff",
+        "highlight_card": "#393b54",
+        "highlight_tile": "#4a3f50"
+      },
+      "font": "system",
+      "font_sizes": { "small": 12, "body": 14, "title": 18 },
+      "shape": { "control_radius": 8, "panel_radius": 16, "control_padding_y": 10, "control_padding_x": 20 },
+      "action_card": { "radius": 8, "tile_radius": 12, "border": "component_10", "fill": null, "frame": "none" }
+    },
+    {
+      "id": "cyan",
+      "name": "Cyan",
+      "colors": {
+        "bg": "#2a2a2a",
+        "text": "#c0e3fb",
+        "component": "#c0e3fb",
+        "window": "#323231",
+        "window_text": "#c0e3fb",
+        "window_component": "#c0e3fb",
+        "highlight": "#fcc3e2",
+        "window_highlight": "#fcc3e2",
+        "icon": "#c0e3fb",
+        "highlight_card": "#464043",
+        "highlight_tile": "#584d53"
+      },
+      "font": "system",
+      "font_sizes": { "small": 12, "body": 14, "title": 18 },
+      "shape": { "control_radius": 8, "panel_radius": 16, "control_padding_y": 10, "control_padding_x": 20 },
+      "action_card": { "radius": 8, "tile_radius": 12, "border": "component_10", "fill": null, "frame": "none" }
+    },
+    {
+      "id": "ocean",
+      "name": "Ocean",
+      "colors": {
+        "bg": "#001f3f",
+        "text": "#ffffff",
+        "component": "#ffffff",
+        "window": "#002b58",
+        "window_text": "#ffffff",
+        "window_component": "#ffffff",
+        "highlight": "#00bfff",
+        "window_highlight": "#00bfff",
+        "icon": "#ffffff",
+        "highlight_card": "#003a69",
+        "highlight_tile": "#004778"
+      },
+      "font": "system",
+      "font_sizes": { "small": 12, "body": 14, "title": 18 },
+      "shape": { "control_radius": 8, "panel_radius": 16, "control_padding_y": 10, "control_padding_x": 20 },
+      "action_card": { "radius": 8, "tile_radius": 12, "border": "component_10", "fill": null, "frame": "none" }
+    },
+    {
+      "id": "cyberpunk",
+      "name": "Cyberpunk",
+      "colors": {
+        "bg": "#101d12",
+        "text": "#e0ece3",
+        "component": "#4caf50",
+        "window": "#1d321f",
+        "window_text": "#e0ece3",
+        "window_component": "#4caf50",
+        "highlight": "#6dea4b",
+        "window_highlight": "#6dea4b",
+        "icon": "#4caf50",
+        "highlight_card": "#254423",
+        "highlight_tile": "#2c5527"
+      },
+      "font": "chakra_petch",
+      "font_sizes": { "small": 12, "body": 14, "title": 18 },
+      "shape": { "control_radius": 4, "panel_radius": 8, "control_padding_y": 10, "control_padding_x": 20 },
+      "action_card": {
+        "radius": 4,
+        "tile_radius": 6,
+        "border": null,
+        "fill": "#132314",
+        "frame": "corner_brackets",
+        "frame_color": "highlight_30"
+      }
+    }
+  ]
+}

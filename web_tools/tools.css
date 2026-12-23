@@ -1,0 +1,58 @@
+/* What the web tool pages share around the app: a neutral admin look, not any theme's.
+   Fixed colors here belong to the tools, never to the app inside them. */
+.tools-index {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+
+.tools-index h1 {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.tools-index p {
+  color: #9ca3af;
+}
+
+.tools-list {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tools-list a {
+  display: block;
+  padding: 16px 18px;
+  border: 1px solid #262b33;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tools-list a:hover {
+  border-color: #4b5563;
+  background: #0d1015;
+}
+
+.tools-list strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.tools-list span {
+  color: #9ca3af;
+  font-size: 14px;
+}
+
+.tools-back {
+  color: #9ca3af;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.tools-back:hover {
+  color: #ffffff;
+}

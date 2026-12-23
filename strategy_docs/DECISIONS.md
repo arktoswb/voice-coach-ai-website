@@ -1,0 +1,106 @@
+# Decisions
+
+## Stack: Vite, React and TypeScript, no server
+
+The website is a single page app that Vite builds into static files.
+
+- It holds no keys and calls only the service, so it needs no server of its own. Any static host serves it, and `npm run dev` is the whole local setup.
+- Replay runs in the browser from the same code (see below), so it needs no server either.
+- The analytics dashboard uses Next.js because it calls its backend through its own `/api/` path. The website calls the service directly, which allows any localhost origin in CORS.
+- Styles are plain CSS on `--theme-*` variables, as the mobile app's stylesheets are, rather than Tailwind: themes are variables, and an element shows a theme by wearing its class.
+- Configs are checked by zod models when the app loads, and in tests, as the service checks its own with pydantic at startup.
+
+## Themes: config to CSS variables at load
+
+`configs/content/themes.json` holds the mobile app's slots and values. `src/theme/themeCss.ts` writes one `.theme-<id>` class per theme into a style tag before the first render: a variable per slot, and one per opacity the config lists, such as `--theme-text-60`. Variable names match the mobile app's.
+
+- One class per theme lets any element preview any theme by wearing its class, which is how the theme picker's rows show their own colors with no inline painting.
+- Opacities are listed, not computed in CSS with `color-mix()`, so the values are the mobile app's exactly and a test can check them.
+- The theme class is on the app, not the page, so the replay and themes tools keep their own neutral look around an app in a theme.
+- `shape` in each theme is the website's own, not the mobile app's: the corners of controls and panels, and the space inside buttons. Components had drifted to five corner sizes and seven font sizes in all; now all use the theme's three font sizes and two corners, apart from action cards, which have their own shape. A page uses as few of the sizes as it can, with weight and dimmed text before another size.
+- A theme is variables only, the card frame included (`--theme-action-card-frame-on`), so swapping the stylesheet redraws every element: the themes tool shows an edit at once by replacing it.
+
+## Fonts: Chakra Petch only
+
+The Cyberpunk theme uses Chakra Petch, bundled with its OFL notice. The other four themes use the system font, where the mobile app uses Poppins: the project bundles only the fonts it lists notices for. Adding Poppins (also OFL) is a file in `public/fonts/`, an entry in `configs/content/fonts.json` and a font name in each theme.
+
+## Layout: a desktop web app that also fits a phone
+
+The website is for desktop browsers first. It fills the window: a top bar with the title and the menu button, the page in a centered column, the user menu as a dropdown. Everything else that opens over a screen, such as the theme picker and the licenses, is one centered window (`src/shell/ModalWindow.tsx`), and a question is a small dialog.
+
+When the app is narrower than 720px, as in a narrow window or a phone's browser, it takes the mobile app's layout: the menu and every window as a full screen.
+
+- The layout follows the app's own width, through a CSS container, not the window's. Replay draws the app in a frame of the recorded device's size inside its own page, so a desktop session shows the desktop layout and a phone session the narrow one.
+- Windows, dialogs and the toast are positioned inside the app, never against the window, for the same reason.
+
+## Two modes: live and replay
+
+Analytics should be able to play a user's session like a video: play, pause, speed, jump, with the events beside it. The website does this with the same code it runs live:
+
+- The UI renders from one state (`src/app/state.ts`). Live, the user's actions change it and record telemetry. Replay, the session's events rebuild it (`src/replay/fold.ts`).
+- Components take their actions and services from context. Replay gives actions that do nothing, an api that calls nothing and telemetry that sends nothing, and makes the app inert. Components read the mode only to skip what belongs to a live user: loading data, moving focus, playing audio.
+- The replay page is a web tool (`web_tools/replay/`), not a route of the website: the app in a frame of the size each event's `client_system` records, scaled to fit, the controls and the event list. The size is `screen_width` and `screen_height`, which the website fills with the size the app draws in, the browser's viewport, not the monitor's. It reads them on every event, so the frame follows the user resizing the window. A session that records no size plays in the frame of its device type (`frames` in `configs/web_tools/replay.json`).
+
+Why not a separate replay service:
+
+- Rendering a screen needs the website's own components, so replay lives where they live. A separate service would either embed this website anyway or draw a second copy of every screen that drifts from the real one.
+- It runs with the other web tools, from the same code and `npm run tools`, so it needs no service of its own.
+
+### Replay calls nothing: everything is passed in
+
+The replay page calls no service, neither the service nor analytics. Everything it shows is passed in as one input (`src/replay/input.ts`): the session's records, and the data those records need that their events do not show. So the website does not depend on analytics' endpoints or its URL, and analytics decides what it hands out.
+
+- Input: `{ "records": [...], "data": { "users": { "<user_id>": { "theme": ..., "voice_id": ... } } } }`, or a bare list of records with no data. Records are stored event records as `TELEMETRY.md` shows them.
+- What to pass: the page answers it. Given records, `dataNeeded` returns, by kind, the ids whose data the events do not show, such as `{ "users": ["7"] }` for a user whose settings the session never shows. Whoever passes the input asks first when unsure.
+- From a file: the admin opens a JSON file of the input. Data the records need and the file lacks is named above the player, and those parts show in defaults.
+- From the analytics dashboard, by window messages (`messages` and `message_origins` in `configs/web_tools/replay.json`, `src/replay/messages.ts`). The dashboard opens or embeds the page, which posts `replay_ready` to it. The dashboard posts `replay_load` with the input, and the page answers `replay_needs` with what those records need. A dashboard that does not know what to send posts the records alone, then again with the data. Messages count only from the listed origins.
+- Messages, not a URL to fetch: a URL would make the page call analytics, and a session does not fit in a query string.
+
+### Data: the session's own, else as it is now
+
+Replay does not try to show everything as it was. For every piece of data a screen shows, the same rule applies, so no session plays in defaults or empty screens when the user's data exists:
+
+1. What the session's events show. Events win where they say something: a screen's state fields (`step_index`, `player_state`), and the values before and after a change in a server event (`theme_before`, `theme_after`).
+2. Otherwise, the data as it is now, passed in with the session. Analytics keeps the service's data from the change feed (users and their settings, artifacts with their documents, Session Log rows), so the dashboard has it to pass. It may have changed since the session; that is accepted.
+3. Otherwise, nothing: data not passed, or deleted since, shows as a placeholder or in defaults, and the session still plays.
+
+So a screen loads its data in both modes through one data layer with a live and a replay side: live reads the service as the logged-in user, replay reads the passed-in data for the user the session shows at that moment. Passed-in data comes in the service's own shapes from `API_USER.md`, so screens have one set of types and never know which side answered. Writes stay live only: in replay, actions do nothing. Content that is not user data, such as the example prompts and the coach voices, is passed in the same way.
+
+A screen that shows a new kind of data adds that kind to the input and its need to `dataNeeded`, in the same piece of work, so the page keeps answering what it needs.
+
+Settings follow the rule this way, and are built already (`src/replay/settings.ts`):
+
+- The earliest value of each setting in the session's events is the user's setting at its start. A `settings_changed` shows the value before the change; the settings screen's state shows the values it was opened with.
+- Otherwise the user's settings passed in. Otherwise the defaults.
+- A user's settings apply at their login, and a user whose settings are unknown shows in the defaults, never in those of a user before them on the same browser. Before anyone logs in, the session shows in its first user's settings, the ones the browser most likely kept. A change during the session applies from then on, and again at that user's next login.
+
+The data layer itself comes with the first screens that read user data: login, the artifact list and the Session Log.
+
+### What the analytics dashboard needs to add
+
+A play button on each telemetry session that opens `<web tools>/replay/`, and posts that session's records with the data they need, as `dataNeeded` asks for it, as `integration_docs/REPLAY.md` describes: users' settings now, and later their artifacts and Session Log rows in the service's shapes. Analytics already stores all of it.
+
+### Limits
+
+- Typing, scrolling, focus and audio are not replayed. The user menu and windows that are not telemetry screens are not shown either; a field or an event would add them.
+- A screen this website version does not draw, such as one from a newer or a removed version, shows as a placeholder with its recorded fields, so any session plays.
+- Events play in `time_user` order. Server events take `time_user` from `X-Client-Time` when the request was sent, so they sit next to the client events that caused them. Gaps longer than `max_gap_ms` in `configs/web_tools/replay.json` play shortened; the list keeps real times.
+- Events lost before a send, such as when a tab is killed, are partly recovered: each event's `state_before` tells replay where the user was.
+- Replay shows what users typed into telemetry fields, such as heard voice commands and AI prompts. Here it is a local tool. A real product puts it behind admin access and the same privacy controls as analytics. The page itself holds no data: it shows only what it is passed.
+
+## Web tools
+
+- Pages for admins and developers live in `web_tools/`, as in the service repo, not as routes of the website: the website's dev server and build never include them, so production holds only the app. They run on their own port with `npm run tools`.
+- A tool imports the app from `src/` and draws it, so replay and the themes preview always show the real components. Their own chrome has a neutral look.
+- The themes tool writes nothing to disk: it is a page, so it gives the edited `themes.json` to copy or download, and a person replaces the file. The draft is checked by the app's own config loader, so a draft the tool accepts is one the app loads.
+- The themes tool edits values, not ids or names: ids are the values the service stores, and the app's theme picker shows the bundled names, so an edited name would not show in the preview.
+
+## Telemetry sending
+
+- Events queue in memory and go in batches, one request at a time, on a timer and when a batch fills. When the page is hidden or closed, all queued events go at once, in batches started together, since a closed page runs no code to send the next after an answer; the service orders events by their times. The page-hide send uses `fetch` with `keepalive`, not `sendBeacon`, since `sendBeacon` cannot send the version headers. Browsers allow about 64 KiB of keepalive bodies in flight, so it stops at `keepalive_max_bytes` and the rest wait in the queue.
+- A failed request is resent with the same event ids, so the service drops duplicates. A rejected event is never resent: it is a bug, logged as an error.
+- Each event is checked against `configs/telemetry/events.json` before it is queued, the same check in tests and in the browser.
+
+## Secure contexts on another device
+
+A phone or another computer that opens the dev server by the computer's LAN address loads it over plain http, which is not a secure context. `crypto.randomUUID` is missing there, so `src/core/ids.ts` falls back to `getRandomValues`. The microphone needs a secure context too, so testing voice from another device needs https for the dev server or a tunnel, decided with the coach player.

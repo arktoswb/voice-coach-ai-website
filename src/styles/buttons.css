@@ -1,0 +1,59 @@
+/* Shared form buttons. Margins are the caller's; this sets only the box. */
+.btn {
+  padding: var(--theme-control-padding);
+  border: 0;
+  border-radius: var(--theme-control-radius);
+  font-size: var(--theme-font-size-body);
+  font-weight: 600;
+  transition:
+    opacity 90ms ease-out,
+    scale 90ms ease-out;
+}
+
+.btn:active {
+  scale: 0.97;
+}
+
+.btn--primary {
+  background: var(--theme-highlight);
+  color: var(--theme-bg);
+}
+
+.btn--primary:disabled {
+  opacity: 0.4;
+}
+
+.btn--cancel {
+  background: var(--theme-component-05);
+  color: var(--theme-text-80);
+}
+
+/* Fixed red, not a palette slot: it signals destructive, not the accent. */
+.btn--danger {
+  background: var(--theme-error-bg);
+  color: var(--theme-error);
+}
+
+/* A round icon button, such as a close button. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--theme-component-06);
+  color: var(--theme-icon);
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.icon-btn:hover {
+  background: var(--theme-component-12);
+  color: var(--theme-text);
+}
