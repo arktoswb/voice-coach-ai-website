@@ -1,0 +1,77 @@
+/* The window everything opens in over a screen (src/shell/ModalWindow.tsx).
+   Narrow: a full screen that fades in. Desktop: centered over the dim backdrop. */
+.window-overlay {
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.window {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: var(--theme-window);
+  color: var(--theme-window-text);
+  opacity: 0;
+  transition:
+    opacity var(--overlay-ms) ease-out,
+    scale var(--overlay-ms) ease-out,
+    background-color var(--overlay-ms) ease-out;
+}
+
+.overlay--open .window {
+  opacity: 1;
+}
+
+@starting-style {
+  .overlay--open .window {
+    opacity: 0;
+  }
+}
+
+.window-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px 0;
+}
+
+.window-title {
+  font-size: var(--theme-font-size-title);
+  font-weight: 700;
+}
+
+.window-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px 24px;
+}
+
+@container app (min-width: 720px) {
+  .window {
+    position: relative;
+    inset: auto;
+    width: 440px;
+    max-height: calc(100% - 64px);
+    padding: 0;
+    border: 1px solid var(--theme-component-12);
+    border-radius: var(--theme-panel-radius);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+    scale: 0.96;
+  }
+
+  .overlay--open .window {
+    scale: 1;
+  }
+
+  @starting-style {
+    .overlay--open .window {
+      scale: 0.96;
+    }
+  }
+}

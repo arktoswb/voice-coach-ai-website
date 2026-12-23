@@ -1,4 +1,4 @@
-// The real app, for the themes tool: AppView with working actions, so menus, sheets and
+// The real app, for the themes tool: AppView with working actions, so menus, windows and
 // the theme picker open as they do live, but no service and no telemetry. The theme is
 // the editor's; picking one in the app's theme picker picks it in the editor too.
 

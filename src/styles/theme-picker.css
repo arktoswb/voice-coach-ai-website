@@ -1,50 +1,4 @@
-/* The theme picker, in the picked theme: each row wears its own theme's class and
-   previews that theme's window. Narrow: a full opaque screen, as in the mobile app.
-   Desktop: a centered panel over a dim backdrop. */
-.theme-picker-overlay {
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.theme-picker {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
-  background: var(--theme-bg);
-  color: var(--theme-text);
-  opacity: 0;
-  transition:
-    opacity var(--overlay-ms) ease-out,
-    scale var(--overlay-ms) ease-out,
-    background-color var(--overlay-ms) ease-out;
-}
-
-.overlay--open .theme-picker {
-  opacity: 1;
-}
-
-@starting-style {
-  .overlay--open .theme-picker {
-    opacity: 0;
-  }
-}
-
-.theme-picker-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: 40px 28px 28px;
-}
-
-.theme-picker-title {
-  margin-bottom: 20px;
-  font-size: 22px;
-  font-weight: 700;
-}
-
+/* The theme picker's rows: each wears its own theme's class and previews that theme's window. */
 .theme-picker-list {
   display: flex;
   flex-direction: column;
@@ -55,11 +9,11 @@
   height: 48px;
   padding: 0 16px;
   border: 2px solid var(--theme-window-component-40);
-  border-radius: 12px;
+  border-radius: var(--theme-control-radius);
   background: var(--theme-window);
   color: var(--theme-window-text);
   font-family: var(--theme-font);
-  font-size: 14px;
+  font-size: var(--theme-font-size-body);
   font-weight: 600;
   transition: scale 150ms ease-out;
 }
@@ -69,47 +23,7 @@
   scale: 1.02;
 }
 
-/* The pill outline in component, its label in text. */
 .theme-picker-done {
   width: 100%;
-  height: 44px;
   margin-top: 28px;
-  border: 1.5px solid var(--theme-component);
-  border-radius: 22px;
-  background: transparent;
-  color: var(--theme-text);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.theme-picker-done:active {
-  scale: 0.98;
-}
-
-@container app (min-width: 720px) {
-  .theme-picker {
-    position: relative;
-    inset: auto;
-    width: 440px;
-    max-height: calc(100% - 64px);
-    padding: 0;
-    border: 1px solid var(--theme-component-12);
-    border-radius: 16px;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
-    scale: 0.96;
-  }
-
-  .overlay--open .theme-picker {
-    scale: 1;
-  }
-
-  @starting-style {
-    .overlay--open .theme-picker {
-      scale: 0.96;
-    }
-  }
-
-  .theme-picker-content {
-    padding: 28px;
-  }
 }

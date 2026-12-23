@@ -50,6 +50,11 @@ export function themeVariables(theme: Theme, themes: ThemesConfig, fonts: FontsC
   vars["--theme-font-size-body"] = `${theme.font_sizes.body}px`;
   vars["--theme-font-size-title"] = `${theme.font_sizes.title}px`;
 
+  const shape = theme.shape;
+  vars["--theme-control-radius"] = `${shape.control_radius}px`;
+  vars["--theme-panel-radius"] = `${shape.panel_radius}px`;
+  vars["--theme-control-padding"] = `${shape.control_padding_y}px ${shape.control_padding_x}px`;
+
   const card = theme.action_card;
   vars["--theme-action-card-radius"] = `${card.radius}px`;
   vars["--theme-action-card-tile-radius"] = `${card.tile_radius}px`;

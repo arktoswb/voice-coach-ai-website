@@ -50,6 +50,19 @@ describe("app shell", () => {
     await waitFor(() => expect(screen.queryByRole("radiogroup")).toBeNull());
   });
 
+  it("opens the theme picker with focus on the selected theme", async () => {
+    const selected = allThemes.at(-1)!;
+    localStorage.setItem(config["system/shell.json"].theme_storage_key, selected.id);
+    render(<LiveApp />);
+    fireEvent.click(screen.getByRole("button", { name: text("header.open_menu") }));
+    fireEvent.click(
+      screen.getByRole("button", { name: config["content/user_menu.json"].items.find((i) => i.id === "theme")!.label }),
+    );
+    const row = await screen.findByRole("radio", { name: selected.name });
+    expect(row.getAttribute("aria-checked")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+
   it("closes the user menu with Escape", async () => {
     render(<LiveApp />);
     fireEvent.click(screen.getByRole("button", { name: text("header.open_menu") }));

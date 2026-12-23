@@ -14,8 +14,8 @@
       "status": "development",
       "changes": [
         "Repo scaffold: Vite, React and TypeScript, typed config loader, CI.",
-        "Five color themes in configs/content/themes.json, turned into CSS variables. Chakra Petch font with its OFL notice.",
-        "Desktop app shell that also fits a narrow window or a phone: header, user menu, sheets, dialogs, toasts, theme picker.",
+        "Five themes in configs/content/themes.json, with colors, font sizes, corners and button padding, turned into CSS variables that every component uses. Chakra Petch font with its OFL notice.",
+        "Desktop app shell that also fits a narrow window or a phone: header, user menu, windows, dialogs, toasts, theme picker, licenses.",
         "API client against service API 0.1.0: every call sends the version and telemetry headers, client_system with the size the app draws in as screen_width and screen_height. Telemetry events in configs/telemetry/events.json, sent in batches.",
         "Live and replay modes: the UI renders from one state, driven by the user or by a session's telemetry events. A replay web tool plays a session passed in by a file or by the analytics dashboard, calls no service, answers what data a session needs, and plays in the size each event records. integration_docs/REPLAY.md tells the analytics dashboard how to pass a session. Each user's settings come from the session's events, else as passed in; all replayed data follows that rule.",
         "Web tools in web_tools/, apart from the website, with npm run tools: session replay, and a themes editor that draws every themes.json value in the real app."

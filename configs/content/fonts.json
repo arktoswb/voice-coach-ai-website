@@ -1,5 +1,5 @@
 {
-  "description": "Fonts a theme can name. files are served from public/ by weight; a font with no files uses the stack alone. Each bundled font keeps its license file next to it, listed here as license, and the Licenses sheet links it.",
+  "description": "Fonts a theme can name. files are served from public/ by weight; a font with no files uses the stack alone. Each bundled font keeps its license file next to it, listed here as license, and the Licenses window links it.",
   "fonts": {
     "system": {
       "stack": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",

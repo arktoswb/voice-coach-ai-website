@@ -14,7 +14,7 @@
   flex: 1;
   order: 2;
   text-align: center;
-  font-size: var(--theme-font-size-title);
+  font-size: var(--theme-font-size-body);
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -23,22 +23,13 @@
 
 .header-menu {
   order: 1;
-  width: 40px;
-  height: 40px;
   flex-shrink: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--theme-text);
-}
-
-.header-menu:hover {
-  background: var(--theme-component-08);
 }
 
 /* Keeps the title centered against the menu button. */
 .header-spacer {
   order: 3;
-  width: 40px;
+  width: 32px;
   flex-shrink: 0;
 }
 

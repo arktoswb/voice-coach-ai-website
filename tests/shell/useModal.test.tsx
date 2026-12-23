@@ -51,6 +51,16 @@ describe("modal focus", () => {
     expect(document.activeElement).toBe(screen.getByText("menu first"));
   });
 
+  it("opens without scrolling, which would make the app jump while the dialog moves in", () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    try {
+      render(<App modals={[{ name: "menu", onClose: vi.fn() }]} />);
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    } finally {
+      focus.mockRestore();
+    }
+  });
+
   it("keeps Tab and Shift+Tab inside the dialog", () => {
     render(<App modals={[{ name: "menu", onClose: vi.fn() }]} />);
     screen.getByText("menu last").focus();

@@ -20,9 +20,10 @@ function controlsIn(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) => shows(element, container));
 }
 
-// A modal surface: Escape closes it; focus moves to its first control that shows on
-// open, stays inside it while it is open, and goes back on close. Not in replay, where
-// the viewer's focus belongs to the replay controls.
+// A modal surface: Escape closes it. On open, focus moves to its chosen control, else to
+// the first that shows; it stays inside while the modal is open, and goes back on close.
+// Not in replay, where the viewer's focus belongs to the replay controls. Opening never
+// scrolls: scrolling to a surface that is still moving in would make the app jump.
 export function useModal(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void): void {
   const { mode } = useApp();
   useEffect(() => {
@@ -30,7 +31,10 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean, onCl
     if (!open || mode === "replay" || !container) return;
     const previous = document.activeElement as HTMLElement | null;
     openModals.push(container);
-    (controlsIn(container)[0] ?? container).focus();
+    const controls = controlsIn(container);
+    // A list of choices opens on the chosen one, such as the theme in use.
+    const chosen = controls.find((control) => control.getAttribute("aria-checked") === "true");
+    (chosen ?? controls[0] ?? container).focus({ preventScroll: true });
 
     const onKey = (event: KeyboardEvent) => {
       if (openModals.at(-1) !== container) return;
@@ -43,7 +47,7 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean, onCl
         const inside = controlsIn(container);
         if (inside.length === 0) {
           event.preventDefault();
-          container.focus();
+          container.focus({ preventScroll: true });
           return;
         }
         const first = inside[0];
@@ -60,7 +64,7 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean, onCl
     return () => {
       document.removeEventListener("keydown", onKey);
       openModals.splice(openModals.indexOf(container), 1);
-      previous?.focus?.();
+      previous?.focus?.({ preventScroll: true });
     };
   }, [open, mode, ref, onClose]);
 }

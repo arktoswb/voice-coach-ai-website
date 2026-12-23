@@ -29,7 +29,7 @@ export function Dialog({
   if (!mounted) return null;
   return (
     <div className={`overlay dialog-overlay${open ? " overlay--open" : ""}`}>
-      <div className="backdrop backdrop--50" onClick={onClose} />
+      <div className="backdrop" onClick={onClose} />
       <div ref={ref} className="dialog" role="alertdialog" aria-modal="true" aria-label={title}>
         <h2 className="dialog-title">{title}</h2>
         {message !== undefined && <div className="dialog-message">{message}</div>}

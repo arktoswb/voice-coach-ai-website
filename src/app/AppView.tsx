@@ -3,7 +3,7 @@
 // follows the frame's width (see src/styles/app.css).
 
 import type { JSX } from "react";
-import { LicensesSheet } from "../screens/LicensesSheet";
+import { LicensesWindow } from "../screens/LicensesWindow";
 import { PlaceholderScreen } from "../screens/PlaceholderScreen";
 import { ThemePicker } from "../screens/ThemePicker";
 import { WelcomeScreen } from "../screens/WelcomeScreen";
@@ -41,7 +41,7 @@ export function AppView() {
         </main>
         <ThemePicker />
         <UserMenu />
-        <LicensesSheet />
+        <LicensesWindow />
         <Toast />
       </div>
     </div>

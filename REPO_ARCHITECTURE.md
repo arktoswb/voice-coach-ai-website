@@ -26,7 +26,7 @@ This repo is the website: the web client of the service, a single page app with 
     - `web_tools.json`. Host and port of `npm run tools`, and the tools its index lists.
     - `replay.json`. Replay speeds, the longest gap replay plays, the frame size of each device type for a session that records no size, and the window messages and origins the analytics dashboard passes a session by.
   - `content/`. What the website shows.
-    - `themes.json`. The color themes, with the same slots and values as the mobile app, the opacities each slot gets as a CSS variable, and each theme's font, font sizes and card shape.
+    - `themes.json`. The color themes, with the same slots and values as the mobile app, the opacities each slot gets as a CSS variable, and each theme's font, font sizes, corners, button padding and card shape.
     - `fonts.json`. Bundled fonts by name: CSS stack, files by weight, license.
     - `user_menu.json`. The user menu's rows, in order.
     - `text.json`. Text the website shows, by place, with `{name}` values.
@@ -51,8 +51,8 @@ This repo is the website: the web client of the service, a single page app with 
     - `LiveApp.tsx`. Live mode: the reducer, the real api and telemetry, and actions that record the events they cause.
   - `telemetry/`. `check.ts` checks an event against `configs/telemetry/`; `telemetry.ts` queues, batches and sends events, and `replayTelemetry` sends nothing.
   - `theme/`. `themeCss.ts` turns the themes and fonts configs into CSS classes of variables; `themes.ts` installs them and keeps the theme before login.
-  - `shell/`. The patterns every screen is built from: header, user menu, sheet, dialog, toast, buttons, icons, and the hooks that keep an overlay mounted while it closes and make it modal.
-  - `screens/`. One file per screen or sheet. A screen draws what the state holds, and loads its data through the data layer, which reads the service live and the passed-in data in replay. `PlaceholderScreen.tsx` shows a screen this version does not draw yet, by its recorded fields.
+  - `shell/`. The patterns every screen is built from: header, user menu, window, dialog, toast, buttons, icons, and the hooks that keep an overlay mounted while it closes and make it modal.
+  - `screens/`. One file per screen or window. A screen draws what the state holds, and loads its data through the data layer, which reads the service live and the passed-in data in replay. `PlaceholderScreen.tsx` shows a screen this version does not draw yet, by its recorded fields.
   - `replay/`. How the app is replayed, which calls no service: the input of records and the data they need, and what data a session needs (`input.ts`), a session's stored records and its timeline (`records.ts`), the state after each record (`fold.ts`), the settings each user plays in, from the session or passed in (`settings.ts`). The page that plays it is a web tool, in `web_tools/replay/`.
   - `styles/`. One stylesheet per part of the shell, imported in order by `index.css`. Base rules are the narrow layout; each sheet ends with its desktop rules in `@container app (min-width: 720px)`, which follow the app's width, not the window's, so replay can draw any layout. Colors come only from the `--theme-*` variables, except fixed colors that say why in a comment.
 - `web_tools/`. Local pages for admins and developers, apart from the website: `npm run tools` serves them at http://127.0.0.1:3001 with their own Vite config (`web_tools/vite.config.ts`), and the website's dev server and build never include them. Each tool is a folder with its `index.html`, `main.tsx` and stylesheet; they import the app from `src/` and draw it, so they always show the real thing. `tools.css` is their shared neutral look, and `main.tsx` the index of tools.

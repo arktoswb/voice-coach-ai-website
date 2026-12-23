@@ -1,11 +1,11 @@
 {
-  "description": "The color themes a user can pick, in display order, with the same slots and values as the mobile app. Each theme becomes a .theme-<id> class of CSS variables (src/theme/themeCss.ts): one per color slot, and one per opacity listed in alphas, such as --theme-text-60 for text at 60%. Ids are the values the service stores in the theme setting (configs/services/users.json in the service repo). An unknown id falls back to default. A theme also names its font from fonts.json, its font sizes in px, and its action card shape: radius and tile_radius in px; border, fill and frame_color as a hex color, a slot at an opacity such as component_10, or null for none; frame is none or corner_brackets.",
+  "description": "The color themes a user can pick, in display order, with the same slots and values as the mobile app. Each theme becomes a .theme-<id> class of CSS variables (src/theme/themeCss.ts): one per color slot, and one per opacity listed in alphas, such as --theme-text-60 for text at 60%. Ids are the values the service stores in the theme setting (configs/services/users.json in the service repo). An unknown id falls back to default. A theme also names its font from fonts.json, its font sizes in px, and its shape in px, which the mobile app's themes do not have: control_radius, the corners of buttons, fields, theme rows and toasts; panel_radius, the corners of dialogs, windows and menus; control_padding_y and control_padding_x, the space inside a button. Then its action card shape: radius and tile_radius in px; border, fill and frame_color as a hex color, a slot at an opacity such as component_10, or null for none; frame is none or corner_brackets.",
   "default": "black",
   "slots": {
     "bg": "Screen background.",
     "text": "Primary text and icon color on bg.",
     "component": "Non-text uses on bg: borders, icon strokes and fills.",
-    "window": "Card, panel, sheet and dialog surface.",
+    "window": "Card, menu, window and dialog surface.",
     "window_text": "Primary text and icon color on window.",
     "window_component": "Non-text uses on window.",
     "highlight": "Accent on bg: buttons, selected state.",
@@ -51,6 +51,7 @@
       },
       "font": "system",
       "font_sizes": { "small": 12, "body": 14, "title": 18 },
+      "shape": { "control_radius": 8, "panel_radius": 16, "control_padding_y": 10, "control_padding_x": 20 },
       "action_card": { "radius": 8, "tile_radius": 12, "border": "component_10", "fill": null, "frame": "none" }
     },
     {
@@ -71,6 +72,7 @@
       },
       "font": "system",
       "font_sizes": { "small": 12, "body": 14, "title": 18 },
+      "shape": { "control_radius": 8, "panel_radius": 16, "control_padding_y": 10, "control_padding_x": 20 },
       "action_card": { "radius": 8, "tile_radius": 12, "border": "component_10", "fill": null, "frame": "none" }
     },
     {
@@ -91,6 +93,7 @@
       },
       "font": "system",
       "font_sizes": { "small": 12, "body": 14, "title": 18 },
+      "shape": { "control_radius": 8, "panel_radius": 16, "control_padding_y": 10, "control_padding_x": 20 },
       "action_card": { "radius": 8, "tile_radius": 12, "border": "component_10", "fill": null, "frame": "none" }
     },
     {
@@ -111,6 +114,7 @@
       },
       "font": "system",
       "font_sizes": { "small": 12, "body": 14, "title": 18 },
+      "shape": { "control_radius": 8, "panel_radius": 16, "control_padding_y": 10, "control_padding_x": 20 },
       "action_card": { "radius": 8, "tile_radius": 12, "border": "component_10", "fill": null, "frame": "none" }
     },
     {
@@ -131,6 +135,7 @@
       },
       "font": "chakra_petch",
       "font_sizes": { "small": 12, "body": 14, "title": 18 },
+      "shape": { "control_radius": 4, "panel_radius": 8, "control_padding_y": 10, "control_padding_x": 20 },
       "action_card": {
         "radius": 4,
         "tile_radius": 6,

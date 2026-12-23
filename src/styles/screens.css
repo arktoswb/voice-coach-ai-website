@@ -4,13 +4,12 @@
 
 .screen-title {
   margin-bottom: 16px;
-  font-size: 22px;
+  font-size: var(--theme-font-size-title);
   font-weight: 700;
 }
 
 .screen-note {
   margin-top: 16px;
-  font-size: var(--theme-font-size-small);
   color: var(--theme-text-50);
 }
 
@@ -104,6 +103,8 @@
 }
 
 .licenses-name {
+  margin: 0;
+  font-size: inherit;
   font-weight: 600;
 }
 
@@ -122,9 +123,5 @@
 @container app (min-width: 720px) {
   .screen-body {
     padding: 40px 32px;
-  }
-
-  .screen-title {
-    font-size: 28px;
   }
 }

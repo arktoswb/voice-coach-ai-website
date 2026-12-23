@@ -11,7 +11,7 @@ export function Button({
   return <button type="button" className={`btn btn--${variant}${className ? ` ${className}` : ""}`} {...rest} />;
 }
 
-/** A round icon button, such as a sheet's close button. */
+/** A round icon button, such as a window's close button. */
 export function IconButton({ label, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
     <button

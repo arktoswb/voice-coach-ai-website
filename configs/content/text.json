@@ -18,7 +18,10 @@
   },
   "licenses": {
     "title": "Licenses",
-    "intro": "This website is MIT licensed. It bundles these fonts under their own licenses.",
+    "intro": "This website is under the MIT license. It includes the fonts below, made by others, each under its own license.",
+    "font": "Font: {name}",
+    "used_by": "Used by theme: {themes}",
+    "license": "License: {name}",
     "open_license": "Read the license"
   },
   "welcome": {
@@ -74,6 +77,7 @@
     "colors": "Colors",
     "font": "Font",
     "font_sizes": "Font sizes, px",
+    "shape": "Corners and button padding, px",
     "action_card": "Action card",
     "shared": "Shared by all themes",
     "alphas": "Opacities, %",
@@ -92,7 +96,7 @@
     "all_themes": "All themes",
     "open_menu": "User menu",
     "open_picker": "Theme picker",
-    "open_licenses": "Licenses sheet",
+    "open_licenses": "Licenses",
     "open_dialog": "Dialog",
     "toast": "Toast",
     "error_toast": "Error toast",

@@ -139,6 +139,12 @@ const ThemesSchema = z
             body: z.number().positive(),
             title: z.number().positive(),
           }),
+          shape: z.object({
+            control_radius: z.number().nonnegative(),
+            panel_radius: z.number().nonnegative(),
+            control_padding_y: z.number().nonnegative(),
+            control_padding_x: z.number().nonnegative(),
+          }),
           action_card: z.object({
             radius: z.number().nonnegative(),
             tile_radius: z.number().nonnegative(),

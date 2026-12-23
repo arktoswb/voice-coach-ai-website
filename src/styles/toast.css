@@ -15,10 +15,10 @@
   max-width: 340px;
   padding: 12px 16px;
   border: 1px solid var(--theme-error-border);
-  border-radius: 10px;
+  border-radius: var(--theme-control-radius);
   background: rgba(17, 24, 39, 0.96);
   color: #ffffff;
-  font-size: 13px;
+  font-size: var(--theme-font-size-body);
   line-height: 1.4;
   pointer-events: auto;
   cursor: pointer;

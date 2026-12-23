@@ -171,6 +171,16 @@ function Editor({
           />
         ))}
       </Section>
+      <Section title={text("themes_tool.shape")}>
+        {(["control_radius", "panel_radius", "control_padding_y", "control_padding_x"] as const).map((key) => (
+          <NumberField
+            key={key}
+            label={key}
+            value={theme.shape[key]}
+            onChange={(value) => updateTheme((t) => (t.shape[key] = value))}
+          />
+        ))}
+      </Section>
       <Section title={text("themes_tool.action_card")} hint={text("themes_tool.color_ref_hint")}>
         <NumberField
           label="radius"

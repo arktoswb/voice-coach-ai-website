@@ -1,5 +1,5 @@
 {
-  "description": "The app shell's timings and stored preferences. overlay_transition_ms is how long sheets, dialogs and the user menu take to open and close; the CSS reads it as --overlay-ms. A toast stays toast_ms, or error_toast_ms for an error. theme_storage_key is where the browser keeps the theme before login.",
+  "description": "The app shell's timings and stored preferences. overlay_transition_ms is how long windows, dialogs and the user menu take to open and close; the CSS reads it as --overlay-ms. A toast stays toast_ms, or error_toast_ms for an error. theme_storage_key is where the browser keeps the theme before login.",
   "overlay_transition_ms": 300,
   "toast_ms": 3000,
   "error_toast_ms": 5000,

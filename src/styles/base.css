@@ -60,7 +60,7 @@ button {
   padding: 10px 12px;
   background: var(--theme-component-05);
   border: 1px solid var(--theme-component-10);
-  border-radius: 8px;
+  border-radius: var(--theme-control-radius);
   color: var(--theme-text);
   outline: none;
 }

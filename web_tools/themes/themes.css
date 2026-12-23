@@ -349,7 +349,7 @@
 .specimen-window {
   margin-top: 20px;
   padding: 16px;
-  border-radius: 12px;
+  border-radius: var(--theme-panel-radius);
   background: var(--theme-window);
 }
 

@@ -17,6 +17,7 @@ The website is a single page app that Vite builds into static files.
 - One class per theme lets any element preview any theme by wearing its class, which is how the theme picker's rows show their own colors with no inline painting.
 - Opacities are listed, not computed in CSS with `color-mix()`, so the values are the mobile app's exactly and a test can check them.
 - The theme class is on the app, not the page, so the replay and themes tools keep their own neutral look around an app in a theme.
+- `shape` in each theme is the website's own, not the mobile app's: the corners of controls and panels, and the space inside buttons. Components had drifted to five corner sizes and seven font sizes in all; now all use the theme's three font sizes and two corners, apart from action cards, which have their own shape. A page uses as few of the sizes as it can, with weight and dimmed text before another size.
 - A theme is variables only, the card frame included (`--theme-action-card-frame-on`), so swapping the stylesheet redraws every element: the themes tool shows an edit at once by replacing it.
 
 ## Fonts: Chakra Petch only
@@ -25,12 +26,12 @@ The Cyberpunk theme uses Chakra Petch, bundled with its OFL notice. The other fo
 
 ## Layout: a desktop web app that also fits a phone
 
-The website is for desktop browsers first. It fills the window: a top bar with the title and the menu button, the page in a centered column, the user menu as a dropdown, sheets as a panel from the right, the theme picker and dialogs as centered panels.
+The website is for desktop browsers first. It fills the window: a top bar with the title and the menu button, the page in a centered column, the user menu as a dropdown. Everything else that opens over a screen, such as the theme picker and the licenses, is one centered window (`src/shell/ModalWindow.tsx`), and a question is a small dialog.
 
-When the app is narrower than 720px, as in a narrow window or a phone's browser, it takes the mobile app's layout: the menu as a full screen, sheets from the bottom, the theme picker as a full screen.
+When the app is narrower than 720px, as in a narrow window or a phone's browser, it takes the mobile app's layout: the menu and every window as a full screen.
 
 - The layout follows the app's own width, through a CSS container, not the window's. Replay draws the app in a frame of the recorded device's size inside its own page, so a desktop session shows the desktop layout and a phone session the narrow one.
-- Sheets, dialogs and the toast are positioned inside the app, never against the window, for the same reason.
+- Windows, dialogs and the toast are positioned inside the app, never against the window, for the same reason.
 
 ## Two modes: live and replay
 
@@ -81,7 +82,7 @@ A play button on each telemetry session that opens `<web tools>/replay/`, and po
 
 ### Limits
 
-- Typing, scrolling, focus and audio are not replayed. The user menu and sheets that are not telemetry screens are not shown either; a field or an event would add them.
+- Typing, scrolling, focus and audio are not replayed. The user menu and windows that are not telemetry screens are not shown either; a field or an event would add them.
 - A screen this website version does not draw, such as one from a newer or a removed version, shows as a placeholder with its recorded fields, so any session plays.
 - Events play in `time_user` order. Server events take `time_user` from `X-Client-Time` when the request was sent, so they sit next to the client events that caused them. Gaps longer than `max_gap_ms` in `configs/web_tools/replay.json` play shortened; the list keeps real times.
 - Events lost before a send, such as when a tab is killed, are partly recovered: each event's `state_before` tells replay where the user was.

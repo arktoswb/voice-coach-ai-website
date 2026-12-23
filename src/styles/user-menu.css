@@ -52,7 +52,7 @@
   margin: 8px 16px 0;
   padding: 6px 0;
   border: 1px solid var(--theme-component-12);
-  border-radius: 16px;
+  border-radius: var(--theme-panel-radius);
   background: var(--theme-window);
 }
 
