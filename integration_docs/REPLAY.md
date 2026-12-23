@@ -43,9 +43,9 @@ Each message is an object with a `type`. The names are `messages` in `configs/we
 
 - Post it to the page's window with the page's origin as the target origin.
 - The page ignores it from an origin not in `message_origins`.
-- An input that does not parse shows its error on the page, and no answer is sent.
+- An input that does not parse, or has no record with a readable time, such as an empty list, shows its error on the page, and no answer is sent.
 
-`replay_needs`, from the page, after each `replay_load` that parses:
+`replay_needs`, from the page, after each `replay_load` the page accepts:
 
 ```json
 { "type": "replay_needs", "needs": { "users": ["7"] } }
@@ -73,7 +73,7 @@ A bare list of records is also an input, with no data.
 `records`: the session's telemetry events as analytics stores them, in the stored record shape of `TELEMETRY.md` in the service repo.
 
 - All events with the session's `session_id`: the website's own and the server's. Server events carry the session id from the website's headers.
-- In any order. The page plays them by `time_user`, else `time_server`.
+- In any order, at least one. The page plays them by `time_user`, else `time_server`, and leaves out a record where neither can be read.
 - Records keep every field as stored. The page ignores fields it does not use, and plays events and screens it does not know, showing an unknown screen as a placeholder with its recorded fields. Records from older and newer website versions play.
 - The app is drawn at the size each event's `client_system` records in `screen_width` and `screen_height`, which the website fills with the size of the browser window. A session that records no size plays at a default size by `client_system.device_type`.
 

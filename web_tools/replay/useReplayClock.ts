@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /** A playback position in ms that runs at a speed while playing, and stops at the end. */
 export function useReplayClock(duration: number, speed: number) {
@@ -11,10 +11,13 @@ export function useReplayClock(duration: number, speed: number) {
     speedRef.current = speed;
   }, [speed]);
 
-  const setPosition = (to: number) => {
-    positionRef.current = Math.max(0, Math.min(duration, to));
-    setPositionState(positionRef.current);
-  };
+  const setPosition = useCallback(
+    (to: number) => {
+      positionRef.current = Math.max(0, Math.min(duration, to));
+      setPositionState(positionRef.current);
+    },
+    [duration],
+  );
 
   useEffect(() => {
     if (!playing) return;

@@ -31,6 +31,7 @@
 }
 
 .replay-open {
+  position: relative;
   margin-left: auto;
   padding: 6px 12px;
   border: 1px solid #3a3f4a;
@@ -38,8 +39,20 @@
   cursor: pointer;
 }
 
+/* Not seen, but still there for Tab and screen readers, which display: none would stop.
+   The label around it is the button, so it shows the focus. */
 .replay-open input {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.replay-open:has(input:focus-visible) {
+  outline: 2px solid #ffffff; /* the tool's own chrome, outside any theme */
+  outline-offset: 2px;
 }
 
 .replay-error,

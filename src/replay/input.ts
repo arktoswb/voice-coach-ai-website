@@ -7,7 +7,7 @@
 // that shows more user data adds its kind here, with its need in dataNeeded.
 
 import { z } from "zod";
-import { parseRecords, type EventRecord } from "./records";
+import { parseRecords, recordTime, type EventRecord } from "./records";
 import { usersNeedingSettings, type SettingsByUser } from "./settings";
 
 const DataSchema = z.object({
@@ -30,6 +30,9 @@ export interface DataNeeds {
 
 export function parseReplayInput(json: unknown): ReplayInput {
   const records = parseRecords(json);
+  // The timeline leaves out records with no readable time; with none left, nothing plays.
+  if (records.every((record) => Number.isNaN(recordTime(record))))
+    throw new Error("no event records with a readable time");
   const rawData = Array.isArray(json) ? undefined : (json as { data?: unknown }).data;
   const parsed = DataSchema.safeParse(rawData ?? {});
   if (!parsed.success) throw new Error(`data: ${z.prettifyError(parsed.error)}`);

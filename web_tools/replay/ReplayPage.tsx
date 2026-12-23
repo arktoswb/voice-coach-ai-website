@@ -4,7 +4,17 @@
 // events, the current one marked. The page calls no service: the session and the data
 // it needs are passed in, by a file or by the analytics dashboard (messages.ts).
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
 import { replayActions, AppContext, type AppContextValue } from "../../src/app/AppContext";
 import { AppView } from "../../src/app/AppView";
 import { initialState, type AppState } from "../../src/app/state";
@@ -198,10 +208,14 @@ function Player({ timeline, userSettings }: { timeline: Timeline; userSettings: 
     telemetry: replayTelemetry,
   };
 
-  const jump = (to: number) => {
-    const target = Math.max(0, Math.min(timeline.records.length - 1, to));
-    seek(timeline.positions[target]);
-  };
+  // The same function from frame to frame, so the event list does not render with the clock.
+  const jump = useCallback(
+    (to: number) => {
+      const target = Math.max(0, Math.min(timeline.records.length - 1, to));
+      seek(timeline.positions[target]);
+    },
+    [timeline, seek],
+  );
 
   // Space plays and pauses; the arrows step from event to event.
   const keys = useRef({ toggle, jump, index });
@@ -285,7 +299,8 @@ function Player({ timeline, userSettings }: { timeline: Timeline; userSettings: 
   );
 }
 
-function EventList({
+/** The session's events. Memoized: the clock moves every frame, the current event rarely. */
+const EventList = memo(function EventList({
   timeline,
   current,
   onPick,
@@ -341,4 +356,4 @@ function EventList({
       </ol>
     </aside>
   );
-}
+});

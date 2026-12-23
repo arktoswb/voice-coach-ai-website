@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { config } from "../../src/core/config";
@@ -125,6 +127,54 @@ describe("replay page", () => {
     const events = container.querySelectorAll<HTMLButtonElement>(".replay-event");
     fireEvent.click(events[events.length - 1]);
     expect(screen.getByText(text("placeholder.title", { screen: name }))).toBeTruthy();
+  });
+
+  it.each([
+    ["no records", []],
+    ["no record with a time", session.map((r) => ({ ...r, time_user: null, time_server: "not a time" }))],
+  ])("shows an error, not a player, for a session with %s", (_name, records) => {
+    const { container } = render(<ReplayPage />);
+    const answer = post({ records });
+    expect(container.querySelector(".replay-error")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: text("replay.previous_event") })).toBeNull();
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it("builds the event list again only when the current event changes", () => {
+    const at = (ms: number) => new Date(Date.parse(session[0].time_server) + ms).toISOString();
+    const marked = { marker: "row" };
+    const step = Math.min(1000, replay.max_gap_ms);
+    const { container } = render(<ReplayPage />);
+    post(session.slice(0, 2).map((r, i) => ({ ...r, time_user: null, time_server: at(i * step), event_data: marked })));
+    const scrub = container.querySelector(".replay-scrub")!;
+    // Each row reads its record's event_data when it is built.
+    const entries = vi.spyOn(Object, "entries");
+    const rowsBuilt = () => entries.mock.calls.filter(([o]) => (o as { marker?: string })?.marker === "row").length;
+    try {
+      fireEvent.change(scrub, { target: { value: String(step / 2) } });
+      fireEvent.change(scrub, { target: { value: String(step / 2 + 1) } });
+      expect(rowsBuilt()).toBe(0);
+      fireEvent.change(scrub, { target: { value: String(step) } });
+      expect(rowsBuilt()).toBeGreaterThan(0);
+      expect(container.querySelectorAll(".replay-event")[1].className).toContain("replay-event--current");
+    } finally {
+      entries.mockRestore();
+    }
+  });
+
+  it("lets the keyboard reach the file input", () => {
+    const style = document.createElement("style");
+    // Tests run from the repo root.
+    style.textContent = readFileSync(join(process.cwd(), "web_tools", "replay", "replay.css"), "utf8");
+    document.head.append(style);
+    try {
+      render(<ReplayPage />);
+      const shown = getComputedStyle(screen.getByLabelText(text("replay.open_file")));
+      expect(shown.display).not.toBe("none");
+      expect(shown.visibility).not.toBe("hidden");
+    } finally {
+      style.remove();
+    }
   });
 
   it("opens a session file", async () => {
