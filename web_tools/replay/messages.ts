@@ -1,7 +1,8 @@
-// How the analytics dashboard passes a session to /replay without the page calling it:
+// How the analytics dashboard passes a session to the replay tool without the page calling it:
 // window messages. The page tells its opener or parent it is ready; the dashboard posts
 // the input; the page answers with the data those records need. A dashboard that does
-// not know what to send posts the records alone first, then again with the data.
+// not know what to send posts the records alone first, then again with the data. The
+// contract with the dashboard is integration_docs/REPLAY.md.
 
 import { useEffect, useRef } from "react";
 import { config } from "../../src/core/config";

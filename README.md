@@ -16,7 +16,7 @@ npm run dev      # http://127.0.0.1:3000
 npm run check    # all CI checks
 ```
 
-Web tools, apart from the website, run with `npm run tools` at http://127.0.0.1:3001: a session replay and a themes editor. Replay a session at http://127.0.0.1:3001/replay/: open a JSON file of a session's event records, such as `tests/fixtures/session.json`, alone or with the data they need. The analytics dashboard can pass a session in by window messages instead; the page calls no service.
+Web tools, apart from the website, run with `npm run tools` at http://127.0.0.1:3001: a session replay and a themes editor. Replay a session at http://127.0.0.1:3001/replay/: open a JSON file of a session's event records, such as `tests/fixtures/session.json`, alone or with the data they need. The analytics dashboard can pass a session in by window messages instead; the page calls no service. How to integrate it: [integration_docs/REPLAY.md](integration_docs/REPLAY.md).
 
 ## License
 

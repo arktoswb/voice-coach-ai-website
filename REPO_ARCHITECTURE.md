@@ -4,7 +4,7 @@ Where files go in this repo, including folders that do not exist yet. Do not cre
 
 `CLAUDE.md` tells each session: read this file first, then `configs/versions.json`.
 
-This repo is the website: the web client of the service, a single page app with no server of its own. It holds no provider keys: AI and speech audio come from the service. It never reads the service's DB or configs. The service owns `integration_docs/` (`../voice-coach-ai-service/integration_docs/`); this repo reads them there and keeps no copy.
+This repo is the website: the web client of the service, a single page app with no server of its own. It holds no provider keys: AI and speech audio come from the service. It never reads the service's DB or configs. The service owns `integration_docs/` (`../voice-coach-ai-service/integration_docs/`); this repo reads them there and keeps no copy. This repo's own `integration_docs/` is for those who integrate with the website, such as the analytics dashboard.
 
 ## Layout
 
@@ -59,6 +59,8 @@ This repo is the website: the web client of the service, a single page app with 
   - `replay/`. Plays a session like a video: the app in a frame of the recorded size, the controls and the event list (`ReplayPage.tsx`), the playback clock (`useReplayClock.ts`), and the window messages the analytics dashboard passes a session by (`messages.ts`).
   - `themes/`. Every value of `configs/content/themes.json` in an editor, drawn at once in the real app (`PreviewApp.tsx`, the app with a stub service and no telemetry), in a specimen of every variable a theme makes, and side by side for all themes (`ThemesPage.tsx`). A draft is checked by the app's own config loader (`draft.ts`); the result is copied or downloaded to replace the file by hand.
 - `tests/`. Vitest tests, mirroring `src/`, and `web_tools/` for the tools. `fixtures/` holds a sample session's stored records, which the replay page can also open. `telemetry/examples.ts` builds a valid example of each event from the catalog.
+- `integration_docs/`. How other repos integrate with this one. Each doc is a contract and changes with the code and configs it describes.
+  - `REPLAY.md`. How the analytics dashboard plays a session in the replay tool: the window messages, the input, what the page answers.
 - `strategy_docs/`. Decisions and plans.
   - `DECISIONS.md`. Why things are the way they are.
 

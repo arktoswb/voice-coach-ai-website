@@ -77,7 +77,7 @@ The data layer itself comes with the first screens that read user data: login, t
 
 ### What the analytics dashboard needs to add
 
-A play button on each telemetry session that opens `<web tools>/replay/`, and posts that session's records with the data they need, as `dataNeeded` asks for it: users' settings now, and later their artifacts and Session Log rows in the service's shapes. Analytics already stores all of it.
+A play button on each telemetry session that opens `<web tools>/replay/`, and posts that session's records with the data they need, as `dataNeeded` asks for it, as `integration_docs/REPLAY.md` describes: users' settings now, and later their artifacts and Session Log rows in the service's shapes. Analytics already stores all of it.
 
 ### Limits
 
