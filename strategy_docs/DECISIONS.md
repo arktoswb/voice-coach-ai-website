@@ -118,6 +118,10 @@ Analytics stores only the fields its views use (`stored` in its `configs/entitie
 - The themes tool writes nothing to disk: it is a page, so it gives the edited `themes.json` to copy or download, and a person replaces the file. The draft is checked by the app's own config loader, so a draft the tool accepts is one the app loads.
 - The themes tool edits values, not ids or names: ids are the values the service stores, and the app's theme picker shows the bundled names, so an edited name would not show in the preview.
 
+## Telemetry of a screen whose data comes later
+
+After a refresh, or on the first visit to the Session Log, a screen is recorded before its data is read. `screen_loaded` records the count or the artifact's fields once they arrive, so a replay knows what the user saw even when they did nothing more. `app_opened` does not wait for the data: a visit counts also when the service is down or the user leaves at once.
+
 ## Telemetry sending
 
 - Events queue in memory and go in batches, one request at a time, on a timer and when a batch fills. When the page is hidden or closed, all queued events go at once, in batches started together, since a closed page runs no code to send the next after an answer; the service orders events by their times. The page-hide send uses `fetch` with `keepalive`, not `sendBeacon`, since `sendBeacon` cannot send the version headers. Browsers allow about 64 KiB of keepalive bodies in flight, so it stops at `keepalive_max_bytes` and the rest wait in the queue.

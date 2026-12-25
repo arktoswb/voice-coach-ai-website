@@ -97,7 +97,7 @@ describe("replay input", () => {
     expect(dataMissing({ records, data: { users: { "7": {} } } })).toEqual(nothing);
   });
 
-  it("asks for the lists that screens show, and for examples only when the list was empty", () => {
+  it("asks for the lists that screens show, and for examples unless the list had artifacts", () => {
     const at = (state_after: EventRecord["state_after"], user_id: string | null = "7") => ({
       ...parseRecords(session)[0],
       user_id,
@@ -107,5 +107,8 @@ describe("replay input", () => {
     expect(dataNeeded(full)).toMatchObject({ artifacts: ["7"], session_log: ["8"], content: [] });
     const empty = [at({ screen: "login" }, null), at({ screen: "artifact_list", artifact_count: 0 })];
     expect(dataNeeded(empty)).toMatchObject({ artifacts: [], content: ["login_users", "example_prompts"] });
+    // Not known, as when the user left before the list was read: it may show either.
+    const unknown = [at({ screen: "artifact_list" })];
+    expect(dataNeeded(unknown)).toMatchObject({ artifacts: ["7"], content: ["example_prompts"] });
   });
 });

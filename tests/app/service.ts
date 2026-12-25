@@ -47,7 +47,7 @@ export interface Call {
   token: string | null;
 }
 
-type Answer = { status: number; body: unknown } | "unreachable";
+export type Answer = { status: number; body: unknown } | "unreachable";
 
 export function fakeService() {
   const settings = (): UserSettings => ({ theme: allThemes[0].id, voice_id: voices[0].id });

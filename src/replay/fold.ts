@@ -1,7 +1,7 @@
 // Rebuilds the app state from a session's events, one record at a time. This is the
 // replay half of the rule in src/app/state.ts: the UI shows what telemetry recorded.
 
-import { EMPTY_CREATE, reduce, sameScreen, type AppState, type ScreenState } from "../app/state";
+import { baseScreen, EMPTY_CREATE, reduce, sameScreen, type AppState, type ScreenState } from "../app/state";
 import { themeById } from "../theme/themes";
 import type { EventRecord } from "./records";
 import { ownOf, userIdOf, usersOf, type SettingsByUser } from "./settings";
@@ -22,6 +22,39 @@ function withSettings(state: AppState, userId: string | undefined, settings: Set
   return reduce(themed, { type: "voice", voiceId: own?.voice_id ?? null });
 }
 
+/** The prompt of each create request in the session, by its task. */
+type Requests = ReadonlyMap<string, string>;
+
+const textOf = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
+function requestsOf(records: EventRecord[]): Requests {
+  const requests = new Map<string, string>();
+  for (const { event, event_data: data } of records) {
+    const taskId = textOf(data?.task_id);
+    if (event === "create_requested" && taskId !== null) requests.set(taskId, textOf(data?.prompt) ?? "");
+  }
+  return requests;
+}
+
+/**
+ * Moves to a screen a record names. A create screen records the task its box shows, so
+ * the box keeps its request while the user is elsewhere, and changes when the screen
+ * names another. Naming none counts only on coming to the screen: a request just sent
+ * is not in its state yet.
+ */
+function moveTo(state: AppState, screen: ScreenState, requests: Requests): AppState {
+  const next = reduce(state, { type: "navigate", screen });
+  if (screen.screen !== "create") return next;
+  const taskId = textOf(screen.task_id);
+  const arrived = baseScreen(state).screen !== "create";
+  if (taskId === next.create.taskId || (taskId === null && !arrived)) return next;
+  const create =
+    taskId === null
+      ? EMPTY_CREATE
+      : { prompt: requests.get(taskId) ?? "", taskId, status: "waiting" as const, error: null };
+  return reduce(next, { type: "create", create });
+}
+
 /**
  * The state after one more record. index identifies a toast the record shows. A user
  * who logs in takes their settings, then the record's own settings apply over them.
@@ -31,6 +64,7 @@ export function applyRecord(
   record: EventRecord,
   index: number,
   settings: SettingsByUser = {},
+  requests: Requests = new Map(),
 ): AppState {
   let next = state;
 
@@ -42,9 +76,9 @@ export function applyRecord(
 
   // Where the user was when it happened, in case an earlier event was lost.
   const before = asScreen(record.state_before);
-  if (before && !sameScreen(before, next.screen)) next = reduce(next, { type: "navigate", screen: before });
+  if (before && !sameScreen(before, next.screen)) next = moveTo(next, before, requests);
   const after = asScreen(record.state_after);
-  if (after) next = reduce(next, { type: "navigate", screen: after });
+  if (after) next = moveTo(next, after, requests);
 
   const data = record.event_data ?? {};
 
@@ -63,12 +97,9 @@ export function applyRecord(
   if (record.event === "example_prompt_picked" || record.event === "user_logged_out")
     next = reduce(next, { type: "create", create: EMPTY_CREATE });
   if (record.event === "create_requested") {
-    const taskId = typeof data.task_id === "string" ? data.task_id : null;
-    const prompt = typeof data.prompt === "string" ? data.prompt : "";
-    next = reduce(next, { type: "create", create: { prompt, taskId, status: "waiting", error: null } });
+    const create = { prompt: textOf(data.prompt) ?? "", taskId: textOf(data.task_id), status: "waiting" as const };
+    next = reduce(next, { type: "create", create: { ...create, error: null } });
   }
-  if (next.create.status === "waiting" && before?.screen === "create" && after && after.screen !== "settings")
-    next = reduce(next, { type: "create", create: EMPTY_CREATE });
 
   if (record.event === "client_error") {
     const message = String(data.error_message ?? data.error_code ?? record.event);
@@ -94,10 +125,11 @@ export function statesOf(records: EventRecord[], initial: AppState, settings: Se
   // Keyed by user ids from records, so with no prototype: an id such as __proto__ is an
   // ordinary key, and a write for it changes only this object.
   const current: SettingsByUser = Object.assign(Object.create(null), structuredClone(settings));
+  const requests = requestsOf(records);
   const states: AppState[] = [];
   let state = startOf(records, initial, current);
   records.forEach((record, index) => {
-    state = applyRecord(state, record, index, current);
+    state = applyRecord(state, record, index, current, requests);
     const userId = userIdOf(record);
     if (record.event === "settings_changed" && userId) {
       const data = record.event_data ?? {};

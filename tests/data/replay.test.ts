@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { initialState, reduce, type AppState, type ScreenState } from "../../src/app/state";
+import { EMPTY_CREATE, initialState, reduce, type AppState, type ScreenState } from "../../src/app/state";
 import { replayData } from "../../src/data/replay";
-import { applyRecord } from "../../src/replay/fold";
+import { applyRecord, statesOf } from "../../src/replay/fold";
 import type { EventRecord } from "../../src/replay/records";
 import { artifact, examples } from "../app/service";
 
@@ -59,5 +59,44 @@ describe("replay of the create box", () => {
     state = applyRecord(state, record({ event: "client_error", state_before: create, event_data: failed }), 2);
     expect(state.create).toMatchObject({ prompt: examples[0].prompt, status: "failed", error: "It failed." });
     expect(state.toast).toBeNull();
+  });
+
+  const list = { screen: "artifact_list", artifact_count: 0 };
+  const log = { screen: "session_log" };
+  const box = (id?: string) => ({ screen: "create", ...(id ? { task_id: id } : {}) });
+  const view = (state_before: ScreenState, state_after: ScreenState) =>
+    record({ event: "screen_viewed", state_before, state_after });
+  /** Picking an example, and the request it sends. */
+  const ask = (id: string) => [
+    record({ event: "example_prompt_picked", state_before: list, state_after: box() }),
+    record({ event: "create_requested", emitter: "server", event_data: { task_id: id, prompt: `prompt of ${id}` } }),
+  ];
+  const shownAfter = (...records: EventRecord[]) => statesOf(records, at(list)).at(-1)!.create;
+
+  it("keeps the request while the user is elsewhere", () => {
+    const back = shownAfter(...ask("t_1"), view(box("t_1"), log), view(log, box("t_1")));
+    expect(back).toMatchObject({ taskId: "t_1", prompt: "prompt of t_1", status: "waiting" });
+  });
+
+  it("shows the request the screen recorded, not the last one sent", () => {
+    const both = [...ask("t_1"), view(box("t_1"), list), ...ask("t_2")];
+    expect(shownAfter(...both, view(box("t_2"), list), view(list, box("t_1")))).toMatchObject({
+      taskId: "t_1",
+      prompt: "prompt of t_1",
+    });
+    // Also from one request straight to the other, which is no move between screens.
+    const error = record({ event: "client_error", state_before: box("t_1"), event_data: { error_message: "No." } });
+    expect(shownAfter(...both, error)).toMatchObject({ prompt: "prompt of t_1", status: "failed", error: "No." });
+  });
+
+  it("shows an empty box where the screen recorded no request", () => {
+    expect(shownAfter(...ask("t_1"), view(box("t_1"), log), view(log, box()))).toEqual(EMPTY_CREATE);
+  });
+
+  it("keeps the box as it was under settings", () => {
+    const failed = record({ event: "client_error", state_before: box(), event_data: { error_message: "No." } });
+    const settings = { screen: "settings" };
+    const picked = ask("t_1")[0];
+    expect(shownAfter(picked, failed, view(box(), settings), view(settings, box()))).toMatchObject({ error: "No." });
   });
 });

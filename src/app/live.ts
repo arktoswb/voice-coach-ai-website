@@ -20,7 +20,7 @@ import { createTelemetry } from "../telemetry/telemetry";
 import { storedThemeId, storeThemeId, themeById } from "../theme/themes";
 import type { AppActions, AppContextValue } from "./AppContext";
 import { storedLogin, storeLogin, type Login } from "./login";
-import { hashOf, openAt, samePlace } from "./routes";
+import { hashOf, openAt, samePlace, type Place } from "./routes";
 import {
   EMPTY_CREATE,
   initialState,
@@ -155,6 +155,14 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     writeUrl(true);
   }
 
+  /** Data was read or changed. The first that a screen shows is recorded, for one recorded without it. */
+  function dataChanged(): void {
+    const before = state.screen;
+    refreshScreens();
+    if (Object.keys(state.screen).length > Object.keys(before).length)
+      telemetry.track("screen_loaded", { stateBefore: before, stateAfter: state.screen });
+  }
+
   interface GoOptions {
     previous?: ScreenState | null;
     /** Takes the place of the current entry in the browser's history. */
@@ -167,6 +175,12 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     const before = state.screen;
     if (samePlace(before, target)) {
       dispatch({ type: "overlay", overlay: null });
+      // A URL can keep settings open and name another screen under it. The user is still on
+      // settings, so this is no screen_viewed.
+      const { previous } = options;
+      if (previous && state.previousScreen && !samePlace(previous, state.previousScreen))
+        dispatch({ type: "fields", screen: state.screen, previousScreen: describe(previous) });
+      refreshScreens();
       writeUrl(true);
       return;
     }
@@ -277,22 +291,27 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     refreshScreens();
   }
   function createFailed(prompt: string, taskId: string | null, code: string, message: string): void {
-    const reason = text("create.failed", { reason: message });
+    // The service forgets a task after a while, also one that made its artifact.
+    const reason =
+      code === "artifact_task_not_found" ? text("create.forgotten") : text("create.failed", { reason: message });
     setCreate({ prompt, taskId, status: "failed", error: reason });
     // The create screen shows it. Anywhere else, a toast does.
     if (state.screen.screen === "create") recordError(code, reason);
     else reportError(code, reason);
   }
-  /** Whether a task is still the one the create box waits for. */
-  const awaited = (owner: Login, taskId: string) => login === owner && state.create.taskId === taskId;
+  // One wait at a time: a new one, for this task or another, ends the one before.
+  let createTurn = 0;
+  /** Whether this wait goes on: the create box still shows its task. */
+  const awaited = (owner: Login, taskId: string, turn: number) =>
+    login === owner && turn === createTurn && state.create.taskId === taskId;
 
-  async function follow(owner: Login, first: ArtifactTask): Promise<void> {
+  async function follow(owner: Login, first: ArtifactTask, turn: number): Promise<void> {
     let task = first;
     const started = Date.now();
     while (task.status === "pending" && task.client_polling) {
       const { interval_seconds, give_up_after_seconds } = task.client_polling;
       await sleep(interval_seconds);
-      if (!awaited(owner, task.task_id)) return;
+      if (!awaited(owner, task.task_id, turn)) return;
       if (Date.now() - started > give_up_after_seconds * 1000)
         return setCreate({ ...state.create, status: "gave_up", error: null });
       try {
@@ -302,7 +321,7 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
         if (error instanceof ApiError && error.status === 0) continue;
         throw error;
       }
-      if (!awaited(owner, task.task_id)) return;
+      if (!awaited(owner, task.task_id, turn)) return;
     }
     if (task.status === "failed")
       return createFailed(
@@ -340,26 +359,34 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     if (!owner || !prompt || status === "starting" || status === "waiting") return;
     // The request the box shows. Another one in its place, or a logout, ends the wait for this one.
     let mine: CreateRequest = { prompt, taskId: null, status: "starting", error: null };
+    const turn = ++createTurn;
     setCreate(mine);
     try {
       const task = await api.json<ArtifactTask>("/artifact-tasks/create", { method: "POST", body: { prompt } });
       if (state.create !== mine) return;
       mine = { ...mine, taskId: task.task_id, status: "waiting" };
       setCreate(mine);
-      await follow(owner, task);
+      await follow(owner, task, turn);
     } catch (error) {
       if (state.create === mine) createFailed(prompt, mine.taskId, codeOf(error), messageOf(error));
     }
   }
-  /** Goes on with the task the URL names, as after a refresh while it ran. */
+  /** The task a URL names on its create screen, also one under settings, unless the create box shows it already. */
+  function routedTask(place: Place): string | null {
+    const create = [place.screen, place.previous].find((screen) => screen?.screen === "create");
+    const taskId = create?.task_id ? String(create.task_id) : null;
+    return taskId === state.create.taskId ? null : taskId;
+  }
+  /** Goes on with the task the URL names, as after a refresh while it ran, or the browser's back button. */
   async function resumeCreate(owner: Login, taskId: string): Promise<void> {
+    const turn = ++createTurn;
     try {
       const task = await api.json<ArtifactTask>(`/artifact-tasks/${encodeURIComponent(taskId)}`);
-      if (!awaited(owner, taskId)) return;
+      if (!awaited(owner, taskId, turn)) return;
       setCreate({ ...state.create, prompt: task.prompt });
-      await follow(owner, task);
+      await follow(owner, task, turn);
     } catch (error) {
-      if (awaited(owner, taskId)) createFailed(state.create.prompt, taskId, codeOf(error), messageOf(error));
+      if (awaited(owner, taskId, turn)) createFailed(state.create.prompt, taskId, codeOf(error), messageOf(error));
     }
   }
 
@@ -418,8 +445,8 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   };
 
   // The first screen, before anything is drawn.
-  const openTask = [opened.screen, opened.previous].find((screen) => screen?.screen === "create")?.task_id;
-  if (openTask) state = { ...state, create: { ...EMPTY_CREATE, taskId: String(openTask), status: "waiting" } };
+  const openTask = routedTask(opened);
+  if (openTask) state = { ...state, create: { ...EMPTY_CREATE, taskId: openTask, status: "waiting" } };
   state = { ...state, screen: describe(opened.screen), previousScreen: opened.previous && describe(opened.previous) };
 
   let isOpen = false;
@@ -447,11 +474,14 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     },
     start() {
       const stopTelemetry = telemetry.start();
-      const stopData = data.subscribe(refreshScreens);
+      const stopData = data.subscribe(dataChanged);
       // The browser's back and forward buttons, and a URL typed over this one.
       const onMove = () => {
-        const { screen, previous } = openAt(location.hash, login !== null);
-        go(screen, { previous, replace: true });
+        const place = openAt(location.hash, login !== null);
+        const taskId = routedTask(place);
+        if (taskId) dispatch({ type: "create", create: { ...EMPTY_CREATE, taskId, status: "waiting" } });
+        go(place.screen, { previous: place.previous, replace: true });
+        if (login && taskId) void resumeCreate(login, taskId);
       };
       window.addEventListener("popstate", onMove);
       open();

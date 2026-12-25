@@ -2,10 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLive, type Live } from "../../src/app/live";
 import { LiveApp } from "../../src/app/LiveApp";
+import { hashOf } from "../../src/app/routes";
 import { config } from "../../src/core/config";
 import { text } from "../../src/core/text";
 import { allThemes } from "../../src/theme/themes";
-import { artifact, examples, fakeService, voices } from "./service";
+import { artifact, examples, fakeService, voices, type Answer } from "./service";
 
 let service: ReturnType<typeof fakeService>;
 const speaker = { play: vi.fn(), stop: vi.fn() };
@@ -133,11 +134,16 @@ describe("a refresh", () => {
     await Promise.all([live.data.load("artifacts"), live.data.load("session_log")]);
     expect(shown(live)).toMatchObject(expected);
     expect(location.hash).toBe(hash);
-    expect((await events(live)).at(-1)).toMatchObject({
-      event: "app_opened",
-      user_id: "1",
-      event_data: { restored: true },
-    });
+    // The last visit's events come first: those of this one start at the last app_opened.
+    const sent = await events(live);
+    const visit = sent.slice(sent.findLastIndex((e) => e.event === "app_opened"));
+    expect(visit.map((e) => e.event)).toEqual(["app_opened", "screen_loaded"]);
+    expect(visit[0]).toMatchObject({ user_id: "1", event_data: { restored: true } });
+    expect(visit[1].state_before).toEqual(visit[0].state_after);
+    expect(visit[1].state_after).toMatchObject(expected);
+    // Reading the same again is nothing new.
+    await Promise.all([live.data.load("artifacts"), live.data.load("session_log")]);
+    expect((await events(live)).length).toBe(sent.length);
   });
 
   it("keeps settings open over the open artifact", async () => {
@@ -148,6 +154,17 @@ describe("a refresh", () => {
     expect(shown(live)).toMatchObject({ screen: "settings", voice_id: voices[0].id });
     live.actions.back();
     expect(shown(live)).toMatchObject({ screen: "artifact", artifact_id: "7" });
+  });
+
+  it("follows a URL to settings over another artifact", async () => {
+    const over = (id: string) => hashOf({ screen: "settings" }, { screen: "artifact", artifact_id: id })!;
+    const live = await openAs(1, over("7"));
+    await live.data.load("artifacts");
+    const other = over("5");
+    history.pushState(null, "", other);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(live.getState().previousScreen).toMatchObject({ artifact_id: "5", artifact_title: "Twister" });
+    expect(location.hash).toBe(other);
   });
 
   it.each(["", "#/nowhere", "#/artifacts/%E0%A4%A", "#/login"])("lands on the artifacts from %j", async (hash) => {
@@ -297,6 +314,56 @@ describe("creating from an example", () => {
     service.task = done;
     live.actions.submitCreate();
     await waitFor(() => expect(shown(live).screen).toBe("artifact"));
+  });
+
+  describe("back to an earlier request", () => {
+    const earlier = { ...pending, task_id: "t_0", prompt: "The earlier request" };
+    /** On the create screen of t_1, or with t_1 finished elsewhere; then a URL of t_0. */
+    async function backTo(hash: string, answer: Answer) {
+      service.task = pending;
+      const live = await openAs(2);
+      live.actions.pickExample(examples[0]);
+      await waitFor(() => expect(live.getState().create.taskId).toBe("t_1"));
+      service.override = ({ path }) => (path === "/artifact-tasks/t_0" ? answer : undefined);
+      history.pushState(null, "", hash);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      return live;
+    }
+
+    it.each(["#/create?task_id=t_0", hashOf({ screen: "settings" }, { screen: "create", task_id: "t_0" })!])(
+      "shows that request at %s, and leaves the other one",
+      async (hash) => {
+        const live = await backTo(hash, { status: 200, body: earlier });
+        expect(location.hash).toBe(hash);
+        await waitFor(() => expect(live.getState().create).toMatchObject({ taskId: "t_0", prompt: earlier.prompt }));
+        service.task = done;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(live.getState().create.taskId).toBe("t_0");
+        expect(location.hash).toBe(hash);
+      },
+    );
+
+    it("opens the artifact when that request is done", async () => {
+      const live = await backTo("#/create?task_id=t_0", { status: 200, body: { ...done, task_id: "t_0" } });
+      await waitFor(() => expect(shown(live)).toMatchObject({ screen: "artifact", artifact_id: "20" }));
+    });
+
+    it("does not say a request the service forgot has failed", async () => {
+      const forgotten = { error: { code: "artifact_task_not_found", message: "No such task." } };
+      const live = await backTo("#/create?task_id=t_0", { status: 404, body: forgotten });
+      await waitFor(() => expect(live.getState().create.error).toBe(text("create.forgotten")));
+    });
+
+    it("reports a failure once after going back and forth", async () => {
+      const live = await backTo("#/create?task_id=t_0", { status: 200, body: earlier });
+      history.pushState(null, "", "#/create?task_id=t_1");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      service.task = { ...pending, status: "failed", error, client_polling: null };
+      await waitFor(() => expect(live.getState().create.status).toBe("failed"));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await events(live);
+      expect(service.names().filter((name) => name === "client_error")).toHaveLength(1);
+    });
   });
 
   it("stops waiting when the service says to", async () => {

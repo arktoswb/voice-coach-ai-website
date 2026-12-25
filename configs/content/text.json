@@ -66,7 +66,8 @@
     "waiting": "AI is writing your artifact. This can take a minute.",
     "gave_up": "This takes longer than usual. AI goes on, and the artifact will show in your list when it is ready.",
     "ready": "{title} is ready.",
-    "failed": "The artifact was not created: {reason}"
+    "failed": "The artifact was not created: {reason}",
+    "forgotten": "This request is no longer known. If AI finished it, the artifact is in your list."
   },
   "session_log": {
     "title": "Session Log",

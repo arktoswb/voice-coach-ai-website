@@ -23,32 +23,42 @@ export function createSpeaker(): Speaker {
     silence = () => {};
   }
 
+  /** Reads and plays the sound of one turn. ended runs when it was heard to its end. */
+  async function run(
+    mine: number,
+    read: () => Promise<ArrayBuffer>,
+    onStart: () => void,
+    ended: () => void,
+  ): Promise<void> {
+    const audio = (context ??= new AudioContext());
+    const [bytes] = await Promise.all([read(), audio.resume()]);
+    if (mine !== turn) return;
+    const buffer = await audio.decodeAudioData(bytes);
+    if (mine !== turn) return;
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audio.destination);
+    source.onended = ended;
+    silence = () => {
+      source.stop();
+      ended();
+    };
+    source.start();
+    onStart();
+  }
+
   return {
     stop,
-    async play(read, onStart) {
+    play(read, onStart) {
       stop();
       const mine = turn;
-      try {
-        const audio = (context ??= new AudioContext());
-        const [bytes] = await Promise.all([read(), audio.resume()]);
-        if (mine !== turn) return;
-        const buffer = await audio.decodeAudioData(bytes);
-        if (mine !== turn) return;
-        await new Promise<void>((resolve) => {
-          const source = audio.createBufferSource();
-          source.buffer = buffer;
-          source.connect(audio.destination);
-          source.onended = () => resolve();
-          silence = () => {
-            source.stop();
-            resolve();
-          };
-          source.start();
-          onStart();
+      return new Promise((resolve, reject) => {
+        // Until it is heard, stopping only ends the wait: what is still read or decoded is dropped.
+        silence = resolve;
+        run(mine, read, onStart, resolve).catch((error) => {
+          if (mine === turn) reject(error);
         });
-      } catch (error) {
-        if (mine === turn) throw error;
-      }
+      });
     },
   };
 }

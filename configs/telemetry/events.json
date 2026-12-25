@@ -167,6 +167,20 @@
       "fields": {}
     },
     {
+      "name": "screen_loaded",
+      "description": "The data of the screen the user is on arrived after the screen was recorded without it, as after a refresh. state_after is the same screen with the fields the data gives. Not sent when they were known as the screen opened, nor when the data is read again.",
+      "requires_user": true,
+      "state_before": {
+        "screens": "any",
+        "required": []
+      },
+      "state_after": {
+        "screens": "any",
+        "required": []
+      },
+      "fields": {}
+    },
+    {
       "name": "client_error",
       "description": "The client hit an error it showed to the user or recovered from.",
       "requires_user": false,
