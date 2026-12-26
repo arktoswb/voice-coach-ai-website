@@ -222,7 +222,7 @@
     },
     {
       "name": "example_prompt_picked",
-      "description": "The user picked an example prompt, which opens the create box filled with it and starts the create request.",
+      "description": "The user picked an example prompt, which opens the create box filled with it. Nothing is sent until the user asks: the service's create_requested has the text they sent.",
       "requires_user": true,
       "state_before": {
         "screens": ["artifact_list"],
@@ -237,6 +237,11 @@
           "type": "string",
           "description": "An example prompt's id from the content config.",
           "required": true
+        },
+        "prompt": {
+          "type": "string",
+          "description": "The example's text as it filled the box, so a replay shows it before it is sent.",
+          "required": false
         }
       }
     },

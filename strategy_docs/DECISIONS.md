@@ -74,7 +74,7 @@ Settings follow the rule this way, and are built already (`src/replay/settings.t
 - Otherwise the user's settings passed in. Otherwise the defaults.
 - A user's settings apply at their login, and a user whose settings are unknown shows in the defaults, never in those of a user before them on the same browser. Before anyone logs in, the session shows in its first user's settings, the ones the browser most likely kept. A change during the session applies from then on, and again at that user's next login.
 
-Lists follow it in `src/data/replay.ts`: a list recorded as empty shows empty whatever was added since, one recorded with rows never shows as empty, and an open artifact shows the playlist and AI permission recorded with it. The create box shows the request from `create_requested`. `create_finished` is not used, since it carries the time its request was sent: the move to the artifact, or the `client_error`, shows how it ended.
+Lists follow it in `src/data/replay.ts`: a list recorded as empty shows empty whatever was added since, one recorded with rows never shows as empty, and an open artifact shows the playlist and AI permission recorded with it. The create box shows the example from `example_prompt_picked`, then the request from `create_requested`; text the user types is not recorded before it is sent. `create_finished` is not used, since it carries the time its request was sent: the move to the artifact, or the `client_error`, shows how it ended.
 
 ### What the analytics dashboard needs to add
 
@@ -108,7 +108,8 @@ Analytics stores only the fields its views use (`stored` in its `configs/entitie
 - The live data layer keeps what it read, so a screen opens at once and is read again behind it. A write changes that copy at once. A read asked for before a write is made again, so an older answer never brings back a deleted row.
 - Deleting asks first, since the service has no trash. A delete that fails puts the row back in its place.
 - Settings are saved one call after another, so the last choice wins, each with the token of the user who made it. After the last call, what the service holds shows, which undoes a choice it did not save.
-- Picking an example prompt sends the create request at once, and opens the create box filled with it, so a request that failed can be changed and sent again.
+- Picking an example prompt only fills the create box, so the user can change it first. Nothing is sent before they press the button. A request that failed stays in the box, to change and send again.
+- The create box holds one request at a time. Opened from the list, it shows the request it waits for, or text not sent yet.
 - Voice previews play with Web Audio, not a media element: the audio arrives after the click, when Safari no longer lets a media element start.
 
 ## Web tools

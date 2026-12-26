@@ -110,7 +110,7 @@
   .user-menu {
     inset: auto;
     top: 56px;
-    right: 16px;
+    left: 24px;
     width: 280px;
     padding: 0;
     background: transparent;

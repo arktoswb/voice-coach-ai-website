@@ -91,11 +91,12 @@ export function applyRecord(
     if (typeof shown?.voice_id === "string") next = reduce(next, { type: "voice", voiceId: shown.voice_id });
   }
 
-  // The create box. Its text is not recorded as typed, only as the request it sent.
+  // The create box. Its text is not recorded as typed, only as the example picked and the request sent.
   // create_finished is not used: it carries the time the request was sent, not its own.
   // A task that made an artifact shows as the move to it, and one that failed as a client_error.
-  if (record.event === "example_prompt_picked" || record.event === "user_logged_out")
-    next = reduce(next, { type: "create", create: EMPTY_CREATE });
+  if (record.event === "example_prompt_picked")
+    next = reduce(next, { type: "create", create: { ...EMPTY_CREATE, prompt: textOf(data.prompt) ?? "" } });
+  if (record.event === "user_logged_out") next = reduce(next, { type: "create", create: EMPTY_CREATE });
   if (record.event === "create_requested") {
     const create = { prompt: textOf(data.prompt) ?? "", taskId: textOf(data.task_id), status: "waiting" as const };
     next = reduce(next, { type: "create", create: { ...create, error: null } });

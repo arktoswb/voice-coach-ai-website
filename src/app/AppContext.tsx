@@ -30,6 +30,9 @@ export interface AppActions {
   previewVoice(voiceId: string): Promise<void>;
   stopPreview(): void;
   /** Opens the create box with an example, and asks AI to create it. */
+  /** Opens the create box: with the request it waits for, unsent text, or empty. */
+  openCreate(): void;
+  /** Opens the create box filled with an example, to change and send. */
   pickExample(example: ExamplePrompt): void;
   editPrompt(prompt: string): void;
   /** Asks AI to create what the create box holds. */
@@ -73,6 +76,7 @@ export const replayActions: AppActions = {
   setVoice: () => undefined,
   previewVoice: () => Promise.resolve(),
   stopPreview: () => undefined,
+  openCreate: () => undefined,
   pickExample: () => undefined,
   editPrompt: () => undefined,
   submitCreate: () => undefined,

@@ -19,7 +19,7 @@
         "API client against service API 0.1.0: every call sends the version and telemetry headers, client_system with the size the app draws in as screen_width and screen_height. Telemetry events in configs/telemetry/events.json, sent in batches.",
         "Live and replay modes: the UI renders from one state, driven by the user or by a session's telemetry events. A replay web tool plays a session passed in by a file or by the analytics dashboard, calls no service, answers what data a session needs, and plays in the size each event records. integration_docs/REPLAY.md tells the analytics dashboard how to pass a session: its records, and the users' settings, artifacts, Session Log and content they need, and how to collect them. The artifact screen records the title and updated_at the user saw.",
         "Login by picking a user or typing a name, logout, and the artifact list, open artifact and Session Log screens, with delete.",
-        "Example prompts on an empty list, each starting a create request that the create screen waits for.",
+        "Creating with AI: a create box opened from the artifact list, empty or filled with an example prompt to change first, that sends the request and waits for it.",
         "Settings: theme and coach voice with a preview, saved to the user.",
         "A refresh keeps the user, the screen and the open artifact: routes in the URL (configs/system/routes.json), the login in the tab.",
         "Web tools in web_tools/, apart from the website, with npm run tools: session replay, and a themes editor that draws every themes.json value in the real app."

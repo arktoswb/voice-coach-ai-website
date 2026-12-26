@@ -73,6 +73,18 @@ describe("replay of the create box", () => {
   ];
   const shownAfter = (...records: EventRecord[]) => statesOf(records, at(list)).at(-1)!.create;
 
+  it("shows a picked example before it is sent, also after a look elsewhere", () => {
+    const picked = record({
+      event: "example_prompt_picked",
+      state_before: list,
+      state_after: box(),
+      event_data: { example_prompt_id: examples[0].id, prompt: examples[0].prompt },
+    });
+    const draft = { ...EMPTY_CREATE, prompt: examples[0].prompt };
+    expect(shownAfter(picked)).toEqual(draft);
+    expect(shownAfter(picked, view(box(), log), view(log, box()))).toEqual(draft);
+  });
+
   it("keeps the request while the user is elsewhere", () => {
     const back = shownAfter(...ask("t_1"), view(box("t_1"), log), view(log, box("t_1")));
     expect(back).toMatchObject({ taskId: "t_1", prompt: "prompt of t_1", status: "waiting" });

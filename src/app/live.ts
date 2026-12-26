@@ -427,10 +427,14 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       }
     },
     stopPreview: () => speaker.stop(),
+    openCreate: () => {
+      // AI goes on with a request that took too long: the box is free for another.
+      if (state.create.status === "gave_up") dispatch({ type: "create", create: EMPTY_CREATE });
+      go({ screen: "create" });
+    },
     pickExample: ({ id, prompt }) => {
       dispatch({ type: "create", create: { ...EMPTY_CREATE, prompt } });
-      go({ screen: "create" }, { event: "example_prompt_picked", eventData: { example_prompt_id: id } });
-      void submitCreate();
+      go({ screen: "create" }, { event: "example_prompt_picked", eventData: { example_prompt_id: id, prompt } });
     },
     editPrompt: (prompt) => setCreate({ ...EMPTY_CREATE, prompt }),
     submitCreate: () => void submitCreate(),

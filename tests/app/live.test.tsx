@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLive, type Live } from "../../src/app/live";
 import { LiveApp } from "../../src/app/LiveApp";
 import { hashOf } from "../../src/app/routes";
+import { EMPTY_CREATE } from "../../src/app/state";
 import { config } from "../../src/core/config";
 import { text } from "../../src/core/text";
 import { allThemes } from "../../src/theme/themes";
@@ -250,7 +251,7 @@ describe("artifacts and sessions", () => {
   });
 });
 
-describe("creating from an example", () => {
+describe("creating with AI", () => {
   const pending = {
     task_id: "t_1",
     status: "pending" as const,
@@ -262,10 +263,11 @@ describe("creating from an example", () => {
   const done = { ...pending, status: "succeeded" as const, artifact: artifact(20, "Made"), client_polling: null };
   const error = { code: "artifact_no_steps", message: "Nothing playable." };
 
-  it("starts the request with one click, waits, and opens the artifact", async () => {
+  it("sends the request, waits, and opens the artifact", async () => {
     service.task = pending;
     const live = await openAs(2);
     live.actions.pickExample(examples[0]);
+    live.actions.submitCreate();
     expect(shown(live).screen).toBe("create");
     await waitFor(() => expect(shown(live)).toEqual({ screen: "create", task_id: "t_1" }));
     expect(service.called("POST", "/artifact-tasks/create")[0].body).toEqual({ prompt: examples[0].prompt });
@@ -277,8 +279,47 @@ describe("creating from an example", () => {
     expect(picked).toMatchObject({
       state_before: { screen: "artifact_list", artifact_count: 0 },
       state_after: { screen: "create" },
-      event_data: { example_prompt_id: examples[0].id },
+      event_data: { example_prompt_id: examples[0].id, prompt: examples[0].prompt },
     });
+  });
+
+  it("fills the box with an example, and sends only what the user made of it", async () => {
+    service.task = pending;
+    render(<LiveApp />);
+    fireEvent.click(await screen.findByRole("button", { name: service.users[1].name }));
+    fireEvent.click(await screen.findByText(examples[0].title));
+    const box = screen.getByLabelText<HTMLTextAreaElement>(text("create.label"));
+    expect(box.value).toBe(examples[0].prompt);
+    await settled();
+    expect(service.called("POST", "/artifact-tasks/create")).toHaveLength(0);
+    fireEvent.change(box, { target: { value: "My own version" } });
+    fireEvent.click(screen.getByRole("button", { name: text("create.submit") }));
+    await waitFor(() => expect(service.called("POST", "/artifact-tasks/create")).toHaveLength(1));
+    expect(service.called("POST", "/artifact-tasks/create")[0].body).toEqual({ prompt: "My own version" });
+  });
+
+  it("opens an empty box from a list with artifacts", async () => {
+    render(<LiveApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Anna" }));
+    await screen.findByText("Yoga");
+    fireEvent.click(screen.getByRole("button", { name: text("artifact_list.create") }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>(text("create.label")).value).toBe("");
+  });
+
+  it("keeps unsent text for the next visit, but not a request it no longer waits for", async () => {
+    const live = await openAs(1);
+    live.actions.openCreate();
+    live.actions.editPrompt("Half a thought");
+    live.actions.navigate({ screen: "artifact_list" });
+    live.actions.openCreate();
+    expect(live.getState().create.prompt).toBe("Half a thought");
+    service.task = { ...pending, client_polling: { interval_seconds: 0.01, give_up_after_seconds: 0 } };
+    live.actions.submitCreate();
+    await waitFor(() => expect(live.getState().create.status).toBe("gave_up"));
+    live.actions.navigate({ screen: "artifact_list" });
+    live.actions.openCreate();
+    expect(live.getState().create).toEqual(EMPTY_CREATE);
+    expect(shown(live)).toEqual({ screen: "create" });
   });
 
   it("goes on after a refresh", async () => {
@@ -294,6 +335,7 @@ describe("creating from an example", () => {
     service.task = pending;
     const live = await openAs(2);
     live.actions.pickExample(examples[0]);
+    live.actions.submitCreate();
     await waitFor(() => expect(live.getState().create.status).toBe("waiting"));
     live.actions.navigate({ screen: "session_log" });
     service.task = done;
@@ -305,6 +347,7 @@ describe("creating from an example", () => {
     service.task = { ...pending, status: "failed", error, client_polling: null };
     const live = await openAs(2);
     live.actions.pickExample(examples[0]);
+    live.actions.submitCreate();
     await waitFor(() => expect(live.getState().create.status).toBe("failed"));
     expect(live.getState().create.prompt).toBe(examples[0].prompt);
     expect((await events(live)).at(-1)).toMatchObject({
@@ -323,6 +366,7 @@ describe("creating from an example", () => {
       service.task = pending;
       const live = await openAs(2);
       live.actions.pickExample(examples[0]);
+      live.actions.submitCreate();
       await waitFor(() => expect(live.getState().create.taskId).toBe("t_1"));
       service.override = ({ path }) => (path === "/artifact-tasks/t_0" ? answer : undefined);
       history.pushState(null, "", hash);
@@ -370,6 +414,7 @@ describe("creating from an example", () => {
     service.task = { ...pending, client_polling: { interval_seconds: 0.01, give_up_after_seconds: 0 } };
     const live = await openAs(2);
     live.actions.pickExample(examples[0]);
+    live.actions.submitCreate();
     await waitFor(() => expect(live.getState().create.status).toBe("gave_up"));
   });
 });

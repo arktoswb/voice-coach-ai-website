@@ -154,7 +154,8 @@
   color: var(--theme-text-60);
 }
 
-.examples-hint {
+.examples-hint,
+.create-open {
   margin-bottom: 16px;
 }
 

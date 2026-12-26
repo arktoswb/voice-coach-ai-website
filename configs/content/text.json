@@ -44,10 +44,11 @@
   },
   "artifact_list": {
     "title": "Artifacts",
+    "create": "New artifact",
     "open": "Open {title}",
     "delete": "Delete {title}",
     "empty_title": "Nothing here yet",
-    "empty": "Pick an example, and AI creates it for you."
+    "empty": "Describe your own, or start from an example. You can change it before AI creates it."
   },
   "artifact": {
     "steps": "Steps",
