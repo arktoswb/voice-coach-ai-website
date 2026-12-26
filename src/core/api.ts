@@ -28,6 +28,8 @@ export interface ApiRequest {
   body?: unknown;
   /** Kept by the browser after the page closes, as when telemetry flushes on pagehide. */
   keepalive?: boolean;
+  /** The login this call belongs to, when it may be sent after another one began. Else the current one. */
+  token?: string;
 }
 
 export interface Api {
@@ -64,7 +66,7 @@ export function createApi(context: ApiContext): Api {
       [names.session_id]: context.sessionId,
       [names.client_time]: localIsoWithOffset(context.now?.() ?? new Date()),
     };
-    const token = context.token();
+    const token = request.token ?? context.token();
     if (token) headers.Authorization = `Bearer ${token}`;
     if (request.body !== undefined) headers["Content-Type"] = "application/json";
 

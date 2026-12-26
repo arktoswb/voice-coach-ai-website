@@ -1,7 +1,8 @@
 {
-  "description": "The app shell's timings and stored preferences. overlay_transition_ms is how long windows, dialogs and the user menu take to open and close; the CSS reads it as --overlay-ms. A toast stays toast_ms, or error_toast_ms for an error. theme_storage_key is where the browser keeps the theme before login.",
+  "description": "The app shell's timings and what it keeps in the browser. overlay_transition_ms is how long windows, dialogs and the user menu take to open and close; the CSS reads it as --overlay-ms. A toast stays toast_ms, or error_toast_ms for an error. theme_storage_key is where the browser keeps the theme before login. login_storage_key is where a tab keeps its login: the service's token and the user it names, in sessionStorage, so a refresh stays logged in as the same user while another tab can be another user.",
   "overlay_transition_ms": 300,
   "toast_ms": 3000,
   "error_toast_ms": 5000,
-  "theme_storage_key": "theme"
+  "theme_storage_key": "theme",
+  "login_storage_key": "login"
 }

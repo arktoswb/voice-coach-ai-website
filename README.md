@@ -2,7 +2,16 @@
 
 The web client of the [Voice Coach AI service](https://github.com/arktoswb/voice-coach-ai-service): describe a routine in a sentence, an AI agent turns it into steps, and the coach plays them in one of 12 voices, listening for voice commands. It is a simplified example repo that runs on your own computer, not a launched product.
 
-Work in progress. This first version is the scaffold: five color themes, the app shell (a desktop web app that also fits a phone), the service client, telemetry, and web tools that replay a user's session from its telemetry and edit the themes. Login, artifacts and the coach player come next.
+Work in progress. What works now:
+
+- Log in by picking a user or typing a new name. There are no passwords.
+- Artifacts: list, open and delete. Describe a new one for AI to create; an empty list offers example prompts to start from.
+- Session Log: finished coach sessions, to look at and delete.
+- Settings: five color themes, and 12 coach voices with a preview, saved to the user.
+- A refresh keeps the user, the screen and the open artifact.
+- Web tools that replay a user's session from its telemetry and edit the themes.
+
+The coach player, remakes, and creating and editing artifacts by hand come next.
 
 See [REPO_ARCHITECTURE.md](REPO_ARCHITECTURE.md) and [strategy_docs/DECISIONS.md](strategy_docs/DECISIONS.md).
 

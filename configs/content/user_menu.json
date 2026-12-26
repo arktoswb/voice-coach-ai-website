@@ -1,7 +1,10 @@
 {
-  "description": "The user menu, opened from the header's menu button: its items in order. Each id is handled in src/shell/UserMenu.tsx; label is what the row shows.",
+  "description": "The user menu, opened from the header's menu button: its items in order. Each id is handled in src/shell/UserMenu.tsx; label is what the row shows; requires_login hides the row before login.",
   "items": [
-    { "id": "theme", "label": "Theme" },
-    { "id": "licenses", "label": "Licenses" }
+    { "id": "artifacts", "label": "Artifacts", "requires_login": true },
+    { "id": "session_log", "label": "Session Log", "requires_login": true },
+    { "id": "settings", "label": "Settings", "requires_login": false },
+    { "id": "licenses", "label": "Licenses", "requires_login": false },
+    { "id": "logout", "label": "Log out", "requires_login": true }
   ]
 }

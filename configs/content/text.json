@@ -7,13 +7,23 @@
   "common": {
     "close": "Close",
     "cancel": "Cancel",
-    "ok": "OK"
+    "ok": "OK",
+    "retry": "Try again",
+    "loading": "Loading...",
+    "back": "Back",
+    "delete": "Delete"
   },
   "user_menu": {
-    "title": "Menu"
+    "title": "Menu",
+    "logged_in_as": "Logged in as {name}"
   },
-  "theme_picker": {
-    "title": "Pick a theme",
+  "settings": {
+    "title": "Settings",
+    "theme": "Theme",
+    "voice": "Coach voice",
+    "preview": "Play a sample of {voice}",
+    "stop_preview": "Stop the sample of {voice}",
+    "voice_sample": "Hi, I am your coach. Ready? Let's begin.",
     "done": "Done"
   },
   "licenses": {
@@ -24,19 +34,67 @@
     "license": "License: {name}",
     "open_license": "Read the license"
   },
-  "welcome": {
-    "title": "Welcome",
-    "checking": "Connecting to the service...",
-    "connected": "Connected to the service, API version {version}.",
-    "unreachable": "The service is not reachable at {url}. Start it with uv run serve in the service repo.",
-    "retry": "Try again",
-    "next": "Login, artifacts and the coach player come next.",
-    "version_unknown": "The service does not accept API version {version}, which this website is built against. It accepts {accepted}.",
-    "replay": "Service status is not part of a replay."
+  "login": {
+    "tagline": "Describe a routine, and the coach leads you through it, step by step.",
+    "pick_user": "Log in as",
+    "no_users": "No users yet. Type a name to start.",
+    "or": "or",
+    "new_user": "New user's name",
+    "register": "Register"
+  },
+  "artifact_list": {
+    "title": "Artifacts",
+    "create": "New artifact",
+    "open": "Open {title}",
+    "delete": "Delete {title}",
+    "empty_title": "Nothing here yet",
+    "empty": "Describe your own, or start from an example. You can change it before AI creates it."
+  },
+  "artifact": {
+    "steps": "Steps",
+    "not_found": "This artifact was not found. It may have been deleted.",
+    "to_list": "Back to artifacts",
+    "answer": "Answer: {answer}",
+    "shuffle": "Shuffled order",
+    "random": "Random steps",
+    "repeat": "Repeats"
+  },
+  "create": {
+    "title": "New artifact",
+    "label": "What should the coach lead you through?",
+    "placeholder": "Describe a routine, a game or a quiz.",
+    "submit": "Create",
+    "waiting": "AI is writing your artifact. This can take a minute.",
+    "gave_up": "This takes longer than usual. AI goes on, and the artifact will show in your list when it is ready.",
+    "ready": "{title} is ready.",
+    "failed": "The artifact was not created: {reason}",
+    "forgotten": "This request is no longer known. If AI finished it, the artifact is in your list."
+  },
+  "session_log": {
+    "title": "Session Log",
+    "empty": "No finished sessions yet.",
+    "delete": "Delete the session {title}, {time}"
+  },
+  "delete_dialog": {
+    "artifact_title": "Delete this artifact?",
+    "session_log_title": "Delete this session?",
+    "message": "{title} will be deleted for good."
+  },
+  "amounts": {
+    "steps_one": "1 step",
+    "steps_many": "{count} steps",
+    "reps_one": "1 rep",
+    "reps_many": "{count} reps",
+    "hours": "{count} h",
+    "minutes": "{count} min",
+    "seconds": "{count} s"
   },
   "errors": {
     "network": "Could not reach the service.",
-    "unknown": "Something went wrong."
+    "unknown": "Something went wrong.",
+    "unreachable": "The service is not reachable at {url}. Start it with uv run serve in the service repo.",
+    "version_unknown": "The service does not accept API version {version}, which this website is built against. It accepts {accepted}.",
+    "login_lost": "You are logged out. Log in again."
   },
   "replay": {
     "title": "Session replay",
@@ -51,8 +109,18 @@
     "events": "Events",
     "not_replayed": "Typing, scrolling and audio are not replayed.",
     "screen_change": "{before} to {after}",
-    "missing_data": "Not in the session file, so shown in defaults: {missing}.",
-    "missing_user": "settings of user {user_id}"
+    "missing_data": "Not in the session file, so shown in defaults or left out: {missing}.",
+    "missing_user": "settings of user {user_id}",
+    "missing_artifacts": "artifacts of user {user_id}",
+    "missing_session_log": "Session Log of user {user_id}",
+    "content_names": {
+      "login_users": "the list of users",
+      "example_prompts": "example prompts",
+      "voices": "coach voices"
+    },
+    "data_not_passed": "This was not passed in with the session.",
+    "artifact_changed": "This artifact was changed after the user saw it here. The steps are as they are now.",
+    "artifact_not_passed": "{title} was not passed in with the session. It may have been deleted since."
   },
   "placeholder": {
     "title": "Screen {screen}",
@@ -95,7 +163,7 @@
     "specimen": "Every variable",
     "all_themes": "All themes",
     "open_menu": "User menu",
-    "open_picker": "Theme picker",
+    "open_picker": "Settings",
     "open_licenses": "Licenses",
     "open_dialog": "Dialog",
     "toast": "Toast",
@@ -107,6 +175,8 @@
     "sample_error": "An error card, in the shared error color.",
     "highlight_card": "A highlight card, with a highlight tile inside.",
     "toast_message": "A notice toast.",
-    "error_toast_message": "An error toast."
+    "error_toast_message": "An error toast.",
+    "open_list": "Artifacts",
+    "open_session_log": "Session Log"
   }
 }

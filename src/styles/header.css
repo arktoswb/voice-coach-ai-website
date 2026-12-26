@@ -1,5 +1,5 @@
-/* The bar over every screen. Narrow: the menu button on the left, the title in the
-   middle. Desktop: the title on the left, the menu on the right. */
+/* The bar over every screen. The menu button is on the left. Narrow: the title is in
+   the middle. Desktop: the title is next to the button. */
 .header {
   flex-shrink: 0;
   display: flex;
@@ -12,7 +12,6 @@
 
 .header-title {
   flex: 1;
-  order: 2;
   text-align: center;
   font-size: var(--theme-font-size-body);
   font-weight: 700;
@@ -22,13 +21,11 @@
 }
 
 .header-menu {
-  order: 1;
   flex-shrink: 0;
 }
 
 /* Keeps the title centered against the menu button. */
 .header-spacer {
-  order: 3;
   width: 32px;
   flex-shrink: 0;
 }
@@ -40,12 +37,7 @@
   }
 
   .header-title {
-    order: 1;
     text-align: left;
-  }
-
-  .header-menu {
-    order: 2;
   }
 
   .header-spacer {

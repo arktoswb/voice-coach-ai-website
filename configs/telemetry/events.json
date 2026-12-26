@@ -8,6 +8,14 @@
           "type": "string",
           "description": "An artifact's id."
         },
+        "artifact_title": {
+          "type": "string",
+          "description": "The artifact's title when the user saw it, so an event reads well and a replay can name an artifact deleted since."
+        },
+        "artifact_updated_at": {
+          "type": "string",
+          "description": "The artifact's updated_at when the user saw it, as the service gives it. A replay compares it with the artifact now, to say when the steps it shows were changed since."
+        },
         "step_count": {
           "type": "integer",
           "description": "Number of steps in the artifact."
@@ -54,7 +62,12 @@
     },
     "create": {
       "description": "The box where the user describes a new artifact for AI to create.",
-      "fields": {}
+      "fields": {
+        "task_id": {
+          "type": "string",
+          "description": "The create task the screen started, as in the service's create_requested. Absent before the user asks."
+        }
+      }
     },
     "feature_request": {
       "description": "The feature request form.",
@@ -154,6 +167,20 @@
       "fields": {}
     },
     {
+      "name": "screen_loaded",
+      "description": "The data of the screen the user is on arrived after the screen was recorded without it, as after a refresh. state_after is the same screen with the fields the data gives. Not sent when they were known as the screen opened, nor when the data is read again.",
+      "requires_user": true,
+      "state_before": {
+        "screens": "any",
+        "required": []
+      },
+      "state_after": {
+        "screens": "any",
+        "required": []
+      },
+      "fields": {}
+    },
+    {
       "name": "client_error",
       "description": "The client hit an error it showed to the user or recovered from.",
       "requires_user": false,
@@ -195,7 +222,7 @@
     },
     {
       "name": "example_prompt_picked",
-      "description": "The user picked an example prompt, which opens the create box filled with it.",
+      "description": "The user picked an example prompt, which opens the create box filled with it. Nothing is sent until the user asks: the service's create_requested has the text they sent.",
       "requires_user": true,
       "state_before": {
         "screens": ["artifact_list"],
@@ -210,6 +237,11 @@
           "type": "string",
           "description": "An example prompt's id from the content config.",
           "required": true
+        },
+        "prompt": {
+          "type": "string",
+          "description": "The example's text as it filled the box, so a replay shows it before it is sent.",
+          "required": false
         }
       }
     },

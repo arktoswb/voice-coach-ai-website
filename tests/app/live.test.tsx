@@ -1,0 +1,513 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createLive, type Live } from "../../src/app/live";
+import { LiveApp } from "../../src/app/LiveApp";
+import { hashOf } from "../../src/app/routes";
+import { EMPTY_CREATE } from "../../src/app/state";
+import { config } from "../../src/core/config";
+import { text } from "../../src/core/text";
+import { allThemes } from "../../src/theme/themes";
+import { artifact, examples, fakeService, voices, type Answer } from "./service";
+
+let service: ReturnType<typeof fakeService>;
+const speaker = { play: vi.fn(), stop: vi.fn() };
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  history.replaceState(null, "", "/");
+  service = fakeService();
+  speaker.play.mockReset().mockImplementation(async (read: () => Promise<unknown>, onStart: () => void) => {
+    await read();
+    onStart();
+  });
+});
+
+const stops: (() => void)[] = [];
+afterEach(() => {
+  stops.splice(0).forEach((stop) => stop());
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function open(hash?: string): Live {
+  if (hash !== undefined) history.replaceState(null, "", hash);
+  const live = createLive(speaker);
+  stops.push(live.start());
+  return live;
+}
+async function openAs(userId: number, hash?: string): Promise<Live> {
+  const live = open();
+  await live.actions.login(userId);
+  if (hash === undefined) return live;
+  stops.splice(0).forEach((stop) => stop());
+  return open(hash);
+}
+const shown = (live: Live) => live.getState().screen;
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+async function events(live: Live) {
+  await live.telemetry.flush();
+  return service.events;
+}
+
+describe("login", () => {
+  it("logs a picked user in, in their theme, on their artifacts", async () => {
+    const { container } = render(<LiveApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ben" }));
+    expect(await screen.findByText(text("artifact_list.empty"))).toBeTruthy();
+    expect(container.querySelector(".app")!.className).toContain(`theme-${allThemes[1].id}`);
+    expect(location.hash).toBe("#/artifacts");
+  });
+
+  it("registers a typed name", async () => {
+    render(<LiveApp />);
+    fireEvent.change(await screen.findByLabelText(text("login.new_user")), { target: { value: "Cleo" } });
+    fireEvent.click(screen.getByRole("button", { name: text("login.register") }));
+    expect(await screen.findByText(examples[0].title)).toBeTruthy();
+    expect(service.called("POST", "/users")[0].body).toEqual({ name: "Cleo" });
+  });
+
+  it("says why a name was refused, and stays", async () => {
+    const live = open();
+    await live.actions.register("Anna");
+    expect(shown(live).screen).toBe("login");
+    expect(live.getState().toast).toMatchObject({ kind: "error", message: "message of user_name_taken" });
+    expect((await events(live)).at(-1)).toMatchObject({
+      event: "client_error",
+      event_data: { error_code: "user_name_taken" },
+    });
+  });
+
+  it("says the service is not reachable, and tries again", async () => {
+    service.override = ({ path }) => (path === "/users" ? "unreachable" : undefined);
+    render(<LiveApp />);
+    const again = await screen.findByRole("button", { name: text("common.retry") });
+    service.override = () => undefined;
+    fireEvent.click(again);
+    expect(await screen.findByRole("button", { name: "Anna" })).toBeTruthy();
+  });
+
+  it("logs out from the menu, and keeps nothing of the user but the theme", async () => {
+    const live = await openAs(2);
+    live.actions.logout();
+    expect(live.getState()).toMatchObject({ userId: null, voiceId: null, themeId: allThemes[1].id });
+    expect(shown(live)).toEqual({ screen: "login" });
+    expect(live.data.get("artifacts").status).toBe("loading");
+    expect(service.called("POST", "/auth/logout")[0].token).toBe("2");
+    expect(open(location.hash).getState().userId).toBeNull();
+  });
+
+  it("goes to the login when the service no longer takes the token", async () => {
+    const live = await openAs(1);
+    service.users = [];
+    await live.data.load("session_log");
+    expect(shown(live).screen).toBe("login");
+    expect(live.getState().toast?.message).toBe(text("errors.login_lost"));
+  });
+
+  it("does not show one user's late answer to the next", async () => {
+    const live = await openAs(1);
+    let late = () => {};
+    service.override = ({ path, token }) =>
+      path === "/artifacts" && token === "1"
+        ? new Promise((resolve) => {
+            late = () => resolve({ status: 200, body: { artifacts: [artifact(99, "Private")] } });
+          })
+        : undefined;
+    const read = live.data.load("artifacts");
+    live.actions.logout();
+    await live.actions.login(2);
+    late();
+    await read;
+    expect(live.data.get("artifacts")).toEqual({ status: "ready", value: [] });
+  });
+});
+
+describe("a refresh", () => {
+  it.each([
+    ["#/artifacts", { screen: "artifact_list", artifact_count: 2 }],
+    ["#/artifacts/5", { screen: "artifact", artifact_id: "5", artifact_title: "Twister", step_count: 2 }],
+    ["#/session-log", { screen: "session_log", session_count: 2 }],
+  ])("keeps the user and the screen at %s", async (hash, expected) => {
+    const live = await openAs(1, hash);
+    expect(live.getState()).toMatchObject({ userId: "1", userName: "Anna" });
+    await Promise.all([live.data.load("artifacts"), live.data.load("session_log")]);
+    expect(shown(live)).toMatchObject(expected);
+    expect(location.hash).toBe(hash);
+    // The last visit's events come first: those of this one start at the last app_opened.
+    const sent = await events(live);
+    const visit = sent.slice(sent.findLastIndex((e) => e.event === "app_opened"));
+    expect(visit.map((e) => e.event)).toEqual(["app_opened", "screen_loaded"]);
+    expect(visit[0]).toMatchObject({ user_id: "1", event_data: { restored: true } });
+    expect(visit[1].state_before).toEqual(visit[0].state_after);
+    expect(visit[1].state_after).toMatchObject(expected);
+    // Reading the same again is nothing new.
+    await Promise.all([live.data.load("artifacts"), live.data.load("session_log")]);
+    expect((await events(live)).length).toBe(sent.length);
+  });
+
+  it("keeps settings open over the open artifact", async () => {
+    const before = await openAs(1);
+    before.actions.navigate({ screen: "artifact", artifact_id: "7" });
+    before.actions.navigate({ screen: "settings" });
+    const live = open(location.hash);
+    expect(shown(live)).toMatchObject({ screen: "settings", voice_id: voices[0].id });
+    live.actions.back();
+    expect(shown(live)).toMatchObject({ screen: "artifact", artifact_id: "7" });
+  });
+
+  it("follows a URL to settings over another artifact", async () => {
+    const over = (id: string) => hashOf({ screen: "settings" }, { screen: "artifact", artifact_id: id })!;
+    const live = await openAs(1, over("7"));
+    await live.data.load("artifacts");
+    const other = over("5");
+    history.pushState(null, "", other);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(live.getState().previousScreen).toMatchObject({ artifact_id: "5", artifact_title: "Twister" });
+    expect(location.hash).toBe(other);
+  });
+
+  it.each(["", "#/nowhere", "#/artifacts/%E0%A4%A", "#/login"])("lands on the artifacts from %j", async (hash) => {
+    const live = await openAs(1, hash || "/");
+    expect(shown(live).screen).toBe(config["system/routes.json"].home);
+    expect((await events(live)).at(-1)!.event_data).toEqual({ restored: false });
+  });
+
+  it("asks for a login before a screen that needs one", () => {
+    const live = open("#/artifacts/7");
+    expect(shown(live)).toEqual({ screen: "login" });
+    expect(location.hash).toBe("#/login");
+  });
+
+  it("follows the browser's back button", async () => {
+    const live = await openAs(1);
+    live.actions.navigate({ screen: "artifact", artifact_id: "7" });
+    history.back();
+    await waitFor(() => expect(shown(live).screen).toBe("artifact_list"));
+  });
+});
+
+describe("artifacts and sessions", () => {
+  it("opens an artifact, with its steps", async () => {
+    await openAs(1);
+    render(<LiveApp />);
+    fireEvent.click(await screen.findByRole("button", { name: text("artifact_list.open", { title: "Yoga" }) }));
+    expect(await screen.findByText("Yoga step")).toBeTruthy();
+    expect(screen.getByText("1 min 30 s")).toBeTruthy();
+    expect(screen.getByText(text("artifact.answer", { answer: "Yoga answer" }))).toBeTruthy();
+  });
+
+  it("says when the artifact is gone", async () => {
+    await openAs(1);
+    history.replaceState(null, "", "#/artifacts/404");
+    render(<LiveApp />);
+    expect(await screen.findByText(text("artifact.not_found"))).toBeTruthy();
+  });
+
+  it("deletes a session only after asking", async () => {
+    await openAs(1);
+    history.replaceState(null, "", "#/session-log");
+    render(<LiveApp />);
+    const [first] = await screen.findAllByRole("button", { name: /^Delete the session Yoga/ });
+    fireEvent.click(first);
+    expect(service.calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: text("common.delete") }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Delete the session Yoga/ })).toBeNull());
+    expect(service.called("DELETE", "/session-log/4")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /^Delete the session Twister/ })).toBeTruthy();
+  });
+
+  const titles = (live: Live) => {
+    const loaded = live.data.get("artifacts");
+    return loaded.status === "ready" ? loaded.value.map((a) => a.document.title) : loaded.status;
+  };
+
+  it("deletes an artifact at once, and records the new count", async () => {
+    const live = await openAs(1);
+    live.actions.askDelete({ kind: "artifacts", id: "7", title: "Yoga" });
+    live.actions.confirmDelete();
+    expect(titles(live)).toEqual(["Twister"]);
+    expect(shown(live).artifact_count).toBe(1);
+  });
+
+  it("puts an artifact back in its place when the service did not delete it", async () => {
+    const live = await openAs(1);
+    service.override = ({ method }) => (method === "DELETE" ? "unreachable" : undefined);
+    live.actions.askDelete({ kind: "artifacts", id: "7", title: "Yoga" });
+    live.actions.confirmDelete();
+    await waitFor(() => expect(live.getState().toast?.kind).toBe("error"));
+    expect(titles(live)).toEqual(["Yoga", "Twister"]);
+  });
+
+  it("does not bring a deleted artifact back from a list read before", async () => {
+    const live = await openAs(1);
+    const read = live.data.load("artifacts");
+    live.actions.askDelete({ kind: "artifacts", id: "7", title: "Yoga" });
+    live.actions.confirmDelete();
+    await read;
+    await settled();
+    expect(titles(live)).toEqual(["Twister"]);
+  });
+});
+
+describe("creating with AI", () => {
+  const pending = {
+    task_id: "t_1",
+    status: "pending" as const,
+    prompt: examples[0].prompt,
+    artifact: null,
+    error: null,
+    client_polling: { interval_seconds: 0.01, give_up_after_seconds: 5 },
+  };
+  const done = { ...pending, status: "succeeded" as const, artifact: artifact(20, "Made"), client_polling: null };
+  const error = { code: "artifact_no_steps", message: "Nothing playable." };
+
+  it("sends the request, waits, and opens the artifact", async () => {
+    service.task = pending;
+    const live = await openAs(2);
+    live.actions.pickExample(examples[0]);
+    live.actions.submitCreate();
+    expect(shown(live).screen).toBe("create");
+    await waitFor(() => expect(shown(live)).toEqual({ screen: "create", task_id: "t_1" }));
+    expect(service.called("POST", "/artifact-tasks/create")[0].body).toEqual({ prompt: examples[0].prompt });
+    expect(live.getState().create.status).toBe("waiting");
+
+    service.task = done;
+    await waitFor(() => expect(shown(live)).toMatchObject({ screen: "artifact", artifact_id: "20", step_count: 2 }));
+    const picked = (await events(live)).find((e) => e.event === "example_prompt_picked")!;
+    expect(picked).toMatchObject({
+      state_before: { screen: "artifact_list", artifact_count: 0 },
+      state_after: { screen: "create" },
+      event_data: { example_prompt_id: examples[0].id, prompt: examples[0].prompt },
+    });
+  });
+
+  it("fills the box with an example, and sends only what the user made of it", async () => {
+    service.task = pending;
+    render(<LiveApp />);
+    fireEvent.click(await screen.findByRole("button", { name: service.users[1].name }));
+    fireEvent.click(await screen.findByText(examples[0].title));
+    const box = screen.getByLabelText<HTMLTextAreaElement>(text("create.label"));
+    expect(box.value).toBe(examples[0].prompt);
+    await settled();
+    expect(service.called("POST", "/artifact-tasks/create")).toHaveLength(0);
+    fireEvent.change(box, { target: { value: "My own version" } });
+    fireEvent.click(screen.getByRole("button", { name: text("create.submit") }));
+    await waitFor(() => expect(service.called("POST", "/artifact-tasks/create")).toHaveLength(1));
+    expect(service.called("POST", "/artifact-tasks/create")[0].body).toEqual({ prompt: "My own version" });
+  });
+
+  it("opens an empty box from a list with artifacts", async () => {
+    render(<LiveApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Anna" }));
+    await screen.findByText("Yoga");
+    fireEvent.click(screen.getByRole("button", { name: text("artifact_list.create") }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>(text("create.label")).value).toBe("");
+  });
+
+  it("keeps unsent text for the next visit, but not a request it no longer waits for", async () => {
+    const live = await openAs(1);
+    live.actions.openCreate();
+    live.actions.editPrompt("Half a thought");
+    live.actions.navigate({ screen: "artifact_list" });
+    live.actions.openCreate();
+    expect(live.getState().create.prompt).toBe("Half a thought");
+    service.task = { ...pending, client_polling: { interval_seconds: 0.01, give_up_after_seconds: 0 } };
+    live.actions.submitCreate();
+    await waitFor(() => expect(live.getState().create.status).toBe("gave_up"));
+    live.actions.navigate({ screen: "artifact_list" });
+    live.actions.openCreate();
+    expect(live.getState().create).toEqual(EMPTY_CREATE);
+    expect(shown(live)).toEqual({ screen: "create" });
+  });
+
+  it("goes on after a refresh", async () => {
+    service.task = pending;
+    const live = await openAs(2, "#/create?task_id=t_1");
+    await waitFor(() => expect(live.getState().create.prompt).toBe(pending.prompt));
+    service.task = done;
+    await waitFor(() => expect(shown(live).screen).toBe("artifact"));
+    expect(service.called("POST", "/artifact-tasks/create")).toHaveLength(0);
+  });
+
+  it("tells a user who went elsewhere", async () => {
+    service.task = pending;
+    const live = await openAs(2);
+    live.actions.pickExample(examples[0]);
+    live.actions.submitCreate();
+    await waitFor(() => expect(live.getState().create.status).toBe("waiting"));
+    live.actions.navigate({ screen: "session_log" });
+    service.task = done;
+    await waitFor(() => expect(live.getState().toast?.message).toBe(text("create.ready", { title: "Made" })));
+    expect(shown(live).screen).toBe("session_log");
+  });
+
+  it("keeps the request when it failed, to change and send again", async () => {
+    service.task = { ...pending, status: "failed", error, client_polling: null };
+    const live = await openAs(2);
+    live.actions.pickExample(examples[0]);
+    live.actions.submitCreate();
+    await waitFor(() => expect(live.getState().create.status).toBe("failed"));
+    expect(live.getState().create.prompt).toBe(examples[0].prompt);
+    expect((await events(live)).at(-1)).toMatchObject({
+      event: "client_error",
+      event_data: { error_code: error.code },
+    });
+    service.task = done;
+    live.actions.submitCreate();
+    await waitFor(() => expect(shown(live).screen).toBe("artifact"));
+  });
+
+  describe("back to an earlier request", () => {
+    const earlier = { ...pending, task_id: "t_0", prompt: "The earlier request" };
+    /** On the create screen of t_1, or with t_1 finished elsewhere; then a URL of t_0. */
+    async function backTo(hash: string, answer: Answer) {
+      service.task = pending;
+      const live = await openAs(2);
+      live.actions.pickExample(examples[0]);
+      live.actions.submitCreate();
+      await waitFor(() => expect(live.getState().create.taskId).toBe("t_1"));
+      service.override = ({ path }) => (path === "/artifact-tasks/t_0" ? answer : undefined);
+      history.pushState(null, "", hash);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      return live;
+    }
+
+    it.each(["#/create?task_id=t_0", hashOf({ screen: "settings" }, { screen: "create", task_id: "t_0" })!])(
+      "shows that request at %s, and leaves the other one",
+      async (hash) => {
+        const live = await backTo(hash, { status: 200, body: earlier });
+        expect(location.hash).toBe(hash);
+        await waitFor(() => expect(live.getState().create).toMatchObject({ taskId: "t_0", prompt: earlier.prompt }));
+        service.task = done;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(live.getState().create.taskId).toBe("t_0");
+        expect(location.hash).toBe(hash);
+      },
+    );
+
+    it("opens the artifact when that request is done", async () => {
+      const live = await backTo("#/create?task_id=t_0", { status: 200, body: { ...done, task_id: "t_0" } });
+      await waitFor(() => expect(shown(live)).toMatchObject({ screen: "artifact", artifact_id: "20" }));
+    });
+
+    it("does not say a request the service forgot has failed", async () => {
+      const forgotten = { error: { code: "artifact_task_not_found", message: "No such task." } };
+      const live = await backTo("#/create?task_id=t_0", { status: 404, body: forgotten });
+      await waitFor(() => expect(live.getState().create.error).toBe(text("create.forgotten")));
+    });
+
+    it("reports a failure once after going back and forth", async () => {
+      const live = await backTo("#/create?task_id=t_0", { status: 200, body: earlier });
+      history.pushState(null, "", "#/create?task_id=t_1");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      service.task = { ...pending, status: "failed", error, client_polling: null };
+      await waitFor(() => expect(live.getState().create.status).toBe("failed"));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await events(live);
+      expect(service.names().filter((name) => name === "client_error")).toHaveLength(1);
+    });
+  });
+
+  it("stops waiting when the service says to", async () => {
+    service.task = { ...pending, client_polling: { interval_seconds: 0.01, give_up_after_seconds: 0 } };
+    const live = await openAs(2);
+    live.actions.pickExample(examples[0]);
+    live.actions.submitCreate();
+    await waitFor(() => expect(live.getState().create.status).toBe("gave_up"));
+  });
+});
+
+describe("settings", () => {
+  it("saves the theme and the voice, the last choice last", async () => {
+    const live = await openAs(1);
+    live.actions.navigate({ screen: "settings" });
+    live.actions.setTheme(allThemes[1].id);
+    live.actions.setTheme(allThemes[2].id);
+    live.actions.setVoice(voices[1].id);
+    expect(shown(live)).toMatchObject({ theme: allThemes[2].id, voice_id: voices[1].id });
+    await waitFor(() => expect(service.called("PATCH", "/users/me/settings")).toHaveLength(3));
+    await settled();
+    expect(service.users[0].settings).toEqual({ theme: allThemes[2].id, voice_id: voices[1].id });
+    expect(live.getState()).toMatchObject({ themeId: allThemes[2].id, voiceId: voices[1].id });
+  });
+
+  it("goes back to what the service holds when a save fails", async () => {
+    const live = await openAs(1);
+    service.override = ({ method }) => (method === "PATCH" ? "unreachable" : undefined);
+    live.actions.setTheme(allThemes[2].id);
+    await waitFor(() => expect(live.getState().themeId).toBe(allThemes[0].id));
+    expect(live.getState().toast?.kind).toBe("error");
+  });
+
+  it("saves a choice made just before logout to the user who made it", async () => {
+    const live = await openAs(1);
+    live.actions.setTheme(allThemes[2].id);
+    live.actions.logout();
+    await live.actions.login(2);
+    await settled();
+    expect(service.users.map((u) => u.settings.theme)).toEqual([allThemes[2].id, allThemes[1].id]);
+    expect(live.getState().themeId).toBe(allThemes[1].id);
+  });
+
+  it("plays a sample of a voice, and records the voice in use beside it", async () => {
+    const live = await openAs(1);
+    live.actions.navigate({ screen: "settings" });
+    await live.actions.previewVoice(voices[1].id);
+    expect(service.called("POST", "/speech")[0].body).toMatchObject({ voice_id: voices[1].id });
+    expect((await events(live)).at(-1)).toMatchObject({
+      event: "voice_previewed",
+      state_before: { screen: "settings", voice_id: voices[0].id },
+      event_data: { voice_id: voices[1].id },
+    });
+  });
+
+  it("records no preview when the voice did not play", async () => {
+    const live = await openAs(1);
+    live.actions.navigate({ screen: "settings" });
+    service.override = ({ path }) =>
+      path === "/speech"
+        ? { status: 503, body: { error: { code: "speech_unavailable", message: "No key." } } }
+        : undefined;
+    await live.actions.previewVoice(voices[1].id);
+    expect(live.getState().toast?.message).toBe("No key.");
+    await events(live);
+    expect(service.names()).not.toContain("voice_previewed");
+  });
+
+  it("lists the service's voices to a logged-in user, and only themes before login", async () => {
+    history.replaceState(null, "", "#/settings");
+    const first = render(<LiveApp />);
+    expect(await screen.findByRole("radiogroup", { name: text("settings.theme") })).toBeTruthy();
+    expect(screen.queryByRole("radiogroup", { name: text("settings.voice") })).toBeNull();
+    first.unmount();
+
+    await openAs(1);
+    history.replaceState(null, "", "#/settings");
+    render(<LiveApp />);
+    const row = await screen.findByRole("radio", { name: voices[1].name });
+    await act(async () => fireEvent.click(row));
+    expect(row.getAttribute("aria-checked")).toBe("true");
+  });
+});
+
+describe("telemetry", () => {
+  it("records each move once, with the user it belongs to", async () => {
+    const live = await openAs(1);
+    live.actions.navigate({ screen: "artifact", artifact_id: "7" });
+    expect(shown(live)).toMatchObject({
+      artifact_title: "Yoga",
+      artifact_updated_at: artifact(7, "Yoga").updated_at,
+    });
+    live.actions.logout();
+    const sent = await events(live);
+    expect(sent.map((e) => [e.event, e.state_before?.screen, e.state_after?.screen, e.user_id])).toEqual([
+      ["app_opened", undefined, "login", null],
+      ["screen_viewed", "login", "artifact_list", "1"],
+      ["screen_viewed", "artifact_list", "artifact", "1"],
+      ["screen_viewed", "artifact", "login", null],
+    ]);
+    expect(sent[1].state_after).toEqual({ screen: "artifact_list", artifact_count: 2 });
+  });
+});

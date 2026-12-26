@@ -11,5 +11,6 @@
 @import "./dialog.css";
 @import "./toast.css";
 @import "./user-menu.css";
-@import "./theme-picker.css";
+@import "./settings.css";
 @import "./screens.css";
+@import "./login.css";

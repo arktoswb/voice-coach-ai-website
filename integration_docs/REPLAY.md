@@ -20,7 +20,7 @@ A play button on each telemetry session. It opens the replay page, in a new wind
 3. The page plays the input, and answers `replay_needs` with the data those records need.
 4. If the input lacked some of it, the dashboard posts `replay_load` again with the records and that data. With the same records, the page keeps its place in the session and shows it with the new data.
 
-A dashboard can always send the records alone first, then again with the data the page asks for. One that already sends everything the page can ask for, such as the settings of every user in the session, sends once.
+A dashboard can always send the records alone first, then again with the data the page asks for. One that already sends everything the page can ask for, sends once.
 
 ## Messages
 
@@ -48,12 +48,15 @@ Each message is an object with a `type`. The names are `messages` in `configs/we
 `replay_needs`, from the page, after each `replay_load` the page accepts:
 
 ```json
-{ "type": "replay_needs", "needs": { "users": ["7"] } }
+{
+  "type": "replay_needs",
+  "needs": { "users": ["7"], "artifacts": ["7"], "session_log": [], "content": ["example_prompts"] }
+}
 ```
 
 - Sent to the window and origin the `replay_load` came from.
 - `needs` lists, by kind, the ids whose data the records' own events do not show. It depends only on the records, so it is the same after the second `replay_load` as after the first: a dashboard sends the data once, and does not answer the second `replay_needs`.
-- Today the only kind is `users`. Later kinds, such as artifacts and Session Log rows, are added as new keys. A dashboard ignores keys it does not know; their data then shows as a placeholder.
+- The kinds are `users`, `artifacts`, `session_log` and `content`, described under "The input". A kind that needs nothing is an empty list. Later kinds are added as new keys. A dashboard ignores keys it does not know, and may leave out data it does not have; what is not passed shows as a placeholder.
 
 ## The input
 
@@ -63,6 +66,37 @@ Each message is an object with a `type`. The names are `messages` in `configs/we
   "data": {
     "users": {
       "7": { "theme": "cyan", "voice_id": "Leda" }
+    },
+    "artifacts": {
+      "7": [
+        {
+          "id": 12,
+          "updated_at": "2026-12-08T09:15:02.481000Z",
+          "document": {
+            "title": "Morning yoga",
+            "description": "A short flow",
+            "steps": [{ "text": "Mountain pose", "seconds": 60 }],
+            "playlist": { "shuffle": false, "random": false, "repeat": false },
+            "ai_can_read": true
+          }
+        }
+      ]
+    },
+    "session_log": {
+      "7": [
+        {
+          "id": 4,
+          "artifact_title": "Morning yoga",
+          "started_at": "2026-12-09T06:00:00Z",
+          "duration_seconds": 600,
+          "steps": [{ "text": "Mountain pose", "seconds": 60 }]
+        }
+      ]
+    },
+    "content": {
+      "login_users": [{ "id": 7, "name": "Anna" }],
+      "example_prompts": [{ "id": "yoga_flow", "title": "Yoga flow", "prompt": "A gentle morning flow." }],
+      "voices": { "default": "Leda", "voices": [{ "id": "Leda", "name": "Leda" }] }
     }
   }
 }
@@ -80,12 +114,61 @@ A bare list of records is also an input, with no data.
 `data`: what the records need that their events do not show, as it is now, by kind. Optional, and every kind in it is optional.
 
 - `users`: a user id, as a string, to that user's settings now: `theme` and `voice_id`, as the `users` entity of the service's change feed holds them. Either may be left out. Send the users `replay_needs` lists, or every user in the session.
+- `artifacts`: a user id to the list of that user's artifacts now, newest first, each as `GET /artifacts` in the service's `API_USER.md` answers it. The page reads `id`, `updated_at` and the `document` fields above; more fields are fine. `updated_at` is optional: with it, the page says when an artifact was changed after the user saw it.
+- `session_log`: a user id to the list of that user's Session Log rows now, newest first, each as `GET /session-log` answers it.
+- `content`: data that is the same for every user, by name. `replay_needs` lists the names.
+  - `login_users`: the users the login screen lists, as `users` in `GET /users`.
+  - `example_prompts`: as `prompts` in `GET /content/example-prompts`.
+  - `voices`: the whole answer of `GET /content/voices`.
+
+## Where the data comes from
+
+Analytics stores only the fields its views use, so its DB does not hold all of this. It should not store more for replay: its backend collects the data when an admin plays a session, passes it on, and keeps none of it. The page needs no change for this. What follows is not built yet: it is the work left in the other two repos.
+
+| Data                           | Source                                                           |
+| ------------------------------ | ---------------------------------------------------------------- |
+| `records`                      | Analytics DB, `telemetry_events` with the session's `session_id` |
+| `users`, `content.login_users` | Analytics DB, `users`: `entity_id`, `name`, `theme`, `voice_id`  |
+| `artifacts`                    | The service, snapshot of `artifacts` for the user                |
+| `session_log`                  | The service, snapshot of `session_logs` for the user             |
+| `content.example_prompts`      | The service, `GET /content/example-prompts`, its `prompts`       |
+| `content.voices`               | The service, `GET /content/voices`, the whole answer             |
+
+### In the service repo
+
+`GET /analytics/snapshot/{entity}` takes `after_id` and `limit` only, so one user's artifacts can be found only by reading everyone's. Add an optional query parameter `user_id`:
+
+1. In `snapshot_page` of `app/services/analytics_change_feed/service.py`, filter the rows by the entity's `user_id` column when it is given. Paging stays the same. Without it, the answer is as before.
+2. For an entity with no `user_id` field, such as `users`, answer `422` with a new code in `answers` of `configs/system/analytics_change_feed.json`.
+3. API 0.1.0 is released, so this goes into a new version in development in `configs/versions.json`. Document it in `integration_docs/API_ANALYTICS.md`.
+
+### In the analytics repo
+
+Backend:
+
+1. Move `source_service.api_version` in `configs/system/change_feed.json` to the service version with `user_id`, and add the two content paths to `paths`.
+2. In `app/services/source_service/client.py`, let `snapshot_page` take a `user_id`, and add the two content calls.
+3. Add an endpoint that gives a session's records, such as `GET /replay/sessions/{session_id}`, as `{"records": [...]}` in the stored record shape.
+4. Add an endpoint that takes the page's `needs` as they are and answers the `data` of the input, such as `POST /replay/data`. Store and log none of the content. For each kind:
+   - `users`: the listed ids from the DB, as `{"theme", "voice_id"}` by id.
+   - `artifacts` and `session_log`: for each id, read every page of the snapshot while `has_more`. Make each row `{"id": entity_id, ...payload}`. Pages come by id, oldest first, so sort them: artifacts by `created_at`, sessions by `started_at`, newest first.
+   - `content`: only the listed names.
+   - Skip a kind it does not know.
+5. When the service cannot be reached, or does not have something, leave that part out and answer the rest. A user with no rows gets an empty list, which is not the same as left out.
+
+Dashboard:
+
+1. Put a play button on each session in `dashboard/src/components/logs/SessionTimeline.tsx`, and the replay page's URL in a config.
+2. Open the page in the click itself, or the browser blocks the window, and without `noopener`.
+3. On `replay_ready`, post the records alone. On the first `replay_needs`, call the data endpoint with its `needs`, and post the records again with the answer. The page plays meanwhile. The example below does this.
+
+The content is as it is now, not as it was in the session. Events hold the small part that must be as it was: an open artifact's `artifact_title` and `artifact_updated_at`.
 
 ## What the page shows with data missing
 
 The page shows every piece of data by one rule:
 
-1. What the session's events show. For example, a settings change shows the theme before and after it.
+1. What the session's events show. For example, a settings change shows the theme before and after it, a list recorded as empty shows empty, and an open artifact shows the title and playlist settings recorded with it.
 2. Otherwise, the data passed in.
 3. Otherwise, defaults or a placeholder, and the session still plays. The page names the data it is missing above the player.
 
@@ -99,18 +182,18 @@ From the dashboard, with a new window:
 const replayUrl = "http://127.0.0.1:3001/replay/";
 const replayOrigin = new URL(replayUrl).origin;
 
-function playSession(records, usersSettings) {
+// fetchData asks the analytics backend for what the page needs, and answers the input's data.
+function playSession(records, fetchData) {
   const page = window.open(replayUrl);
   let sentData = false;
-  const onMessage = (event) => {
+  const onMessage = async (event) => {
     if (event.source !== page || event.origin !== replayOrigin) return;
     if (event.data?.type === "replay_ready") {
       page.postMessage({ type: "replay_load", input: { records } }, replayOrigin);
     } else if (event.data?.type === "replay_needs" && !sentData) {
       sentData = true;
-      const users = {};
-      for (const id of event.data.needs.users ?? []) if (usersSettings[id]) users[id] = usersSettings[id];
-      page.postMessage({ type: "replay_load", input: { records, data: { users } } }, replayOrigin);
+      const data = await fetchData(event.data.needs);
+      page.postMessage({ type: "replay_load", input: { records, data } }, replayOrigin);
     }
   };
   window.addEventListener("message", onMessage);

@@ -6,10 +6,16 @@ import { config } from "../../src/core/config";
 import { text } from "../../src/core/text";
 import { ReplayPage } from "../../web_tools/replay/ReplayPage";
 import { allThemes } from "../../src/theme/themes";
+import { dataNeeded } from "../../src/replay/input";
+import { parseRecords } from "../../src/replay/records";
+import { artifact } from "../app/service";
 import session from "../fixtures/session.json";
 
 const replay = config["web_tools/replay.json"];
 const dashboard = replay.message_origins[0];
+const anna = { id: 1, name: "Anna" };
+// The artifact the fixture's session opens.
+const yoga = artifact(7, "Yoga");
 
 /** A message to the page as the analytics dashboard would post it; returns the dashboard's inbox. */
 function post(input: unknown, origin = dashboard) {
@@ -75,13 +81,37 @@ describe("replay page", () => {
     const { container } = render(<ReplayPage />);
 
     const inbox = post(quiet);
-    expect(inbox).toHaveBeenCalledWith({ type: replay.messages.needs, needs: { users: ["1"] } }, dashboard);
+    expect(inbox).toHaveBeenCalledWith(
+      { type: replay.messages.needs, needs: dataNeeded(parseRecords(quiet)) },
+      dashboard,
+    );
     await screen.findAllByRole("button", { name: /app_opened/ });
     expect(screen.getByText(new RegExp(text("replay.missing_user", { user_id: "1" })))).toBeTruthy();
 
-    post({ records: quiet, data: { users: { "1": { theme } } } });
+    const data = { users: { "1": { theme } }, artifacts: { "1": [yoga] }, content: { login_users: [anna] } };
+    post({ records: quiet, data });
     expect(container.querySelector(".app")!.className).toContain(`theme-${theme}`);
     expect(container.querySelector(".replay-missing")).toBeNull();
+  });
+
+  it.each([
+    ["the same time, written as the change feed does", "2026-12-08T09:15:02.481000+00:00", false],
+    ["another time", "2026-12-09T09:15:02Z", true],
+  ])("says when the open artifact changed since: %s", async (_name, updated_at, changed) => {
+    const seen = {
+      screen: "artifact",
+      artifact_id: "7",
+      artifact_title: "Old title",
+      artifact_updated_at: yoga.updated_at!,
+    };
+    const records = [{ ...session[0], user_id: "1", state_after: seen }];
+    render(<ReplayPage />);
+    post({ records, data: { artifacts: { "1": [{ ...yoga, updated_at }] } } });
+    expect(await screen.findByRole("heading", { name: "Old title" })).toBeTruthy();
+    expect(screen.queryByText(text("replay.artifact_changed")) !== null).toBe(changed);
+
+    post({ records, data: { artifacts: { "1": [] } } });
+    expect(screen.getByText(text("replay.artifact_not_passed", { title: "Old title" }))).toBeTruthy();
   });
 
   it("ignores messages from other origins", () => {
@@ -191,6 +221,16 @@ describe("replay page", () => {
     post(session);
     await screen.findAllByRole("button", { name: /app_opened/ });
     expect(fetch).not.toHaveBeenCalled();
-    expect(screen.getByText(text("welcome.replay"))).toBeTruthy();
+    expect(screen.getByText(text("replay.data_not_passed"))).toBeTruthy();
+  });
+
+  it("shows the artifacts passed in, on the list and open", async () => {
+    render(<ReplayPage />);
+    post({ records: session, data: { artifacts: { "1": [yoga] } } });
+    const views = await screen.findAllByRole("button", { name: /screen_viewed/ });
+    fireEvent.click(views[0]);
+    expect(screen.getByText(yoga.document.title)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /player_finished/ }));
+    expect(screen.getByText(yoga.document.steps[0].text)).toBeTruthy();
   });
 });

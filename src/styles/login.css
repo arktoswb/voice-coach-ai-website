@@ -1,0 +1,96 @@
+/* The login gate: one narrow column in the middle of the screen. */
+.login {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 32px;
+}
+
+.login-brand {
+  margin-bottom: 32px;
+  text-align: center;
+}
+
+.login-title {
+  margin: 0 0 8px;
+  font-size: var(--theme-font-size-title);
+  font-weight: 700;
+  color: var(--theme-highlight);
+}
+
+.login-tagline {
+  line-height: 1.45;
+  color: var(--theme-text-60);
+}
+
+/* A field's label, also on other screens. */
+.login-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: var(--theme-font-size-small);
+  font-weight: 600;
+  color: var(--theme-text-60);
+}
+
+/* Scrolls on its own, so the form under it stays in reach however many users there are. */
+.login-users {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.login-user {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid var(--theme-component-15);
+  border-radius: var(--theme-control-radius);
+  background: var(--theme-window);
+  color: var(--theme-window-text);
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.login-user:hover {
+  border-color: var(--theme-highlight);
+}
+
+.login-user:disabled {
+  opacity: 0.5;
+}
+
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  font-size: var(--theme-font-size-small);
+  color: var(--theme-text-50);
+}
+
+.login-divider::before,
+.login-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--theme-component-15);
+}
+
+.login-submit {
+  width: 100%;
+  margin-top: 12px;
+}
+
+@container app (min-width: 720px) {
+  .login {
+    padding-top: 56px;
+  }
+}

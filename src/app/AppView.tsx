@@ -3,17 +3,22 @@
 // follows the frame's width (see src/styles/app.css).
 
 import type { JSX } from "react";
+import { ArtifactListScreen } from "../screens/ArtifactListScreen";
+import { ArtifactScreen } from "../screens/ArtifactScreen";
+import { CreateScreen } from "../screens/CreateScreen";
+import { DeleteDialog } from "../screens/DeleteDialog";
 import { LicensesWindow } from "../screens/LicensesWindow";
+import { LoginScreen } from "../screens/LoginScreen";
 import { PlaceholderScreen } from "../screens/PlaceholderScreen";
-import { ThemePicker } from "../screens/ThemePicker";
-import { WelcomeScreen } from "../screens/WelcomeScreen";
+import { SessionLogScreen } from "../screens/SessionLogScreen";
+import { SettingsWindow } from "../screens/SettingsWindow";
 import { Header } from "../shell/Header";
 import { Toast } from "../shell/Toast";
 import { UserMenu } from "../shell/UserMenu";
 import { themeClass } from "../theme/themeCss";
 import { themeById } from "../theme/themes";
 import { useApp } from "./AppContext";
-import { FULL_SCREENS, START_SCREEN, type ScreenState } from "./state";
+import { baseScreen, type ScreenState } from "./state";
 
 /**
  * The screens drawn under the header, by telemetry screen name. Others show as a
@@ -22,13 +27,17 @@ import { FULL_SCREENS, START_SCREEN, type ScreenState } from "./state";
  * Each gets the screen it draws, which is not state.screen while a full screen is over it.
  */
 const SCREENS: Record<string, (props: { screen: ScreenState }) => JSX.Element> = {
-  login: WelcomeScreen,
+  login: LoginScreen,
+  artifact_list: ArtifactListScreen,
+  artifact: ArtifactScreen,
+  create: CreateScreen,
+  session_log: SessionLogScreen,
 };
 
 export function AppView() {
   const { state, mode } = useApp();
   // A screen over another, such as settings, keeps the one it was opened from under it.
-  const base = FULL_SCREENS.includes(state.screen.screen) ? (state.previousScreen ?? START_SCREEN) : state.screen;
+  const base = baseScreen(state);
   const Screen = Object.hasOwn(SCREENS, base.screen) ? SCREENS[base.screen] : PlaceholderScreen;
   return (
     <div className="app-frame">
@@ -39,9 +48,10 @@ export function AppView() {
             <Screen screen={base} />
           </div>
         </main>
-        <ThemePicker />
+        <SettingsWindow />
         <UserMenu />
         <LicensesWindow />
+        <DeleteDialog />
         <Toast />
       </div>
     </div>
