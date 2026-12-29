@@ -1,0 +1,238 @@
+/* The coach player: one centered column, big enough to read from across a room. */
+.player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 560px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.player .screen-head {
+  align-self: stretch;
+  text-align: left;
+}
+
+.artifact-start {
+  margin-top: 16px;
+}
+
+.player-status {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--theme-text-60);
+}
+
+.player-phase {
+  padding: 4px 12px;
+  border-radius: var(--theme-control-radius);
+  background: var(--theme-highlight);
+  color: var(--theme-bg);
+  font-size: var(--theme-font-size-small);
+  font-weight: 700;
+}
+
+.player-phase--quiet {
+  background: var(--theme-component-12);
+  color: var(--theme-text);
+}
+
+.player-progress {
+  align-self: stretch;
+  height: 4px;
+  margin-top: 12px;
+  border-radius: var(--theme-control-radius);
+  background: var(--theme-component-08);
+  overflow: hidden;
+}
+
+.player-progress-done {
+  height: 100%;
+  background: var(--theme-highlight);
+  transition: width 300ms ease-out;
+}
+
+.player-dial {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  margin: 24px 0 20px;
+}
+
+.player-dial svg {
+  width: 100%;
+  height: 100%;
+  /* The ring starts at the top. */
+  rotate: -90deg;
+}
+
+.player-dial circle {
+  fill: none;
+  stroke-width: 5;
+}
+
+.player-dial-track {
+  stroke: var(--theme-component-08);
+}
+
+.player-dial-left {
+  stroke: var(--theme-highlight);
+  /* From second to second in one motion. */
+  transition: stroke-dashoffset 1s linear;
+}
+
+.player-dial-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.player-dial-number {
+  font-size: calc(var(--theme-font-size-title) * 3.5);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.player-dial-unit {
+  margin-top: 4px;
+  color: var(--theme-text-50);
+}
+
+.player-step {
+  font-size: calc(var(--theme-font-size-title) * 1.3);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.player-answer {
+  margin-top: 8px;
+  font-size: var(--theme-font-size-title);
+  color: var(--theme-highlight);
+  overflow-wrap: anywhere;
+}
+
+.player-next {
+  min-height: 1.4em;
+  margin-top: 8px;
+  line-height: 1.4;
+  color: var(--theme-text-60);
+  overflow-wrap: anywhere;
+}
+
+.player-controls {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.player-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 96px;
+}
+
+.player-button {
+  width: 60px;
+  height: 60px;
+  margin: 8px 0;
+  color: var(--theme-text);
+}
+
+.player-button svg {
+  width: 26px;
+  height: 26px;
+}
+
+.player-button--main,
+.player-button--main:hover {
+  width: 76px;
+  height: 76px;
+  margin: 0;
+  background: var(--theme-highlight);
+  color: var(--theme-bg);
+}
+
+.player-control-label {
+  margin-top: 4px;
+  font-size: var(--theme-font-size-small);
+  color: var(--theme-text-60);
+}
+
+.player-microphone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 8px 14px;
+  border-radius: var(--theme-control-radius);
+  background: var(--theme-component-05);
+  color: var(--theme-text-60);
+}
+
+.player-microphone svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.player-microphone--open {
+  color: var(--theme-text);
+}
+
+.player-microphone--open svg {
+  color: var(--theme-highlight);
+}
+
+/* Always laid out, so words that come and go do not move what is under them. */
+.player-heard {
+  min-height: 1.4em;
+  margin: 12px 0;
+  line-height: 1.4;
+  color: var(--theme-text-80);
+  overflow-wrap: anywhere;
+}
+
+.player-heard--command {
+  font-weight: 600;
+  color: var(--theme-highlight);
+}
+
+.player-issues {
+  align-self: stretch;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.player-issues .card-text + .card-text {
+  margin-top: 8px;
+}
+
+.player-playlist {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.player-toggle {
+  padding: var(--theme-control-padding);
+  border: 1px solid var(--theme-component-10);
+  border-radius: var(--theme-control-radius);
+  background: transparent;
+  color: var(--theme-text-60);
+}
+
+.player-toggle[aria-pressed="true"] {
+  border-color: var(--theme-highlight);
+  background: var(--theme-highlight-tile);
+  color: var(--theme-text);
+}

@@ -1,0 +1,36 @@
+{
+  "description": "The coach player: the words it listens for and its timings. What the coach says and the screen shows is in text.json under player. commands: each command's phrases, as speech recognition writes them, lowercase and without punctuation, with words it often hears instead, such as paws for pause; when is the state of the player the phrases count in: playing, paused or any. listening: language is the recognizer's; the microphone opens after_speech_seconds after the coach stops speaking; for command_cooldown_seconds after a command was heard the same one is not taken again, since it may be the echo of the first; what was heard is whole when the recognizer says so or after settle_seconds without a change; a phrase in more than max_command_words words is talk, not a command; a recognizer that ends by itself starts again after restart_seconds, and is given up after max_failures errors in a row; a session waits permission_wait_seconds for the user to answer the browser's question about the microphone, then starts without it; the last heard_words words heard show for heard_seconds. timing: tick_ms is how often the clock is read; a timed session starts with ready_seconds to get ready, 0 for none; the last count_down_from seconds are counted out loud in steps of count_down_min_step_seconds or more that have no answer; after an answer the coach waits after_answer_seconds; a clock that stood still for suspended_after_seconds, as on a locked phone, pauses the session. speech: a line not heard after max_wait_seconds is skipped; sound the browser does not start in audio_start_seconds counts as blocked; kept_lines is how many lines' audio is kept.",
+  "commands": {
+    "pause": { "when": "playing", "phrases": ["pause", "stop", "wait", "paws"] },
+    "resume": { "when": "paused", "phrases": ["resume", "continue", "go on", "let's go"] },
+    "repeat": { "when": "any", "phrases": ["repeat", "again"] },
+    "next": { "when": "playing", "phrases": ["next", "skip"] },
+    "done": { "when": "playing", "phrases": ["done", "finished", "ready"] },
+    "exit": { "when": "any", "phrases": ["exit", "end session"] }
+  },
+  "listening": {
+    "language": "en-US",
+    "after_speech_seconds": 0.4,
+    "command_cooldown_seconds": 1.5,
+    "settle_seconds": 0.8,
+    "max_command_words": 4,
+    "restart_seconds": 0.3,
+    "max_failures": 3,
+    "permission_wait_seconds": 10,
+    "heard_seconds": 3,
+    "heard_words": 8
+  },
+  "timing": {
+    "tick_ms": 100,
+    "ready_seconds": 5,
+    "count_down_from": 3,
+    "count_down_min_step_seconds": 10,
+    "after_answer_seconds": 1,
+    "suspended_after_seconds": 90
+  },
+  "speech": {
+    "max_wait_seconds": 5,
+    "audio_start_seconds": 2,
+    "kept_lines": 40
+  }
+}

@@ -11,7 +11,8 @@
     "retry": "Try again",
     "loading": "Loading...",
     "back": "Back",
-    "delete": "Delete"
+    "delete": "Delete",
+    "save": "Save"
   },
   "user_menu": {
     "title": "Menu",
@@ -57,7 +58,76 @@
     "answer": "Answer: {answer}",
     "shuffle": "Shuffled order",
     "random": "Random steps",
-    "repeat": "Repeats"
+    "repeat": "Repeats",
+    "start": "Start"
+  },
+  "player": {
+    "leave": "End the session",
+    "step_of": "Step {step} of {total}",
+    "step": "Step {step}",
+    "round": "round {round}",
+    "ready": "Get ready",
+    "playing": "Go",
+    "paused": "Paused",
+    "answer": "Answer",
+    "unit_seconds": "seconds",
+    "unit_second": "second",
+    "unit_reps": "reps",
+    "unit_rep": "rep",
+    "unit_step": "step",
+    "next_up": "Next: {step}",
+    "last_step": "Last one",
+    "pause": "Pause",
+    "resume": "Resume",
+    "repeat": "Repeat",
+    "next": "Next",
+    "done": "Done",
+    "playlist": "Playlist",
+    "shuffle": "Shuffle",
+    "random": "Random",
+    "repeat_all": "Repeat all",
+    "mic": {
+      "asking": "Allow the microphone to control the coach by voice",
+      "speaking": "Coach is speaking",
+      "listening": "Listening. Say {commands}",
+      "starting": "Opening the microphone",
+      "off": "Voice commands are off"
+    },
+    "or": " or ",
+    "heard": "Heard: {text}",
+    "try_again": "Try again",
+    "issues": {
+      "microphone_denied": "The browser does not allow the microphone, so voice commands are off. Allow it in the browser's settings for this site and try again, or use the buttons.",
+      "microphone_missing": "No microphone was found, so voice commands are off. Connect one and try again, or use the buttons.",
+      "insecure_page": "Browsers allow the microphone only on https or localhost, so voice commands are off. The buttons work.",
+      "speech_recognition_unsupported": "This browser has no speech recognition, so voice commands are off. Use the buttons, or open the website in Chrome or Safari.",
+      "speech_recognition_failed": "The browser's speech recognition does not answer, so voice commands are off. Try again, or use the buttons.",
+      "audio_autoplay_blocked": "The browser blocked the coach's voice. Try again to turn it on. The steps go on without it.",
+      "speech_audio_failed": "The coach's voice is not available now. The steps go on without it."
+    },
+    "logged": "The session is in your Session Log.",
+    "playlist_not_saved": "The change was not saved to the artifact, so it is for this session only: {reason}",
+    "not_logged": "The session was not saved to your Session Log: {reason}",
+    "log": {
+      "title": "{title}, {duration}",
+      "step": "{step} ({detail})",
+      "part": "{spent} of {planned}",
+      "more": "And {count} more steps"
+    },
+    "say": {
+      "ready": "Get ready. First up: {step}",
+      "timed": "{step} {amount}. Go!",
+      "counted": "{step} {amount}.",
+      "done_reminder": "Say {word} when you are done.",
+      "next_reminder": "Say {word} for the next one.",
+      "paused": "Paused.",
+      "resumed": "Let's go.",
+      "completed": "All done. Great job!",
+      "minutes_one": "1 minute",
+      "minutes_many": "{count} minutes",
+      "seconds_one": "1 second",
+      "seconds_many": "{count} seconds"
+    }
   },
   "create": {
     "title": "New artifact",
@@ -72,12 +142,18 @@
   },
   "session_log": {
     "title": "Session Log",
-    "empty": "No finished sessions yet.",
-    "delete": "Delete the session {title}, {time}"
+    "add": "New entry",
+    "empty": "Nothing here yet. The coach adds an entry after each session, and you can write your own.",
+    "edit": "Edit the entry {title}, {time}",
+    "delete": "Delete the entry {title}, {time}",
+    "new_title": "New entry",
+    "edit_title": "Edit entry",
+    "label": "Entry",
+    "placeholder": "What did you do, and how did it go?"
   },
   "delete_dialog": {
     "artifact_title": "Delete this artifact?",
-    "session_log_title": "Delete this session?",
+    "session_log_title": "Delete this entry?",
     "message": "{title} will be deleted for good."
   },
   "amounts": {
@@ -107,7 +183,7 @@
     "previous_event": "Previous event",
     "next_event": "Next event",
     "events": "Events",
-    "not_replayed": "Typing, scrolling and audio are not replayed.",
+    "not_replayed": "Typing, scrolling and audio are not replayed. The player's countdown moves only with its events.",
     "screen_change": "{before} to {after}",
     "missing_data": "Not in the session file, so shown in defaults or left out: {missing}.",
     "missing_user": "settings of user {user_id}",

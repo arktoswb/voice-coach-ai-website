@@ -5,8 +5,10 @@
 
 import { createContext, useContext } from "react";
 import type { Api } from "../core/api";
+import type { PlayerCommand } from "../core/config";
 import type { DataLayer } from "../data/data";
-import type { ExamplePrompt } from "../data/shapes";
+import type { ExamplePrompt, LogEntry } from "../data/shapes";
+import type { PlaylistSettings } from "../player/playlist";
 import type { Telemetry } from "../telemetry/telemetry";
 import type { AppState, DeleteTarget, Overlay, ScreenState } from "./state";
 
@@ -17,7 +19,7 @@ export interface AppActions {
   navigate(screen: ScreenState): void;
   /** Closes a full-screen screen, back to where it was opened. */
   back(): void;
-  openOverlay(overlay: Exclude<Overlay, "delete" | null>): void;
+  openOverlay(overlay: Exclude<Overlay, "delete" | "log_entry" | null>): void;
   closeOverlay(): void;
   login(userId: string | number): Promise<void>;
   /** Creates a user with this name and logs them in. */
@@ -29,7 +31,6 @@ export interface AppActions {
   /** Plays a sample of a voice, until it ends or is stopped. */
   previewVoice(voiceId: string): Promise<void>;
   stopPreview(): void;
-  /** Opens the create box with an example, and asks AI to create it. */
   /** Opens the create box: with the request it waits for, unsent text, or empty. */
   openCreate(): void;
   /** Opens the create box filled with an example, to change and send. */
@@ -37,6 +38,19 @@ export interface AppActions {
   editPrompt(prompt: string): void;
   /** Asks AI to create what the create box holds. */
   submitCreate(): void;
+  /** Starts the coach on an artifact. Called in the click itself, or the browser keeps the coach silent. */
+  startPlayer(artifactId: string): void;
+  playerCommand(command: PlayerCommand): void;
+  /** Changes the session at once, and saves the settings to the artifact. */
+  changePlaylist(change: Partial<PlaylistSettings>): void;
+  /** Tries the voice or the microphone again after a problem. */
+  retryPlayerVoice(): void;
+  /** Opens the editor of a Session Log entry, or of a new one, with text left unsaved in it before. */
+  openLogEntry(entry: LogEntry | null): void;
+  editLogEntry(text: string): void;
+  /** Closes the editor and forgets what was typed. */
+  cancelLogEntry(): void;
+  saveLogEntry(): void;
   /** Asks the user first; confirmDelete deletes it. */
   askDelete(target: DeleteTarget): void;
   confirmDelete(): void;
@@ -80,6 +94,14 @@ export const replayActions: AppActions = {
   pickExample: () => undefined,
   editPrompt: () => undefined,
   submitCreate: () => undefined,
+  startPlayer: () => undefined,
+  playerCommand: () => undefined,
+  changePlaylist: () => undefined,
+  retryPlayerVoice: () => undefined,
+  openLogEntry: () => undefined,
+  editLogEntry: () => undefined,
+  cancelLogEntry: () => undefined,
+  saveLogEntry: () => undefined,
   askDelete: () => undefined,
   confirmDelete: () => undefined,
   showToast: () => undefined,

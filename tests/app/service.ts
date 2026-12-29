@@ -1,8 +1,8 @@
 // A small stand-in for the service, for tests of the live app: it keeps users, artifacts
-// and sessions in memory and answers as API_USER.md says.
+// and log entries in memory and answers as API_USER.md says.
 import { vi } from "vitest";
 import { config } from "../../src/core/config";
-import type { Artifact, ArtifactTask, SessionLogRow, UserSettings } from "../../src/data/shapes";
+import type { Artifact, ArtifactTask, LogEntry, UserSettings } from "../../src/data/shapes";
 import type { ClientEvent } from "../../src/telemetry/check";
 import { allThemes } from "../../src/theme/themes";
 
@@ -32,12 +32,11 @@ export const artifact = (id: number, title: string): Artifact => ({
   },
 });
 
-export const session = (id: number, title: string): SessionLogRow => ({
+export const logEntry = (id: number, text: string): LogEntry => ({
   id,
-  artifact_title: title,
-  started_at: "2026-12-09T06:00:00Z",
-  duration_seconds: 630,
-  steps: [{ text: "a", seconds: 1 }],
+  text,
+  created_at: "2026-12-09T06:00:00Z",
+  updated_at: "2026-12-09T06:00:00Z",
 });
 
 export interface Call {
@@ -57,7 +56,7 @@ export function fakeService() {
       { id: 2, name: "Ben", settings: { ...settings(), theme: allThemes[1].id } },
     ],
     artifacts: { "1": [artifact(7, "Yoga"), artifact(5, "Twister")], "2": [] } as Record<string, Artifact[]>,
-    sessions: { "1": [session(4, "Yoga"), session(3, "Twister")] } as Record<string, SessionLogRow[]>,
+    entries: { "1": [logEntry(4, "Yoga"), logEntry(3, "Twister")] } as Record<string, LogEntry[]>,
     task: null as ArtifactTask | null,
     calls: [] as Call[],
     events: [] as ClientEvent[],
@@ -99,14 +98,36 @@ export function fakeService() {
       return ok({ ...user.settings });
     }
     if (path === "/artifacts") return ok({ artifacts: mine(service.artifacts) });
-    if (path === "/session-log") return ok({ sessions: mine(service.sessions) });
+    if (path === "/session-log" && method === "POST") {
+      const saved = logEntry(100 + mine(service.entries).length, (body as { text: string }).text.trim());
+      service.entries[token!] = [saved, ...service.entries[token!]];
+      return ok(saved, 201);
+    }
+    if (path === "/session-log") return ok({ entries: mine(service.entries) });
     if (path === "/speech") return ok("sound");
     if (path.startsWith("/artifact-tasks/"))
       return service.task ? ok(service.task) : error(404, "artifact_task_not_found");
     const [, kind, id] = path.split("/");
+    if (kind === "artifacts" && (method === "GET" || method === "PUT")) {
+      const now = (mine(service.artifacts) as Artifact[]).find((row) => String(row.id) === id);
+      if (!now) return error(404, "artifact_not_found");
+      if (method === "GET") return ok(now);
+      // As the service does: these two are not a client's to send.
+      if ("ai_can_read" in (body as object) || "schema_version" in (body as object)) return error(422, "unknown_field");
+      const saved = { ...now, document: { ...now.document, ...(body as object) } };
+      service.artifacts[token!] = service.artifacts[token!].map((row) => (row === now ? saved : row));
+      return ok({ artifact: saved, repairs: [] });
+    }
+    if (method === "PUT" && kind === "session-log") {
+      const entry = (mine(service.entries) as LogEntry[]).find((row) => String(row.id) === id);
+      if (!entry) return error(404, "session_log_not_found");
+      const saved = { ...entry, text: (body as { text: string }).text.trim() };
+      service.entries[token!] = service.entries[token!].map((row) => (row === entry ? saved : row));
+      return ok(saved);
+    }
     if (method === "DELETE") {
       const lists: Record<string, { id: string | number }[]> =
-        kind === "artifacts" ? service.artifacts : service.sessions;
+        kind === "artifacts" ? service.artifacts : service.entries;
       if (!mine(lists).some((row) => String(row.id) === id)) return error(404, "not_found");
       lists[token!] = mine(lists).filter((row) => String(row.id) !== id);
       return ok(null, 204);

@@ -1,7 +1,16 @@
 // Rebuilds the app state from a session's events, one record at a time. This is the
 // replay half of the rule in src/app/state.ts: the UI shows what telemetry recorded.
 
-import { baseScreen, EMPTY_CREATE, reduce, sameScreen, type AppState, type ScreenState } from "../app/state";
+import {
+  baseScreen,
+  EMPTY_CREATE,
+  EMPTY_PLAYER,
+  reduce,
+  sameScreen,
+  type AppState,
+  type ScreenState,
+} from "../app/state";
+import { config, PLAYER_ISSUES, type PlayerCommand } from "../core/config";
 import { themeById } from "../theme/themes";
 import type { EventRecord } from "./records";
 import { ownOf, userIdOf, usersOf, type SettingsByUser } from "./settings";
@@ -100,6 +109,22 @@ export function applyRecord(
   if (record.event === "create_requested") {
     const create = { prompt: textOf(data.prompt) ?? "", taskId: textOf(data.task_id), status: "waiting" as const };
     next = reduce(next, { type: "create", create: { ...create, error: null } });
+  }
+
+  // The player's problems stay until it closes. What was heard shows with its own event only.
+  if (next.screen.screen !== "player" || record.event === "player_started") {
+    if (next.player !== EMPTY_PLAYER) next = reduce(next, { type: "player", player: EMPTY_PLAYER });
+  } else {
+    const issue = PLAYER_ISSUES.find((known) => record.event === "player_issue" && known === data.issue);
+    const issues = issue && !next.player.issues.includes(issue) ? [...next.player.issues, issue] : next.player.issues;
+    const said = textOf(data.heard_text);
+    const command = Object.hasOwn(config["content/player.json"].commands, String(data.command))
+      ? (data.command as PlayerCommand)
+      : null;
+    next = reduce(next, {
+      type: "player",
+      player: { ...next.player, issues, heard: said === null ? null : { text: said, command } },
+    });
   }
 
   if (record.event === "client_error") {

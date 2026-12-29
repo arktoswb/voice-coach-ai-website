@@ -14,15 +14,15 @@ This repo is the website: the web client of the service, a single page app with 
 - `CLAUDE.md`. Commands, session start and end routine, rules.
 - `REPO_ARCHITECTURE.md`. This file.
 - `package.json`, `package-lock.json`, `.nvmrc`. Dependencies, scripts and the Node version.
-- `tsconfig.json`, `vite.config.ts`, `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `cspell.json`. Tool settings. `vite.config.ts` reads the dev server's host and port from `configs/system/dev_server.json`, and `web_tools/vite.config.ts` the web tools' from `configs/web_tools/web_tools.json`: the only places outside `src/core/config.ts` that read a config, since they run in Node before the app.
+- `tsconfig.json`, `vite.config.ts`, `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `cspell.json`. Tool settings. `vite.config.ts` reads the dev server's host and port from `configs/system/dev_server.json`, and `web_tools/vite.config.ts` the web tools' from `configs/web_tools/web_tools.json`: the only places outside `src/core/config.ts` that read a config, since they run in Node before the app. `vite.config.ts` also reads the service's URL, which it passes through for a phone.
 - `index.html`. The page Vite serves and builds from.
 - `configs/`. JSON files that configure the website. All business logic lives here. No loose constants in code. A new feature that can use a config gets one. Every file has a typed model in `src/core/config.ts`, the only code that reads them, and loading fails on a file without a model or a model without a file. Vite bundles them at build time.
   - `versions.json`. The website's own version line: released versions and the version in development, with their changes. The last entry is sent as `X-Client-Version`.
   - `system/`
     - `service.json`. The service's URL, the service API version the website is built against (`X-API-Version`), header names, request timeout.
-    - `dev_server.json`. Host and port of `npm run dev` and `npm run preview`.
+    - `dev_server.json`. Host and port of `npm run dev` and `npm run preview`, and of `npm run dev:phone`, which serves a phone over https.
     - `shell.json`. Overlay transition time, toast times, where the browser keeps the theme before login and a tab keeps its login.
-    - `routes.json`. The URL of each screen, which screens need a login, and the screen a user lands on.
+    - `routes.json`. The URL of each screen, which screens need a login, which open as another from a URL, and the screen a user lands on.
   - `web_tools/`. Settings of the web tools, which the website itself does not use.
     - `web_tools.json`. Host and port of `npm run tools`, and the tools its index lists.
     - `replay.json`. Replay speeds, the longest gap replay plays, the frame size of each device type for a session that records no size, and the window messages and origins the analytics dashboard passes a session by.
@@ -32,7 +32,8 @@ This repo is the website: the web client of the service, a single page app with 
     - `fonts.json`. Bundled fonts by name: CSS stack, files by weight, license.
     - `user_menu.json`. The user menu's rows, in order, and which need a login.
     - `text.json`. Text the website shows, by place, with `{name}` values.
-    - Later issues add voice command words and timings here.
+    - `player.json`. The coach player: voice command words, listening, countdown and speech timings.
+    - `session_log.json`. The longest text of a Session Log entry.
   - `telemetry/`. The website's telemetry, in the service's format (`TELEMETRY.md` in the service repo).
     - `events.json`. The closed list of the website's screens and events. Every event is checked against it before it is sent. Replay rebuilds the UI from these events.
     - `format.json`. The client event format the service checks, and the server event names, copied from `TELEMETRY.md`. Updated when that doc changes.
@@ -45,7 +46,7 @@ This repo is the website: the web client of the service, a single page app with 
   - `core/`. Code every part uses, with no UI.
     - `config.ts`. The config loader and the typed model of each file.
     - `api.ts`. The service client: sends the version and telemetry headers on every call, turns error answers into `ApiError`. `replayApi` is the client of replay mode, which never calls the service.
-    - `clientSystem.ts` (device, OS and browser from the user agent), `session.ts` (the telemetry session id), `ids.ts`, `time.ts`, `text.ts` (text from `configs/content/text.json`), `format.ts` (amounts and times in words), `audio.ts` (plays one sound at a time).
+    - `clientSystem.ts` (device, OS and browser from the user agent), `session.ts` (the telemetry session id), `ids.ts`, `time.ts`, `text.ts` (text from `configs/content/text.json`), `format.ts` (amounts and times in words), `audio.ts` (plays one sound at a time, and tells when the browser blocks it), `wakeLock.ts` (keeps the screen on).
   - `app/`. The app's state and its two modes.
     - `state.ts`. The one state the UI renders from, and its reducer. A screen's state is the screen name and fields that telemetry records for it.
     - `AppContext.tsx`. What every component reads: mode, state, actions, data, api, telemetry. `replayActions` do nothing.
@@ -53,6 +54,7 @@ This repo is the website: the web client of the service, a single page app with 
     - `live.ts`. Live mode, apart from React: the store of the state, the real api, data and telemetry, and the actions, which call the service and record the events they cause. `LiveApp.tsx` draws it.
     - `routes.ts` (a screen to its URL and back), `login.ts` (the login a tab keeps).
   - `data/`. The data layer: how a screen gets the data it shows. `data.ts` is what screens use (`useData`), `live.ts` reads the service, `replay.ts` reads what was passed in with the session, `shapes.ts` has the service's shapes and the kinds of data.
+  - `player/`. The coach player, apart from React. `player.ts` is one session: its phases, clock, commands and events, with the microphone closed while the coach speaks. `playlist.ts` orders the steps, `lines.ts` is what the coach says, `sessionText.ts` what it writes in the Session Log, `coachVoice.ts` fetches speech ahead and plays it, `listener.ts` wraps the browser's speech recognition, `commands.ts` finds a command in what was heard. `src/app/live.ts` starts and ends a session and saves it; `src/screens/PlayerScreen.tsx` draws it from the state.
   - `telemetry/`. `check.ts` checks an event against `configs/telemetry/`; `telemetry.ts` queues, batches and sends events, and `replayTelemetry` sends nothing.
   - `theme/`. `themeCss.ts` turns the themes and fonts configs into CSS classes of variables; `themes.ts` installs them and keeps the theme before login.
   - `shell/`. The patterns every screen is built from: header, user menu, window, dialog, toast, buttons, icons, and the hooks that keep an overlay mounted while it closes and make it modal.

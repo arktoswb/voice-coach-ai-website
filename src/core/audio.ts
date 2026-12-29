@@ -2,10 +2,23 @@
 // started by the click itself, it may play once the bytes arrive, where a media element
 // asked to play that late is refused by Safari.
 
+import { config } from "./config";
+
+/** The browser does not let the page make sound until the user clicks on it. */
+export class AudioBlockedError extends Error {
+  constructor() {
+    super("The browser blocked the sound.");
+    this.name = "AudioBlockedError";
+  }
+}
+
 export interface Speaker {
+  /** Lets later sounds start by themselves. Called in a click. */
+  unlock(): void;
   /**
    * Stops what plays, reads the sound and plays it. Resolves when it ends or is stopped;
-   * rejects when it cannot be read or decoded. onStart runs when it is first heard.
+   * rejects when it cannot be read or decoded, and with AudioBlockedError when the browser
+   * does not start it. onStart runs when it is first heard.
    */
   play(read: () => Promise<ArrayBuffer>, onStart: () => void): Promise<void>;
   stop(): void;
@@ -13,6 +26,7 @@ export interface Speaker {
 
 export function createSpeaker(): Speaker {
   let context: AudioContext | null = null;
+  const contextNow = () => (context ??= new AudioContext());
   // Each play has a turn; one whose turn is over neither starts nor reports.
   let turn = 0;
   let silence = () => {};
@@ -23,6 +37,22 @@ export function createSpeaker(): Speaker {
     silence = () => {};
   }
 
+  /** Resolves when the browser lets sound start. One that does not answers nothing, so the wait has an end. */
+  async function started(audio: AudioContext): Promise<void> {
+    const seconds = config["content/player.json"].speech.audio_start_seconds;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const blocked = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new AudioBlockedError()), seconds * 1000);
+    });
+    try {
+      await Promise.race([audio.resume(), blocked]);
+    } catch {
+      throw new AudioBlockedError();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** Reads and plays the sound of one turn. ended runs when it was heard to its end. */
   async function run(
     mine: number,
@@ -30,8 +60,8 @@ export function createSpeaker(): Speaker {
     onStart: () => void,
     ended: () => void,
   ): Promise<void> {
-    const audio = (context ??= new AudioContext());
-    const [bytes] = await Promise.all([read(), audio.resume()]);
+    const audio = contextNow();
+    const [bytes] = await Promise.all([read(), started(audio)]);
     if (mine !== turn) return;
     const buffer = await audio.decodeAudioData(bytes);
     if (mine !== turn) return;
@@ -48,6 +78,16 @@ export function createSpeaker(): Speaker {
   }
 
   return {
+    unlock() {
+      // A refusal, or a browser with no sound, shows when something plays.
+      try {
+        contextNow()
+          .resume()
+          .catch(() => undefined);
+      } catch {
+        return;
+      }
+    },
     stop,
     play(read, onStart) {
       stop();

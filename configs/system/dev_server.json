@@ -1,5 +1,6 @@
 {
-  "description": "Where npm run dev and npm run preview serve the website. The service allows any localhost port in CORS.",
+  "description": "Where npm run dev and npm run preview serve the website. The service allows any localhost port in CORS. phone is npm run dev:phone, for a phone on the same network: over https with a certificate made on the spot, since browsers give the microphone only to a secure page, and with the service passed through under service_path, since a phone reaches neither its localhost address nor http from an https page.",
   "host": "127.0.0.1",
-  "port": 3000
+  "port": 3000,
+  "phone": { "host": "0.0.0.0", "port": 3443, "service_path": "/service" }
 }

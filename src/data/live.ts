@@ -2,7 +2,7 @@
 // screen opens at once with it while it is read again.
 
 import { ApiError, type Api } from "../core/api";
-import { config } from "../core/config";
+import { config, serviceUrl } from "../core/config";
 import { text } from "../core/text";
 import type { DataLayer, Loaded } from "./data";
 import {
@@ -11,7 +11,7 @@ import {
   type DataKind,
   type DataKinds,
   type ExamplePrompt,
-  type SessionLogRow,
+  type LogEntry,
   type UserSummary,
   type VoiceCatalog,
 } from "./shapes";
@@ -21,7 +21,7 @@ const READERS: { [K in DataKind]: (api: Api) => Promise<DataKinds[K]> } = {
   example_prompts: async (api) => (await api.json<{ prompts: ExamplePrompt[] }>("/content/example-prompts")).prompts,
   voices: (api) => api.json<VoiceCatalog>("/content/voices"),
   artifacts: async (api) => (await api.json<{ artifacts: Artifact[] }>("/artifacts")).artifacts,
-  session_log: async (api) => (await api.json<{ sessions: SessionLogRow[] }>("/session-log")).sessions,
+  session_log: async (api) => (await api.json<{ entries: LogEntry[] }>("/session-log")).entries,
 };
 
 export interface LiveData extends DataLayer {
@@ -35,7 +35,7 @@ export interface LiveData extends DataLayer {
 export function messageOf(error: unknown): string {
   if (!(error instanceof ApiError)) return text("errors.unknown");
   const service = config["system/service.json"];
-  if (error.status === 0) return text("errors.unreachable", { url: service.base_url });
+  if (error.status === 0) return text("errors.unreachable", { url: serviceUrl });
   if (error.code === "api_version_unknown") {
     const accepted = (error.body as { error?: { accepted_api_versions?: string[] } }).error?.accepted_api_versions;
     return text("errors.version_unknown", { version: service.api_version, accepted: (accepted ?? []).join(", ") });

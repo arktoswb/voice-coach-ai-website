@@ -8,8 +8,10 @@ import { ArtifactScreen } from "../screens/ArtifactScreen";
 import { CreateScreen } from "../screens/CreateScreen";
 import { DeleteDialog } from "../screens/DeleteDialog";
 import { LicensesWindow } from "../screens/LicensesWindow";
+import { LogEntryWindow } from "../screens/LogEntryWindow";
 import { LoginScreen } from "../screens/LoginScreen";
 import { PlaceholderScreen } from "../screens/PlaceholderScreen";
+import { PlayerScreen } from "../screens/PlayerScreen";
 import { SessionLogScreen } from "../screens/SessionLogScreen";
 import { SettingsWindow } from "../screens/SettingsWindow";
 import { Header } from "../shell/Header";
@@ -31,6 +33,7 @@ const SCREENS: Record<string, (props: { screen: ScreenState }) => JSX.Element> =
   artifact_list: ArtifactListScreen,
   artifact: ArtifactScreen,
   create: CreateScreen,
+  player: PlayerScreen,
   session_log: SessionLogScreen,
 };
 
@@ -51,6 +54,7 @@ export function AppView() {
         <SettingsWindow />
         <UserMenu />
         <LicensesWindow />
+        <LogEntryWindow />
         <DeleteDialog />
         <Toast />
       </div>

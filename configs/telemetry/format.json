@@ -19,6 +19,7 @@
     "remake_finished",
     "change_undone",
     "session_logged",
+    "session_log_updated",
     "session_log_deleted",
     "speech_served",
     "feature_request_submitted",

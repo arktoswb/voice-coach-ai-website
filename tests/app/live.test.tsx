@@ -10,7 +10,7 @@ import { allThemes } from "../../src/theme/themes";
 import { artifact, examples, fakeService, voices, type Answer } from "./service";
 
 let service: ReturnType<typeof fakeService>;
-const speaker = { play: vi.fn(), stop: vi.fn() };
+const speaker = { play: vi.fn(), stop: vi.fn(), unlock: vi.fn() };
 
 beforeEach(() => {
   localStorage.clear();
@@ -124,6 +124,130 @@ describe("login", () => {
   });
 });
 
+describe("the coach player", () => {
+  const start = async () => {
+    const live = await openAs(1, "#/artifacts/7");
+    await live.data.load("artifacts");
+    live.actions.startPlayer("7");
+    return live;
+  };
+  const last = async (live: Live, name: string) => (await events(live)).findLast((e) => e.event === name)!;
+
+  it("plays the open artifact in the user's voice, and records its start", async () => {
+    const live = await start();
+    expect(shown(live)).toMatchObject({ screen: "player", artifact_id: "7", step_index: 0 });
+    expect(location.hash).toBe("#/artifacts/7/play");
+    expect(speaker.unlock).toHaveBeenCalled();
+    await vi.waitFor(() => expect(speaker.play).toHaveBeenCalled());
+    expect(service.called("POST", "/speech")[0].body).toMatchObject({ voice_id: voices[0].id });
+    expect(await last(live, "player_started")).toMatchObject({ event_data: { artifact_id: "7", step_count: 2 } });
+  });
+
+  it("says in the player that this browser has no speech recognition, with working buttons", async () => {
+    render(<LiveApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Anna" }));
+    fireEvent.click(await screen.findByRole("button", { name: text("artifact_list.open", { title: "Yoga" }) }));
+    fireEvent.click(await screen.findByRole("button", { name: text("artifact.start") }));
+    expect(await screen.findByText(text("player.issues.speech_recognition_unsupported"))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: text("player.pause") }));
+    expect(screen.getByText(text("player.paused"))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: text("player.repeat_all") }));
+    const repeat = screen.getByRole("button", { name: text("player.repeat_all") });
+    expect(repeat.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: text("player.leave") }));
+    expect(await screen.findByText(text("player.logged"))).toBeTruthy();
+  });
+
+  it("writes a Session Log entry at the end, with the steps done", async () => {
+    const live = await start();
+    await live.data.load("session_log");
+    live.actions.changePlaylist({ repeat: false });
+    const count = Number(shown(live).step_count);
+    for (let i = 0; i < 10 && shown(live).screen === "player"; i++) live.actions.playerCommand("done");
+    expect(shown(live)).toMatchObject({ screen: "artifact", artifact_id: "7" });
+    await vi.waitFor(() => expect(live.getState().toast?.message).toBe(text("player.logged")));
+    const { text: written } = service.called("POST", "/session-log")[0].body as { text: string };
+    const [head, ...lines] = written.split("\n");
+    expect(head).toContain("Yoga");
+    expect(lines).toHaveLength(count);
+    expect(live.data.get("session_log")).toMatchObject({ value: { length: 3 } });
+    expect(await last(live, "player_finished")).toMatchObject({
+      state_after: { screen: "artifact" },
+      event_data: { finish_reason: "completed", steps_done: count },
+    });
+  });
+
+  it("saves shuffle, random and repeat to the artifact, and nothing else of it", async () => {
+    const live = await start();
+    // Edited in another tab since the session started.
+    const [yoga] = service.artifacts["1"];
+    const edited = { ...yoga, document: { ...yoga.document, title: "Evening yoga" } };
+    service.artifacts["1"] = [edited, ...service.artifacts["1"].slice(1)];
+    live.actions.changePlaylist({ shuffle: true });
+    live.actions.changePlaylist({ random: true });
+    const playlist = { shuffle: false, random: true, repeat: true };
+    expect(shown(live)).toMatchObject({ screen: "player", ...playlist });
+    await vi.waitFor(() => expect(service.artifacts["1"][0].document).toEqual({ ...edited.document, playlist }));
+    live.actions.playerCommand("exit");
+    await vi.waitFor(() =>
+      expect(shown(live)).toMatchObject({ screen: "artifact", artifact_title: "Evening yoga", ...playlist }),
+    );
+  });
+
+  it("says when the playlist was not saved, and plays on with it", async () => {
+    const live = await start();
+    service.override = ({ method }) => (method === "PUT" ? "unreachable" : undefined);
+    live.actions.changePlaylist({ shuffle: true });
+    await vi.waitFor(() => expect(live.getState().toast?.kind).toBe("error"));
+    expect(shown(live)).toMatchObject({ screen: "player", shuffle: true });
+  });
+
+  it("says when the entry was not saved", async () => {
+    const live = await start();
+    service.override = ({ path }) => (path === "/session-log" ? "unreachable" : undefined);
+    live.actions.playerCommand("exit");
+    await vi.waitFor(() => expect(live.getState().toast?.kind).toBe("error"));
+  });
+
+  it.each([
+    ["to another screen", (live: Live) => live.actions.navigate({ screen: "session_log" }), "session_log"],
+    ["by logging out", (live: Live) => live.actions.logout(), "login"],
+    ["by closing the page", () => window.dispatchEvent(new Event("pagehide")), "artifact"],
+  ])("ends and is saved to its user when left %s", async (_name, leave, screenAfter) => {
+    const live = await start();
+    leave(live);
+    expect(shown(live).screen).toBe(screenAfter);
+    const [saved] = service.called("POST", "/session-log");
+    expect(saved).toMatchObject({ token: "1", body: { text: expect.stringContaining("Yoga") } });
+    expect(await last(live, "player_finished")).toMatchObject({
+      user_id: "1",
+      event_data: { finish_reason: "exited" },
+    });
+  });
+
+  it("waits, paused, under the settings", async () => {
+    const live = await start();
+    live.actions.navigate({ screen: "settings" });
+    expect(live.getState().previousScreen).toMatchObject({ screen: "player", player_state: "paused" });
+    live.actions.back();
+    expect(shown(live)).toMatchObject({ screen: "player", player_state: "paused" });
+    expect(service.called("POST", "/session-log")).toHaveLength(0);
+  });
+
+  it("goes back to the artifact with the browser's back button", async () => {
+    const live = await start();
+    history.back();
+    await vi.waitFor(() => expect(shown(live).screen).toBe("artifact"));
+    expect(await last(live, "player_finished")).toBeTruthy();
+  });
+
+  it("opens the artifact for a URL of the player, which only a click can start", async () => {
+    const live = await openAs(1, "#/artifacts/5/play");
+    expect(shown(live)).toMatchObject({ screen: "artifact", artifact_id: "5" });
+    expect(location.hash).toBe("#/artifacts/5");
+  });
+});
+
 describe("a refresh", () => {
   it.each([
     ["#/artifacts", { screen: "artifact_list", artifact_count: 2 }],
@@ -188,7 +312,7 @@ describe("a refresh", () => {
   });
 });
 
-describe("artifacts and sessions", () => {
+describe("artifacts and the Session Log", () => {
   it("opens an artifact, with its steps", async () => {
     await openAs(1);
     render(<LiveApp />);
@@ -205,17 +329,77 @@ describe("artifacts and sessions", () => {
     expect(await screen.findByText(text("artifact.not_found"))).toBeTruthy();
   });
 
-  it("deletes a session only after asking", async () => {
+  const openLog = async () => {
     await openAs(1);
     history.replaceState(null, "", "#/session-log");
     render(<LiveApp />);
-    const [first] = await screen.findAllByRole("button", { name: /^Delete the session Yoga/ });
+    await screen.findByText("Twister");
+  };
+  const editor = () => screen.getByLabelText<HTMLTextAreaElement>(text("session_log.label"));
+  const type = (value: string) => fireEvent.change(editor(), { target: { value } });
+  const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+
+  it("adds an entry written by hand", async () => {
+    await openLog();
+    press(text("session_log.add"));
+    expect(document.activeElement).toBe(editor());
+    type("Went for a run");
+    press(text("common.save"));
+    expect(await screen.findByText("Went for a run", { selector: ".log-text" })).toBeTruthy();
+    expect(service.called("POST", "/session-log")[0].body).toEqual({ text: "Went for a run" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    press(text("session_log.add"));
+    expect(editor().value).toBe("");
+  });
+
+  it("changes an entry in its place, and keeps the text when that fails", async () => {
+    await openLog();
+    press(/^Edit the entry Twister/);
+    expect(editor().value).toBe("Twister");
+    type("Twister\nWe fell");
+    service.override = ({ method }) => (method === "PUT" ? "unreachable" : undefined);
+    press(text("common.save"));
+    await waitFor(() => expect(screen.getByRole("dialog").querySelector(".card--error")).toBeTruthy());
+    expect(editor().value).toBe("Twister\nWe fell");
+    service.override = () => undefined;
+    press(text("common.save"));
+    await waitFor(() =>
+      expect([...document.querySelectorAll(".log-text")].map((e) => e.textContent)).toEqual([
+        "Yoga",
+        "Twister\nWe fell",
+      ]),
+    );
+    expect(service.called("PUT", "/session-log/3")).toHaveLength(2);
+  });
+
+  it("keeps unsaved text when the editor is closed, but not when it is cancelled", async () => {
+    await openLog();
+    const edit = /^Edit the entry Yoga/;
+    press(edit);
+    type("Half a thought");
+    press(text("common.close"));
+    press(edit);
+    expect(editor().value).toBe("Half a thought");
+    press(text("common.cancel"));
+    press(edit);
+    expect(editor().value).toBe("Yoga");
+    press(text("common.cancel"));
+    press(text("session_log.add"));
+    expect(editor().value).toBe("");
+    expect(service.calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  it("deletes an entry only after asking", async () => {
+    await openAs(1);
+    history.replaceState(null, "", "#/session-log");
+    render(<LiveApp />);
+    const [first] = await screen.findAllByRole("button", { name: /^Delete the entry Yoga/ });
     fireEvent.click(first);
     expect(service.calls.some((c) => c.method === "DELETE")).toBe(false);
     fireEvent.click(await screen.findByRole("button", { name: text("common.delete") }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: /^Delete the session Yoga/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Delete the entry Yoga/ })).toBeNull());
     expect(service.called("DELETE", "/session-log/4")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: /^Delete the session Twister/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Delete the entry Twister/ })).toBeTruthy();
   });
 
   const titles = (live: Live) => {

@@ -70,6 +70,12 @@ export const LogoutIcon = () => (
   </svg>
 );
 
+export const EditIcon = () => (
+  <svg {...base}>
+    <path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" />
+  </svg>
+);
+
 export const DeleteIcon = () => (
   <svg {...base}>
     <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5" />
@@ -79,6 +85,30 @@ export const DeleteIcon = () => (
 export const PlayIcon = () => (
   <svg {...base}>
     <path d="M8 5l11 7-11 7z" />
+  </svg>
+);
+
+export const PauseIcon = () => (
+  <svg {...base}>
+    <path d="M9 5v14M15 5v14" />
+  </svg>
+);
+
+export const RepeatIcon = () => (
+  <svg {...base}>
+    <path d="M5 12a7 7 0 1 0 2-5M7 3v4h4" />
+  </svg>
+);
+
+export const CheckIcon = () => (
+  <svg {...base}>
+    <path d="M5 13l4 4L19 7" />
+  </svg>
+);
+
+export const MicrophoneIcon = () => (
+  <svg {...base}>
+    <path d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM6 11a6 6 0 0 0 12 0M12 17v4" />
   </svg>
 );
 

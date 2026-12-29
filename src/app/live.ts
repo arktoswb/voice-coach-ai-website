@@ -10,11 +10,19 @@ import { codeOf, createLiveData, messageOf } from "../data/live";
 import {
   artifactById,
   artifactFields,
+  contentOf,
+  type Artifact,
   type ArtifactTask,
   type DataKinds,
   type LoginAnswer,
+  type LogEntry,
   type UserSettings,
 } from "../data/shapes";
+import { createCoachVoice } from "../player/coachVoice";
+import { createListener } from "../player/listener";
+import { createPlayer, type FinishReason, type Player } from "../player/player";
+import type { PlaylistSettings } from "../player/playlist";
+import { sessionText } from "../player/sessionText";
 import type { Flat } from "../telemetry/check";
 import { createTelemetry } from "../telemetry/telemetry";
 import { storedThemeId, storeThemeId, themeById } from "../theme/themes";
@@ -23,7 +31,10 @@ import { storedLogin, storeLogin, type Login } from "./login";
 import { hashOf, openAt, samePlace, type Place } from "./routes";
 import {
   EMPTY_CREATE,
+  EMPTY_LOG_ENTRY,
+  EMPTY_PLAYER,
   initialState,
+  isFullScreen,
   reduce,
   sameScreen,
   START_SCREEN,
@@ -48,6 +59,7 @@ export interface Live extends Omit<AppContextValue, "state"> {
 /** Makes the live app from what the tab kept and the URL. Nothing is called or sent before start(). */
 export function createLive(speaker: Speaker = createSpeaker()): Live {
   let login = storedLogin();
+  let player: Player | null = null;
   const opened = openAt(location.hash, login !== null);
 
   // The store. A dispatch shows in getState at once, so an action can go on from it.
@@ -129,9 +141,11 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
         return artifact ? { ...screen, ...artifactFields(artifact) } : screen;
       }
       case "session_log": {
-        const sessions = known("session_log");
-        return sessions ? { ...screen, session_count: sessions.length } : screen;
+        const entries = known("session_log");
+        return entries ? { ...screen, session_count: entries.length } : screen;
       }
+      case "player":
+        return player?.screen() ?? screen;
       case "create":
         return { screen: "create", ...(state.create.taskId ? { task_id: state.create.taskId } : {}) };
       case "settings":
@@ -172,6 +186,11 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     eventData?: Flat;
   }
   function go(target: ScreenState, options: GoOptions = {}): void {
+    if (player && target.screen !== "player") {
+      // Under a full screen the session waits. Any other screen ends it.
+      if (!isFullScreen(target)) return leavePlayer(target, "exited", options);
+      player.hold();
+    }
     const before = state.screen;
     if (samePlace(before, target)) {
       dispatch({ type: "overlay", overlay: null });
@@ -191,11 +210,110 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       previous: options.previous ? describe(options.previous) : undefined,
     });
     writeUrl(options.replace ?? false);
+    if (target.screen === "player") player?.release();
     telemetry.track(options.event ?? "screen_viewed", {
       stateBefore: before,
       stateAfter: state.screen,
       data: options.eventData,
     });
+  }
+
+  // The coach player: one session at a time, of the artifact as it was when it started.
+  function startPlayer(artifactId: string): void {
+    const artifact = artifactById(known("artifacts") ?? [], artifactId);
+    if (!artifact || !login || player) return;
+    const session = createPlayer({
+      artifact,
+      createVoice: (onIssue) => createCoachVoice({ api, speaker, voiceId: () => state.voiceId, onIssue }),
+      createListener,
+      onChange: () => {
+        if (player !== session) return;
+        dispatch({ type: "player", player: session.view() });
+        refreshScreens();
+      },
+      track: telemetry.track,
+      onFinish: (reason) => {
+        leavePlayer({ screen: "artifact", artifact_id: artifactId }, reason, { replace: true });
+        // Over the next screen, since the session is over with its last step.
+        if (reason === "completed") session.sayCompleted();
+      },
+    });
+    player = session;
+    dispatch({ type: "player", player: EMPTY_PLAYER });
+    const stepCount = artifact.document.steps.length;
+    go(session.screen(), {
+      event: "player_started",
+      eventData: { artifact_id: artifactId, step_count: stepCount },
+    });
+    session.start();
+  }
+  // Saves go one after another, so the last choice is the last one saved. A save replaces
+  // the whole content, so it starts from the artifact as it is now: an edit made since the
+  // session started, as in another tab, stays.
+  let playlistSaves: Promise<void> = Promise.resolve();
+  /** The newest choice for each artifact that waits to be saved. */
+  const waiting = new Map<string, PlaylistSettings>();
+  function savePlaylist(owner: Login, artifactId: string, playlist: PlaylistSettings): void {
+    waiting.set(artifactId, playlist);
+    const path = `/artifacts/${encodeURIComponent(artifactId)}`;
+    playlistSaves = playlistSaves.then(async () => {
+      // A later choice for the same artifact is saved in its place.
+      if (waiting.get(artifactId) !== playlist) return;
+      waiting.delete(artifactId);
+      try {
+        const now = await api.json<Artifact>(path, { token: owner.token });
+        const { artifact: saved } = await api.json<{ artifact: Artifact }>(path, {
+          method: "PUT",
+          body: { ...contentOf(now), playlist },
+          token: owner.token,
+        });
+        if (login === owner)
+          data.update("artifacts", (all) => all.map((one) => (String(one.id) === artifactId ? saved : one)));
+      } catch (error) {
+        if (login === owner && !loginLost(error))
+          reportError(codeOf(error), text("player.playlist_not_saved", { reason: messageOf(error) }));
+      }
+    });
+  }
+  /** Ends the session, on the way to the screen after it, and saves it to the Session Log. */
+  function leavePlayer(target: ScreenState, reason: FinishReason, options: GoOptions): void {
+    const session = player!;
+    const last = session.screen();
+    player = null;
+    const { artifact, seconds, stepsDone, steps } = session.stop();
+    // Settings can be over the player: what ends is the player under it.
+    dispatch({ type: "fields", screen: last, previousScreen: null });
+    dispatch({ type: "player", player: EMPTY_PLAYER });
+    go(target, {
+      ...options,
+      event: "player_finished",
+      eventData: {
+        artifact_id: String(artifact.id),
+        finish_reason: reason,
+        duration_ms: Math.round(seconds * 1000),
+        steps_done: stepsDone,
+        step_count: Number(last.step_count),
+      },
+    });
+    const { max_text_length } = config["content/session_log.json"];
+    if (login) void saveSession(login, sessionText(artifact.document, { seconds, steps }, max_text_length));
+  }
+  async function saveSession(owner: Login, entryText: string): Promise<void> {
+    try {
+      const entry = await api.json<LogEntry>("/session-log", {
+        method: "POST",
+        body: { text: entryText },
+        token: owner.token,
+        // The user can leave the player by closing the page.
+        keepalive: true,
+      });
+      if (login !== owner) return;
+      data.update("session_log", (entries) => [entry, ...entries]);
+      showToast(text("player.logged"));
+    } catch (error) {
+      if (login === owner && !loginLost(error))
+        reportError(codeOf(error), text("player.not_logged", { reason: messageOf(error) }));
+    }
   }
 
   // Login.
@@ -222,6 +340,8 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   }
   /** Back to the login screen with nothing left of the user but their theme. */
   function leave(): void {
+    // While the user is known: the end of their session is theirs.
+    if (player) go({ screen: config["system/routes.json"].home }, { replace: true });
     login = null;
     storeLogin(null);
     speaker.stop();
@@ -229,6 +349,7 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     dispatch({ type: "user", userId: null });
     dispatch({ type: "voice", voiceId: null });
     dispatch({ type: "create", create: EMPTY_CREATE });
+    dispatch({ type: "log_entry", logEntry: EMPTY_LOG_ENTRY });
     go(START_SCREEN);
     data.forgetUser();
   }
@@ -283,6 +404,48 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     }
     // Again, for a list read while the service was deleting.
     if (login === owner) change(without);
+  }
+
+  // Writing a Session Log entry. What was typed stays until it is saved or cancelled.
+  function openLogEntry(entry: LogEntry | null): void {
+    const id = entry && String(entry.id);
+    const { logEntry } = state;
+    if (logEntry.saving && logEntry.id !== id) return;
+    if (logEntry.id !== id || logEntry.text === logEntry.settled) {
+      const written = entry?.text ?? "";
+      dispatch({ type: "log_entry", logEntry: { ...EMPTY_LOG_ENTRY, id, text: written, settled: written } });
+    }
+    dispatch({ type: "overlay", overlay: "log_entry" });
+  }
+  /** Its words stay while the editor animates out, but not for the next time. */
+  function closeLogEntry(): void {
+    if (state.overlay === "log_entry") dispatch({ type: "overlay", overlay: null });
+    const { logEntry } = state;
+    dispatch({ type: "log_entry", logEntry: { ...logEntry, settled: logEntry.text, saving: false, error: null } });
+  }
+  async function saveLogEntry(): Promise<void> {
+    const owner = login;
+    const { id, text: written, saving } = state.logEntry;
+    if (!owner || saving || !written.trim()) return;
+    dispatch({ type: "log_entry", logEntry: { ...state.logEntry, saving: true, error: null } });
+    try {
+      const saved = await api.json<LogEntry>(id === null ? "/session-log" : `/session-log/${encodeURIComponent(id)}`, {
+        method: id === null ? "POST" : "PUT",
+        body: { text: written },
+      });
+      if (login !== owner) return;
+      data.update("session_log", (entries) =>
+        id === null ? [saved, ...entries] : entries.map((entry) => (String(entry.id) === id ? saved : entry)),
+      );
+      closeLogEntry();
+    } catch (error) {
+      if (login !== owner) return;
+      const message = messageOf(error);
+      dispatch({ type: "log_entry", logEntry: { ...state.logEntry, saving: false, error: message } });
+      // The editor shows it. Closed meanwhile, a toast does.
+      if (state.overlay === "log_entry") recordError(codeOf(error), message);
+      else reportError(codeOf(error), message);
+    }
   }
 
   // Creating. The task runs in the service: the website polls it, also after a refresh.
@@ -438,6 +601,17 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     },
     editPrompt: (prompt) => setCreate({ ...EMPTY_CREATE, prompt }),
     submitCreate: () => void submitCreate(),
+    startPlayer,
+    playerCommand: (command) => player?.command(command),
+    changePlaylist: (change) => {
+      if (!player || !login) return;
+      savePlaylist(login, String(player.screen().artifact_id), player.changePlaylist(change));
+    },
+    retryPlayerVoice: () => player?.tryAgain(),
+    openLogEntry,
+    editLogEntry: (written) => dispatch({ type: "log_entry", logEntry: { ...state.logEntry, text: written } }),
+    cancelLogEntry: closeLogEntry,
+    saveLogEntry: () => void saveLogEntry(),
     askDelete: (target) => dispatch({ type: "ask_delete", target }),
     confirmDelete: () => {
       dispatch({ type: "overlay", overlay: null });
@@ -477,11 +651,17 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       return () => listeners.delete(listener);
     },
     start() {
+      // Before telemetry's own listener, which sends what this one records. A page that
+      // comes back from the browser's cache shows the artifact.
+      const onPageHide = () => {
+        if (player) go({ screen: "artifact", artifact_id: player.screen().artifact_id }, { replace: true });
+      };
+      window.addEventListener("pagehide", onPageHide);
       const stopTelemetry = telemetry.start();
       const stopData = data.subscribe(dataChanged);
       // The browser's back and forward buttons, and a URL typed over this one.
       const onMove = () => {
-        const place = openAt(location.hash, login !== null);
+        const place = openAt(location.hash, login !== null, player?.screen() ?? null);
         const taskId = routedTask(place);
         if (taskId) dispatch({ type: "create", create: { ...EMPTY_CREATE, taskId, status: "waiting" } });
         go(place.screen, { previous: place.previous, replace: true });
@@ -490,6 +670,9 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       window.addEventListener("popstate", onMove);
       open();
       return () => {
+        player?.stop();
+        player = null;
+        window.removeEventListener("pagehide", onPageHide);
         stopTelemetry();
         stopData();
         window.removeEventListener("popstate", onMove);

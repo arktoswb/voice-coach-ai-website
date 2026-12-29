@@ -223,14 +223,42 @@
     "state_before": {
       "screen": "player",
       "artifact_id": "7",
+      "artifact_title": "Morning yoga",
+      "step_count": 3,
       "step_index": 0,
-      "player_state": "playing"
+      "player_state": "playing",
+      "shuffle": false,
+      "random": false,
+      "repeat": false,
+      "phase": "step",
+      "step_text": "Mountain pose",
+      "step_seconds": 45,
+      "next_step_text": "Downward dog",
+      "seconds_left": 20,
+      "step_number": 1,
+      "round_length": 3,
+      "round_number": 1,
+      "steps_done": 0
     },
     "state_after": {
       "screen": "player",
       "artifact_id": "7",
+      "artifact_title": "Morning yoga",
+      "step_count": 3,
       "step_index": 1,
-      "player_state": "playing"
+      "player_state": "playing",
+      "shuffle": false,
+      "random": false,
+      "repeat": false,
+      "phase": "step",
+      "step_text": "Downward dog",
+      "step_seconds": 45,
+      "next_step_text": "Child's pose",
+      "seconds_left": 45,
+      "step_number": 2,
+      "round_length": 3,
+      "round_number": 1,
+      "steps_done": 0
     },
     "event_data": {
       "artifact_id": "7",
@@ -251,6 +279,65 @@
     "api_version": "0.1.0",
     "session_id": "s_demo",
     "event_id": "00000000-0000-4000-8000-000000000010",
+    "event": "player_advanced",
+    "time_server": "2026-12-07T10:04:10.000Z",
+    "time_user": "2026-12-07T10:04:10.000+01:00",
+    "user_id": "1",
+    "state_before": {
+      "screen": "player",
+      "artifact_id": "7",
+      "artifact_title": "Morning yoga",
+      "step_count": 3,
+      "step_index": 1,
+      "player_state": "playing",
+      "shuffle": false,
+      "random": false,
+      "repeat": false,
+      "phase": "step",
+      "step_text": "Downward dog",
+      "step_seconds": 45,
+      "next_step_text": "Child's pose",
+      "seconds_left": 0,
+      "step_number": 2,
+      "round_length": 3,
+      "round_number": 1,
+      "steps_done": 0
+    },
+    "state_after": {
+      "screen": "player",
+      "artifact_id": "7",
+      "artifact_title": "Morning yoga",
+      "step_count": 3,
+      "step_index": 2,
+      "player_state": "playing",
+      "shuffle": false,
+      "random": false,
+      "repeat": false,
+      "phase": "step",
+      "step_text": "Child's pose",
+      "step_seconds": 45,
+      "seconds_left": 45,
+      "step_number": 3,
+      "round_length": 3,
+      "round_number": 1,
+      "steps_done": 1
+    },
+    "event_data": {
+      "artifact_id": "7"
+    }
+  },
+  {
+    "emitter": "website",
+    "client_system": {
+      "client": "website",
+      "device_type": "desktop",
+      "os": "macos",
+      "browser": "chrome"
+    },
+    "client_version": "0.1.0",
+    "api_version": "0.1.0",
+    "session_id": "s_demo",
+    "event_id": "00000000-0000-4000-8000-000000000011",
     "event": "player_finished",
     "time_server": "2026-12-07T10:04:30.000Z",
     "time_user": "2026-12-07T10:04:30.000+01:00",
@@ -258,7 +345,21 @@
     "state_before": {
       "screen": "player",
       "artifact_id": "7",
-      "step_index": 2
+      "artifact_title": "Morning yoga",
+      "step_count": 3,
+      "step_index": 2,
+      "player_state": "playing",
+      "shuffle": false,
+      "random": false,
+      "repeat": false,
+      "phase": "step",
+      "step_text": "Child's pose",
+      "step_seconds": 45,
+      "seconds_left": 0,
+      "step_number": 3,
+      "round_length": 3,
+      "round_number": 1,
+      "steps_done": 1
     },
     "state_after": {
       "screen": "artifact",
@@ -269,7 +370,7 @@
       "artifact_id": "7",
       "finish_reason": "completed",
       "duration_ms": 105000,
-      "steps_done": 3,
+      "steps_done": 2,
       "step_count": 3
     }
   }

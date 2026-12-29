@@ -5,12 +5,13 @@
 // configs/telemetry/events.json. The data a screen lists is not here: it comes from
 // the data layer (src/data/data.ts).
 
+import type { PlayerCommand, PlayerIssue } from "../core/config";
 import type { ScreenState } from "../telemetry/check";
 
 export type { ScreenState };
 
 /** Overlays that are not screens of their own in telemetry, so replay does not show them. */
-export type Overlay = "user_menu" | "licenses" | "delete" | null;
+export type Overlay = "user_menu" | "licenses" | "delete" | "log_entry" | null;
 
 export interface Toast {
   id: number;
@@ -38,6 +39,32 @@ export interface CreateRequest {
 
 export const EMPTY_CREATE: CreateRequest = { prompt: "", taskId: null, status: "draft", error: null };
 
+/** The Session Log entry being written. */
+export interface LogEntryDraft {
+  /** Null for a new entry. */
+  id: string | null;
+  text: string;
+  /** The text there is no need to keep: as it was opened, saved or given up. */
+  settled: string;
+  saving: boolean;
+  /** For the user, when it was not saved. */
+  error: string | null;
+}
+
+export const EMPTY_LOG_ENTRY: LogEntryDraft = { id: null, text: "", settled: "", saving: false, error: null };
+
+/** What the player shows next to its screen's fields. */
+export interface PlayerView {
+  /** asking: the browser asks the user for it. speaking: closed, since the coach speaks. */
+  microphone: "off" | "asking" | "speaking" | "starting" | "listening";
+  /** What was just heard, and the command taken from it. */
+  heard: { text: string; command: PlayerCommand | null } | null;
+  /** What does not work now, the oldest first. */
+  issues: PlayerIssue[];
+}
+
+export const EMPTY_PLAYER: PlayerView = { microphone: "off", heard: null, issues: [] };
+
 export interface AppState {
   screen: ScreenState;
   /** Where a screen over another, such as settings, returns to when closed. */
@@ -52,6 +79,8 @@ export interface AppState {
   /** Null before login, and in replay, whose events name no one. */
   userName: string | null;
   create: CreateRequest;
+  logEntry: LogEntryDraft;
+  player: PlayerView;
   toast: Toast | null;
 }
 
@@ -67,6 +96,8 @@ export type AppAction =
   | { type: "voice"; voiceId: string | null }
   | { type: "user"; userId: string | null; userName?: string }
   | { type: "create"; create: CreateRequest }
+  | { type: "log_entry"; logEntry: LogEntryDraft }
+  | { type: "player"; player: PlayerView }
   | { type: "toast"; toast: Toast | null };
 
 /** The first screen: the login gate. */
@@ -100,6 +131,8 @@ export function initialState(themeId: string): AppState {
     userId: null,
     userName: null,
     create: EMPTY_CREATE,
+    logEntry: EMPTY_LOG_ENTRY,
+    player: EMPTY_PLAYER,
     toast: null,
   };
 }
@@ -134,6 +167,10 @@ export function reduce(state: AppState, action: AppAction): AppState {
       return { ...state, userId: action.userId, userName: action.userName ?? null };
     case "create":
       return { ...state, create: action.create };
+    case "log_entry":
+      return { ...state, logEntry: action.logEntry };
+    case "player":
+      return { ...state, player: action.player };
     case "toast":
       return { ...state, toast: action.toast };
   }

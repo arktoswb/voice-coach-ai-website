@@ -55,6 +55,7 @@ const DevServerSchema = z.object({
   description: z.string(),
   host: z.string(),
   port: z.number().int().positive(),
+  phone: z.object({ host: z.string(), port: z.number().int().positive(), service_path: z.string().startsWith("/") }),
 });
 
 const WebToolsSchema = z.object({
@@ -85,10 +86,14 @@ const RoutesSchema = z
         path: z.string().regex(/^(\/([a-z0-9-]+|\{[a-z0-9_]+\}))+$/, "a path is /words or /{field}, by segment"),
         query: z.array(snakeName),
         requires_login: z.boolean(),
+        opens_as: snakeName.optional(),
       }),
     ),
   })
   .superRefine((value, ctx) => {
+    for (const [screen, { opens_as }] of Object.entries(value.screens))
+      if (opens_as && (!value.screens[opens_as] || value.screens[opens_as].opens_as))
+        ctx.addIssue({ code: "custom", message: `${screen} opens as ${opens_as}, which a URL cannot open` });
     for (const screen of [value.home, value.login])
       if (!(screen in value.screens)) ctx.addIssue({ code: "custom", message: `${screen} has no route` });
     if (value.screens[value.login]?.requires_login)
@@ -214,6 +219,69 @@ const UserMenuSchema = z.object({
   ),
 });
 
+const seconds = z.number().nonnegative();
+const CommandSchema = z.object({
+  when: z.enum(["playing", "paused", "any"]),
+  phrases: z.array(z.string().min(1)).min(1),
+});
+
+const PlayerSchema = z
+  .object({
+    description: z.string(),
+    commands: z.object({
+      pause: CommandSchema,
+      resume: CommandSchema,
+      repeat: CommandSchema,
+      next: CommandSchema,
+      done: CommandSchema,
+      exit: CommandSchema,
+    }),
+    listening: z.object({
+      language: z.string(),
+      after_speech_seconds: seconds,
+      command_cooldown_seconds: seconds,
+      settle_seconds: seconds,
+      max_command_words: z.number().int().positive(),
+      restart_seconds: seconds,
+      max_failures: z.number().int().positive(),
+      permission_wait_seconds: seconds,
+      heard_seconds: seconds,
+      heard_words: z.number().int().positive(),
+    }),
+    timing: z.object({
+      tick_ms: z.number().int().positive(),
+      ready_seconds: z.number().int().nonnegative(),
+      count_down_from: z.number().int().nonnegative(),
+      count_down_min_step_seconds: seconds,
+      after_answer_seconds: seconds,
+      suspended_after_seconds: z.number().positive(),
+    }),
+    speech: z.object({
+      max_wait_seconds: z.number().positive(),
+      audio_start_seconds: z.number().positive(),
+      kept_lines: z.number().int().positive(),
+    }),
+  })
+  .superRefine(({ commands }, ctx) => {
+    const phrases = Object.values(commands).flatMap((command) => command.phrases);
+    if (new Set(phrases).size !== phrases.length)
+      ctx.addIssue({ code: "custom", message: "a phrase belongs to one command, once" });
+  });
+
+const SessionLogSchema = z.object({ description: z.string(), max_text_length: z.number().int().positive() });
+
+/** Problems that stop voice from working in the player, as player_issue records them. */
+export const PLAYER_ISSUES = [
+  "microphone_denied",
+  "microphone_missing",
+  "insecure_page",
+  "speech_recognition_unsupported",
+  "speech_recognition_failed",
+  "audio_autoplay_blocked",
+  "speech_audio_failed",
+] as const;
+export type PlayerIssue = (typeof PLAYER_ISSUES)[number];
+
 // Text is free-form by place; code reads the keys it needs through text() in text.ts.
 type TextTree = { [key: string]: string | TextTree };
 const TextSchema: z.ZodType<TextTree> = z.lazy(() => z.record(z.string(), z.union([z.string(), TextSchema])));
@@ -321,6 +389,8 @@ export const CONFIG_FILES = {
   "content/themes.json": ThemesSchema,
   "content/fonts.json": FontsSchema,
   "content/user_menu.json": UserMenuSchema,
+  "content/player.json": PlayerSchema,
+  "content/session_log.json": SessionLogSchema,
   "content/text.json": TextSchema,
   "telemetry/events.json": EventsSchema,
   "telemetry/format.json": TelemetryFormatSchema,
@@ -338,6 +408,7 @@ export type FontsConfig = Config["content/fonts.json"];
 export type EventsConfig = Config["telemetry/events.json"];
 export type TelemetryFormat = Config["telemetry/format.json"];
 export type TextConfig = TextTree;
+export type PlayerCommand = keyof Config["content/player.json"]["commands"];
 export { THEME_SLOTS };
 
 /** Checks raw files against CONFIG_FILES. Keys are paths under configs/. */
@@ -391,6 +462,9 @@ export function bundledConfigFiles(): Record<string, unknown> {
 }
 
 export const config: Config = loadConfig(bundledConfigFiles());
+
+/** Where the service answers: another place than its config says when the page is opened from a phone (vite.config.ts). */
+export const serviceUrl: string = import.meta.env.VITE_SERVICE_URL ?? config["system/service.json"].base_url;
 
 /** The website's own version: the last entry of configs/versions.json. */
 export const clientVersion: string = config["versions.json"].versions.at(-1)!.version;

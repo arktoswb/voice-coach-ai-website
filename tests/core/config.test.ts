@@ -26,6 +26,16 @@ describe("config loader", () => {
     expect(() => loadConfig(files)).toThrow(/unknown font no_such_font/);
   });
 
+  it("fails on a phrase that two player commands share", () => {
+    const files = structuredClone(bundledConfigFiles()) as Record<
+      string,
+      { commands: Record<string, { phrases: string[] }> }
+    >;
+    const { commands } = files["content/player.json"];
+    commands.pause.phrases.push(commands.next.phrases[0]);
+    expect(() => loadConfig(files)).toThrow(/belongs to one command/);
+  });
+
   it("fails on a website event named as a server event", () => {
     const files = structuredClone(bundledConfigFiles()) as Record<
       string,

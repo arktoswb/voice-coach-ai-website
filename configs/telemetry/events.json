@@ -78,7 +78,7 @@
       "fields": {}
     },
     "player": {
-      "description": "The coach player.",
+      "description": "The coach player. Its fields hold the current step as the user saw it, so a replay shows it also after the artifact changed.",
       "fields": {
         "artifact_id": {
           "type": "string",
@@ -90,7 +90,7 @@
         },
         "step_index": {
           "type": "integer",
-          "description": "Index of the current step, from 0."
+          "description": "Index of the current step in the artifact's steps, from 0."
         },
         "player_state": {
           "type": "enum",
@@ -108,15 +108,64 @@
         "repeat": {
           "type": "boolean",
           "description": "Playlist setting: start again after the last step."
+        },
+        "artifact_title": {
+          "type": "string",
+          "description": "The artifact's title when the session started."
+        },
+        "phase": {
+          "type": "enum",
+          "values": ["ready", "step", "answer"],
+          "description": "ready: the countdown before the first step. step: the current step. answer: the coach says the step's answer."
+        },
+        "step_text": {
+          "type": "string",
+          "description": "The current step's text."
+        },
+        "step_seconds": {
+          "type": "integer",
+          "description": "How long the current step lasts. Absent for a step with no time."
+        },
+        "step_reps": {
+          "type": "integer",
+          "description": "How many times the current step is done. Absent for a step with no count."
+        },
+        "step_answer": {
+          "type": "string",
+          "description": "The current step's answer, once the coach says it."
+        },
+        "next_step_text": {
+          "type": "string",
+          "description": "The text of the step after this one. Absent on the last."
+        },
+        "seconds_left": {
+          "type": "integer",
+          "description": "Seconds left on the countdown. Absent when nothing counts down."
+        },
+        "step_number": {
+          "type": "integer",
+          "description": "The current step's place in this round, from 1."
+        },
+        "round_length": {
+          "type": "integer",
+          "description": "Number of steps in this round."
+        },
+        "round_number": {
+          "type": "integer",
+          "description": "How many times the playlist has started, from 1."
+        },
+        "steps_done": {
+          "type": "integer",
+          "description": "Number of steps finished in this session so far."
         }
       }
     },
     "session_log": {
-      "description": "The list of finished coach sessions.",
+      "description": "The user's Session Log: a list of text entries, written by the coach at the end of a session or by hand.",
       "fields": {
         "session_count": {
           "type": "integer",
-          "description": "Number of sessions in the list."
+          "description": "Number of entries in the list."
         }
       }
     },
@@ -291,7 +340,7 @@
         "command": {
           "type": "enum",
           "values": ["pause", "resume", "repeat", "next", "done", "exit"],
-          "description": "A player command. done is the trigger that finishes a counted step.",
+          "description": "A player command. done finishes the current step. next does too, but skips a timed step before its time is over.",
           "required": true
         },
         "input": {
@@ -305,6 +354,46 @@
           "max_length": 500,
           "description": "What speech recognition heard.",
           "required": false
+        }
+      }
+    },
+    {
+      "name": "player_advanced",
+      "description": "The player went on by itself: the countdown before the first step ended, a timed step ended, or the coach finished an answer.",
+      "requires_user": true,
+      "state_before": {
+        "screens": ["player"],
+        "required": ["player_state", "step_index"]
+      },
+      "state_after": {
+        "screens": ["player"],
+        "required": ["player_state", "step_index"]
+      },
+      "fields": {
+        "artifact_id": {
+          "type": "string",
+          "description": "An artifact's id.",
+          "required": true
+        }
+      }
+    },
+    {
+      "name": "player_playlist_changed",
+      "description": "The user turned shuffle, random or repeat on or off in the player, which also saves it to the artifact. The states hold the settings before and after.",
+      "requires_user": true,
+      "state_before": {
+        "screens": ["player"],
+        "required": ["shuffle", "random", "repeat"]
+      },
+      "state_after": {
+        "screens": ["player"],
+        "required": ["shuffle", "random", "repeat"]
+      },
+      "fields": {
+        "artifact_id": {
+          "type": "string",
+          "description": "An artifact's id.",
+          "required": true
         }
       }
     },
@@ -333,7 +422,7 @@
     },
     {
       "name": "player_issue",
-      "description": "Voice stopped working in the player: no microphone permission, no speech recognition, or no coach audio.",
+      "description": "Voice stopped working in the player: the microphone, speech recognition, or the coach's audio.",
       "requires_user": true,
       "state_before": {
         "screens": ["player"],
@@ -350,7 +439,10 @@
           "type": "enum",
           "values": [
             "microphone_denied",
+            "microphone_missing",
+            "insecure_page",
             "speech_recognition_unsupported",
+            "speech_recognition_failed",
             "audio_autoplay_blocked",
             "speech_audio_failed"
           ],

@@ -71,6 +71,9 @@ export function ArtifactScreen({ screen }: { screen: ScreenState }) {
           {playlistOn.map((setting) => text(`artifact.${setting}`)).join(", ")}
         </p>
       )}
+      <Button className="artifact-start" onClick={() => actions.startPlayer(String(artifact.id))}>
+        {text("artifact.start")}
+      </Button>
       <h3 className="artifact-label">{text("artifact.steps")}</h3>
       <ol className="artifact-steps">
         {steps.map((step, index) => (

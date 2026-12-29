@@ -78,11 +78,11 @@ Lists follow it in `src/data/replay.ts`: a list recorded as empty shows empty wh
 
 ### What the analytics dashboard needs to add
 
-A play button on each telemetry session that opens `<web tools>/replay/`, and posts that session's records with the data they need, as `dataNeeded` asks for it, as `integration_docs/REPLAY.md` describes: users' settings, artifacts and Session Log rows, and the service's content, in the service's shapes.
+A play button on each telemetry session that opens `<web tools>/replay/`, and posts that session's records with the data they need, as `dataNeeded` asks for it, as `integration_docs/REPLAY.md` describes: users' settings, artifacts and Session Log entries, and the service's content, in the service's shapes.
 
 ### Where replayed content comes from
 
-Analytics stores only the fields its views use (`stored` in its `configs/entities.json`): users with their names and settings, but no artifact documents, no titles, start times or steps of Session Log rows, and no example prompts or voices. Three sources cover the rest:
+Analytics stores only the fields its views use (`stored` in its `configs/entities.json`): users with their names and settings, but no artifact documents, no texts of Session Log entries, and no example prompts or voices. Three sources cover the rest:
 
 - Events hold the small content an event is about, as the user saw it: an open artifact's `artifact_title` and `artifact_updated_at`, and with the coach player the text of the current step. They stay true after the artifact is changed or deleted. An event does not hold an artifact's whole list of steps: state repeats before and after every event, and 200 steps do not fit a field.
 - The analytics backend asks the service for the rest when an admin plays a session, and stores none of it, so analytics keeps no copy that outlives a deleted artifact. This is content as it is now; when `artifact_updated_at` differs, the replay says the artifact changed since. `integration_docs/REPLAY.md` says what the service and analytics add for it.
@@ -90,7 +90,7 @@ Analytics stores only the fields its views use (`stored` in its `configs/entitie
 
 ### Limits
 
-- Typing, scrolling, focus and audio are not replayed. The user menu and windows that are not telemetry screens are not shown either; a field or an event would add them.
+- Typing, scrolling, focus and audio are not replayed. The player's countdown is not either: the seconds left show as each event recorded them. The user menu and windows that are not telemetry screens are not shown either; a field or an event would add them.
 - A screen this website version does not draw, such as one from a newer or a removed version, shows as a placeholder with its recorded fields, so any session plays.
 - Events play in `time_user` order. Server events take `time_user` from `X-Client-Time` when the request was sent, so they sit next to the client events that caused them. Gaps longer than `max_gap_ms` in `configs/web_tools/replay.json` play shortened; the list keeps real times.
 - Events lost before a send, such as when a tab is killed, are partly recovered: each event's `state_before` tells replay where the user was.
@@ -131,4 +131,21 @@ After a refresh, or on the first visit to the Session Log, a screen is recorded 
 
 ## Secure contexts on another device
 
-A phone or another computer that opens the dev server by the computer's LAN address loads it over plain http, which is not a secure context. `crypto.randomUUID` is missing there, so `src/core/ids.ts` falls back to `getRandomValues`. The microphone needs a secure context too, so testing voice from another device needs https for the dev server or a tunnel, decided with the coach player.
+A phone or another computer that opens the dev server by the computer's LAN address loads it over plain http, which is not a secure context. `crypto.randomUUID` is missing there, so `src/core/ids.ts` falls back to `getRandomValues`. The microphone needs a secure context too, so `npm run dev:phone` serves the website over https with a certificate made on the spot, and passes the service through its own address: a phone cannot reach the service at the computer's localhost address, and an https page may not call an http one. A tunnel would need an account and would put the service on the internet. It is a mode of its own, since it opens the website and the service to the whole network.
+
+## The coach player
+
+- The session runs in `src/player/`, outside React, and the screen draws the fields it gives. They are also the screen's telemetry state, so a replay shows each step as the user saw it: its text, amount, answer, the seconds left and what comes next, even after the artifact changed. `player_advanced` records the steps that no command started.
+- A timed step's clock starts when the coach finished the step's line, so a long question takes no time from its answer. The session is longer than the sum of its steps by what the coach says.
+- The microphone closes before the coach speaks and opens again shortly after, so the coach never answers its own words. Each opening is a new recognizer, so nothing heard before a command can come back after it; for a moment after a command the same one is not taken again.
+- A command is a short utterance that holds one of its phrases. In a step with an answer the whole utterance must be over first, since the user speaks the answer aloud and it may start with a command's word.
+- Safari reports the end of an utterance late or not at all, so words that do not change for a moment count as whole.
+- The browser is asked for the microphone in the click on Start, before the coach's first line, since a browser may refuse to ask later and a question would talk over the coach. A user who does not answer it is not waited for long.
+- Sound is started in the same click, with Web Audio, which then plays every later line without one. When the browser blocks it anyway, the player says so with a button to try again, and the steps go on.
+- Each problem, of the microphone or the voice, has its own message and leaves the buttons working.
+- The Session Log entry of a session is a text the user can change: the artifact, the playing time, and a line for each step with the time really spent on it, without pauses and the coach's line. A timed step cut short, by "next", "done" or the end of the session, says how much of its time was done. One left before its clock started is not listed.
+- "Next" skips the rest of a timed step, its answer included, and "done" finishes it early. In the other steps both finish it.
+- An artifact has no voice commands of its own: the service took them out of the artifact's format, so the player has only those in `player.json`.
+- Shuffle, random and repeat in the player are the artifact's own settings: a change plays at once and is saved to the artifact, as an edit that can be undone. The service replaces an artifact's whole content, so the save reads it first and changes only the playlist. When it fails, the user is told, and the change stays for the session.
+- Leaving the player in any way ends and saves the session, closing the page included. Settings over it only pause it. A URL cannot start a session, since the browser wants a click for sound: it opens the artifact.
+- A clock that stood still for long, as on a locked phone, pauses the session rather than count the time. The screen is kept on while a session runs, where the browser can.

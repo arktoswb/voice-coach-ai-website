@@ -48,7 +48,11 @@ const SHOWS: Record<DataKind, (state: Shown) => boolean> = {
   example_prompts: (state) => state.screen === "artifact_list" && !state.artifact_count,
   voices: (state) => state.screen === "settings",
   // A list recorded as empty needs nothing.
-  artifacts: (state) => state.screen === "artifact" || (state.screen === "artifact_list" && state.artifact_count !== 0),
+  // The player records its step. A session from before it did needs the artifact.
+  artifacts: (state) =>
+    state.screen === "artifact" ||
+    (state.screen === "player" && state.step_text === undefined) ||
+    (state.screen === "artifact_list" && state.artifact_count !== 0),
   session_log: (state) => state.screen === "session_log" && state.session_count !== 0,
 };
 

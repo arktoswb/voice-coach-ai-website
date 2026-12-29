@@ -28,12 +28,10 @@ const ArtifactSchema = z.looseObject({
   }),
 });
 
-const SessionLogRowSchema = z.looseObject({
+const LogEntrySchema = z.looseObject({
   id: Id,
-  artifact_title: z.string(),
-  started_at: z.string(),
-  duration_seconds: z.number(),
-  steps: z.array(StepSchema),
+  text: z.string(),
+  created_at: z.string(),
 });
 
 const ExamplePromptSchema = z.looseObject({ id: z.string(), title: z.string(), prompt: z.string() });
@@ -46,7 +44,7 @@ const VoiceCatalogSchema = z.looseObject({
 export type UserSummary = z.infer<typeof UserSchema>;
 export type ArtifactStep = z.infer<typeof StepSchema>;
 export type Artifact = z.infer<typeof ArtifactSchema>;
-export type SessionLogRow = z.infer<typeof SessionLogRowSchema>;
+export type LogEntry = z.infer<typeof LogEntrySchema>;
 export type ExamplePrompt = z.infer<typeof ExamplePromptSchema>;
 export type VoiceCatalog = z.infer<typeof VoiceCatalogSchema>;
 
@@ -58,8 +56,8 @@ export interface DataKinds {
   voices: VoiceCatalog;
   /** The logged-in user's artifacts, newest first. */
   artifacts: Artifact[];
-  /** The logged-in user's finished sessions, newest first. */
-  session_log: SessionLogRow[];
+  /** The logged-in user's Session Log entries, newest first. */
+  session_log: LogEntry[];
 }
 
 export type DataKind = keyof DataKinds;
@@ -73,7 +71,7 @@ export const USER_KINDS = ["artifacts", "session_log"] as const;
 export const PassedDataSchema = z.object({
   users: z.record(z.string(), z.object({ theme: z.string().optional(), voice_id: z.string().optional() })).optional(),
   artifacts: z.record(z.string(), z.array(ArtifactSchema)).optional(),
-  session_log: z.record(z.string(), z.array(SessionLogRowSchema)).optional(),
+  session_log: z.record(z.string(), z.array(LogEntrySchema)).optional(),
   content: z
     .object({
       login_users: z.array(UserSchema).optional(),
@@ -104,6 +102,14 @@ export interface ArtifactTask {
   artifact: Artifact | null;
   error: { code: string; message: string } | null;
   client_polling: { interval_seconds: number; give_up_after_seconds: number } | null;
+}
+
+/** An artifact's content as a client saves it: the service sets the rest of the document itself. */
+export function contentOf({ document }: Artifact): Record<string, unknown> {
+  const content: Record<string, unknown> = { ...document };
+  delete content.schema_version;
+  delete content.ai_can_read;
+  return content;
 }
 
 /** The fields telemetry records for an open artifact, from its document. */
