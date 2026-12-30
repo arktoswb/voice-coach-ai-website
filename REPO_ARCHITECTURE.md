@@ -14,13 +14,13 @@ This repo is the website: the web client of the service, a single page app with 
 - `CLAUDE.md`. Commands, session start and end routine, rules.
 - `REPO_ARCHITECTURE.md`. This file.
 - `package.json`, `package-lock.json`, `.nvmrc`. Dependencies, scripts and the Node version.
-- `tsconfig.json`, `vite.config.ts`, `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `cspell.json`. Tool settings. `vite.config.ts` reads the dev server's host and port from `configs/system/dev_server.json`, and `web_tools/vite.config.ts` the web tools' from `configs/web_tools/web_tools.json`: the only places outside `src/core/config.ts` that read a config, since they run in Node before the app. `vite.config.ts` also reads the service's URL, which it passes through for a phone.
+- `tsconfig.json`, `vite.config.ts`, `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `cspell.json`. Tool settings. `vite.config.ts` reads the dev server's host and port from `configs/system/dev_server.json`, and `web_tools/vite.config.ts` the web tools' from `configs/web_tools/web_tools.json`: the only places outside `src/core/config.ts` that read a config, since they run in Node before the app.
 - `index.html`. The page Vite serves and builds from.
 - `configs/`. JSON files that configure the website. All business logic lives here. No loose constants in code. A new feature that can use a config gets one. Every file has a typed model in `src/core/config.ts`, the only code that reads them, and loading fails on a file without a model or a model without a file. Vite bundles them at build time.
   - `versions.json`. The website's own version line: released versions and the version in development, with their changes. The last entry is sent as `X-Client-Version`.
   - `system/`
     - `service.json`. The service's URL, the service API version the website is built against (`X-API-Version`), header names, request timeout.
-    - `dev_server.json`. Host and port of `npm run dev` and `npm run preview`, and of `npm run dev:phone`, which serves a phone over https.
+    - `dev_server.json`. Host and port of `npm run dev` and `npm run preview`.
     - `shell.json`. Overlay transition time, toast times, where the browser keeps the theme before login and a tab keeps its login.
     - `routes.json`. The URL of each screen, which screens need a login, which open as another from a URL, and the screen a user lands on.
   - `web_tools/`. Settings of the web tools, which the website itself does not use.

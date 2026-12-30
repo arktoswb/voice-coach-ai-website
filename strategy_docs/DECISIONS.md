@@ -131,7 +131,7 @@ After a refresh, or on the first visit to the Session Log, a screen is recorded 
 
 ## Secure contexts on another device
 
-A phone or another computer that opens the dev server by the computer's LAN address loads it over plain http, which is not a secure context. `crypto.randomUUID` is missing there, so `src/core/ids.ts` falls back to `getRandomValues`. The microphone needs a secure context too, so `npm run dev:phone` serves the website over https with a certificate made on the spot, and passes the service through its own address: a phone cannot reach the service at the computer's localhost address, and an https page may not call an http one. A tunnel would need an account and would put the service on the internet. It is a mode of its own, since it opens the website and the service to the whole network.
+A phone or another computer that opens the dev server by the computer's LAN address loads it over plain http, which is not a secure context. `crypto.randomUUID` is missing there, so `src/core/ids.ts` falls back to `getRandomValues`. The microphone needs a secure context too, so voice commands are off there and the buttons work. The dev server has no https mode: this is a web app, developed and tried in a browser on the same computer.
 
 ## The coach player
 

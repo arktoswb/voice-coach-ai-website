@@ -55,7 +55,6 @@ const DevServerSchema = z.object({
   description: z.string(),
   host: z.string(),
   port: z.number().int().positive(),
-  phone: z.object({ host: z.string(), port: z.number().int().positive(), service_path: z.string().startsWith("/") }),
 });
 
 const WebToolsSchema = z.object({
@@ -462,9 +461,6 @@ export function bundledConfigFiles(): Record<string, unknown> {
 }
 
 export const config: Config = loadConfig(bundledConfigFiles());
-
-/** Where the service answers: another place than its config says when the page is opened from a phone (vite.config.ts). */
-export const serviceUrl: string = import.meta.env.VITE_SERVICE_URL ?? config["system/service.json"].base_url;
 
 /** The website's own version: the last entry of configs/versions.json. */
 export const clientVersion: string = config["versions.json"].versions.at(-1)!.version;

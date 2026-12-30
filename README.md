@@ -28,8 +28,6 @@ npm run check    # all CI checks
 
 Voice commands use the browser's speech recognition: Chrome and Safari have it. Chrome sends what the microphone hears to Google to recognize it, and Safari may send it to Apple.
 
-To try it on a phone in the same network, run `npm run dev:phone` and open the `https` network address it prints. The certificate is made on your computer, so the phone warns about it once. While it runs, anyone in the network can open the website and reach the service through it.
-
 Web tools, apart from the website, run with `npm run tools` at http://127.0.0.1:3001: a session replay and a themes editor. Replay a session at http://127.0.0.1:3001/replay/: open a JSON file of a session's event records, such as `tests/fixtures/session.json`, alone or with the data they need. The analytics dashboard can pass a session in by window messages instead; the page calls no service. How to integrate it: [integration_docs/REPLAY.md](integration_docs/REPLAY.md).
 
 ## License

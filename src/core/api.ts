@@ -4,7 +4,7 @@
 // the service's one error shape.
 
 import { clientSystem, type ClientSystem } from "./clientSystem";
-import { clientVersion, config, serviceUrl } from "./config";
+import { clientVersion, config } from "./config";
 import { localIsoWithOffset } from "./time";
 
 export class ApiError extends Error {
@@ -74,7 +74,7 @@ export function createApi(context: ApiContext): Api {
     const timer = setTimeout(() => abort.abort(), service.request_timeout_seconds * 1000);
     const done = () => clearTimeout(timer);
     try {
-      const response = await doFetch(serviceUrl + path, {
+      const response = await doFetch(service.base_url + path, {
         method: request.method ?? "GET",
         headers,
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
