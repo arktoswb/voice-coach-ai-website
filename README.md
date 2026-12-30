@@ -6,7 +6,7 @@ Work in progress. What works now:
 
 - Log in by picking a user or typing a new name. There are no passwords.
 - Artifacts: list, open and delete. Describe a new one for AI to create; an empty list offers example prompts to start from.
-- The coach player: it speaks each step in the voice you picked, keeps the time or waits for you, and listens for "pause", "repeat", "next" and "done". Shuffle, random and repeat all, saved to the artifact. Every session goes to the Session Log, with the time spent on each step. The buttons do the same where the browser has no microphone or no speech recognition.
+- The coach player: it speaks each step in the voice you picked, keeps the time or waits for you, and listens for "pause", "repeat", "next" and "done". Shuffle, random and repeat all, saved to the artifact. In a quiz you can say the answer aloud, and the coach tells you when it is right. Every session goes to the Session Log, with the time spent on each step and the answers you got right. The buttons do the same where the browser has no microphone or no speech recognition.
 - Session Log: text entries, written by the coach after each session or by you, to edit and delete.
 - Settings: five color themes, and 12 coach voices with a preview, saved to the user.
 - A refresh keeps the user, the screen and the open artifact.

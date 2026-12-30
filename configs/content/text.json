@@ -70,6 +70,8 @@
     "playing": "Go",
     "paused": "Paused",
     "answer": "Answer",
+    "right": "Correct",
+    "answers_right": "{count} right",
     "unit_seconds": "seconds",
     "unit_second": "second",
     "unit_reps": "reps",
@@ -90,6 +92,7 @@
       "asking": "Allow the microphone to control the coach by voice",
       "speaking": "Coach is speaking",
       "listening": "Listening. Say {commands}",
+      "listening_answer": "Listening. Say your answer, or {commands}",
       "starting": "Opening the microphone",
       "off": "Voice commands are off"
     },
@@ -112,6 +115,8 @@
       "title": "{title}, {duration}",
       "step": "{step} ({detail})",
       "part": "{spent} of {planned}",
+      "right": "answered right",
+      "score": "{right} of {total} answers right",
       "more": "And {count} more steps"
     },
     "say": {
@@ -120,6 +125,8 @@
       "counted": "{step} {amount}.",
       "done_reminder": "Say {word} when you are done.",
       "next_reminder": "Say {word} for the next one.",
+      "answer_reminder": "Say your answer, or {word} to hear it.",
+      "right": "Correct!",
       "paused": "Paused.",
       "resumed": "Let's go.",
       "completed": "All done. Great job!",

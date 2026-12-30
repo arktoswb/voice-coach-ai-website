@@ -33,6 +33,7 @@ export function stepLine(step: ArtifactStep, options: { first: boolean; listenin
       : text("player.say.counted", { step: sentence(step.text), amount: counted("amounts.reps", step.reps) });
   // Only once: on every step it would drown the steps themselves.
   if (!options.first || !options.listening) return said;
+  if (step.answer) return `${said} ${text("player.say.answer_reminder", { word: wordFor("next") })}`;
   return step.reps === undefined
     ? `${said} ${text("player.say.next_reminder", { word: wordFor("next") })}`
     : `${said} ${text("player.say.done_reminder", { word: wordFor("done") })}`;

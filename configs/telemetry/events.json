@@ -134,6 +134,18 @@
           "type": "string",
           "description": "The current step's answer, once the coach says it."
         },
+        "step_has_answer": {
+          "type": "boolean",
+          "description": "Whether the current step has an answer, which the user may say aloud."
+        },
+        "answer_right": {
+          "type": "boolean",
+          "description": "Whether the answer the user said is the step's. Absent when the user said none."
+        },
+        "answers_right": {
+          "type": "integer",
+          "description": "Number of questions answered right aloud in this session so far."
+        },
         "next_step_text": {
           "type": "string",
           "description": "The text of the step after this one. Absent on the last."
@@ -358,6 +370,32 @@
       }
     },
     {
+      "name": "player_answered",
+      "description": "The user said an answer to a step aloud, right or not, which finishes the step. state_after has the step's answer.",
+      "requires_user": true,
+      "state_before": {
+        "screens": ["player"],
+        "required": ["player_state", "step_index"]
+      },
+      "state_after": {
+        "screens": ["player"],
+        "required": ["player_state", "step_index", "answer_right"]
+      },
+      "fields": {
+        "artifact_id": {
+          "type": "string",
+          "description": "An artifact's id.",
+          "required": true
+        },
+        "heard_text": {
+          "type": "string",
+          "max_length": 500,
+          "description": "What speech recognition heard.",
+          "required": true
+        }
+      }
+    },
+    {
       "name": "player_advanced",
       "description": "The player went on by itself: the countdown before the first step ended, a timed step ended, or the coach finished an answer.",
       "requires_user": true,
@@ -399,7 +437,7 @@
     },
     {
       "name": "voice_command_unmatched",
-      "description": "Speech recognition heard something in the player that matched no command.",
+      "description": "Speech recognition heard something in the player that matched no command and was no answer to the step.",
       "requires_user": true,
       "state_before": {
         "screens": ["player"],

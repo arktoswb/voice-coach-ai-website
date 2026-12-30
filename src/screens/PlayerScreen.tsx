@@ -38,6 +38,7 @@ function Player({ screen }: { screen: ScreenState }) {
   const paused = screen.player_state === "paused";
   const phase = String(screen.phase ?? "step");
   const counted = screen.step_reps !== undefined;
+  const right = phase === "answer" && screen.answer_right === true;
   const finish: PlayerCommand = counted && phase === "step" ? "done" : "next";
   return (
     <div className="screen-body player">
@@ -48,10 +49,16 @@ function Player({ screen }: { screen: ScreenState }) {
         <h2 className="screen-title">{screen.artifact_title}</h2>
       </div>
       <div className="player-status">
-        <span className={`player-phase${paused || phase !== "step" ? " player-phase--quiet" : ""}`}>
-          {text(paused ? "player.paused" : phase === "step" ? "player.playing" : `player.${phase}`)}
+        <span className={`player-phase${paused || (phase !== "step" && !right) ? " player-phase--quiet" : ""}`}>
+          {text(
+            paused ? "player.paused" : right ? "player.right" : phase === "step" ? "player.playing" : `player.${phase}`,
+          )}
         </span>
-        <span>{placeOf(screen)}</span>
+        <span>
+          {placeOf(screen)}
+          {screen.answers_right !== undefined &&
+            `, ${text("player.answers_right", { count: String(screen.answers_right) })}`}
+        </span>
       </div>
       <Progress screen={screen} />
 
@@ -80,7 +87,7 @@ function Player({ screen }: { screen: ScreenState }) {
         </Control>
       </div>
 
-      <Voice view={state.player} paused={paused} finish={finish} />
+      <Voice view={state.player} paused={paused} finish={finish} asks={screen.step_has_answer === true} />
 
       <div className="player-playlist" role="group" aria-label={text("player.playlist")}>
         {PLAYLIST.map(([setting, label]) => (
@@ -173,7 +180,8 @@ function Control(props: { label: string; main?: boolean; onClick: () => void; ch
 }
 
 /** What does not work and a way to try again, whether the coach listens, and what was heard. */
-function Voice({ view, paused, finish }: { view: PlayerView; paused: boolean; finish: PlayerCommand }) {
+function Voice(props: { view: PlayerView; paused: boolean; finish: PlayerCommand; asks: boolean }) {
+  const { view, paused, finish, asks } = props;
   const { mode, actions } = useApp();
   const { microphone, heard, issues } = view;
   const canRetry = issues.some((issue) => issue !== "speech_recognition_unsupported" && issue !== "insecure_page");
@@ -186,7 +194,9 @@ function Voice({ view, paused, finish }: { view: PlayerView; paused: boolean; fi
       {mode === "live" && microphone !== "off" && (
         <p className={`player-microphone${microphone === "listening" ? " player-microphone--open" : ""}`}>
           <MicrophoneIcon />
-          {text(`player.mic.${microphone}`, { commands })}
+          {text(`player.mic.${microphone}${microphone === "listening" && asks && !paused ? "_answer" : ""}`, {
+            commands,
+          })}
         </p>
       )}
       <p className={`player-heard${heard?.command ? " player-heard--command" : ""}`} aria-live="polite">

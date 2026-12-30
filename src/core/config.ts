@@ -247,6 +247,14 @@ const PlayerSchema = z
       heard_seconds: seconds,
       heard_words: z.number().int().positive(),
     }),
+    answers: z.object({
+      max_extra_words: z.number().int().nonnegative(),
+      ignored_words: z.array(z.string().min(1)).min(1),
+      same_words: z.record(z.string(), z.string().min(1)),
+      signs: z.record(z.string().min(1), z.string().min(1)),
+      numbers: z.record(z.string(), z.number().int().nonnegative()),
+      scales: z.record(z.string(), z.number().int().positive()),
+    }),
     timing: z.object({
       tick_ms: z.number().int().positive(),
       ready_seconds: z.number().int().nonnegative(),

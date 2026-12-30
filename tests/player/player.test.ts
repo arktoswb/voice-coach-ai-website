@@ -9,7 +9,7 @@ import { checkEvent } from "../../src/telemetry/check";
 import type { TrackInput } from "../../src/telemetry/telemetry";
 import { artifact } from "../app/service";
 
-const { listening, timing } = config["content/player.json"];
+const { answers, listening, timing } = config["content/player.json"];
 const LINE_SECONDS = 1;
 // Longer than the seconds counted out loud, and than any wait in the config a test skips.
 const SECONDS = Math.ceil(timing.count_down_min_step_seconds) + timing.count_down_from + 20;
@@ -259,9 +259,66 @@ describe("answers", () => {
     await toListening();
     await hear(wordFor("next"), false);
     expect(player.screen().phase).toBe("step");
-    await hear(`${wordFor("next")} word word word word word`);
+    const talk = Array.from({ length: answers.max_extra_words + listening.max_command_words + 2 }, () => "word");
+    await hear(`${wordFor("next")} ${talk.join(" ")}`);
     expect(player.screen().phase).toBe("step");
     expect(events()).toContain("voice_command_unmatched");
+  });
+});
+
+describe("answers said aloud", () => {
+  it("go on when they are right, and are counted", async () => {
+    await play([...quiz, ...quiz]);
+    await toListening();
+    await hear("four", false);
+    expect(player.screen()).toMatchObject({ phase: "step", step_has_answer: true });
+    await hear("four");
+    expect(said().at(-1)).toBe(text("player.say.right"));
+    expect(player.screen()).toMatchObject({
+      phase: "answer",
+      step_answer: "Four",
+      answer_right: true,
+      answers_right: 1,
+    });
+    expect(track).toHaveBeenLastCalledWith(
+      "player_answered",
+      expect.objectContaining({ data: expect.objectContaining({ heard_text: "four" }) }),
+    );
+    await wait(LINE_SECONDS + timing.after_answer_seconds + 0.5);
+    expect(player.screen()).toMatchObject({ step_index: 1, steps_done: 1, answers_right: 1 });
+    expect(player.screen().answer_right).toBeUndefined();
+    expect(player.stop().steps).toEqual([{ index: 0, seconds: expect.any(Number), right: true }]);
+  });
+
+  it("are followed by the right one when they do not match, and not called wrong", async () => {
+    await play(quiz);
+    await toListening();
+    await hear("five");
+    expect(said().at(-1)).toBe("Four.");
+    expect(player.screen()).toMatchObject({ phase: "answer", answer_right: false, steps_done: 1 });
+    expect(player.screen().answers_right).toBeUndefined();
+    expect(player.stop().steps[0].right).toBeUndefined();
+  });
+
+  it("may be a command's word", async () => {
+    await play([{ text: "The opposite of go?", answer: wordFor("pause") }, { text: "Two" }]);
+    await toListening();
+    await hear(wordFor("pause"));
+    expect(player.screen()).toMatchObject({ player_state: "playing", answer_right: true });
+  });
+
+  it("end a timed question early, and do not count while paused", async () => {
+    await play([{ text: "Two and two?", answer: "Four", seconds: SECONDS }]);
+    await toFirstStep();
+    await wait(listening.after_speech_seconds + 0.01);
+    player.command("pause");
+    await toListening();
+    await hear("four");
+    expect(player.screen()).toMatchObject({ phase: "step", player_state: "paused" });
+    player.command("resume");
+    await toListening();
+    await hear("four");
+    expect(player.screen()).toMatchObject({ phase: "answer", answer_right: true });
   });
 });
 

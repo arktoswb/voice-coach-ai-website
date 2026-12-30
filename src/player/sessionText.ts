@@ -7,7 +7,7 @@ import { text } from "../core/text";
 import type { Artifact } from "../data/shapes";
 import type { StepSpent } from "./player";
 
-function stepLine(step: Artifact["document"]["steps"][number], seconds: number): string {
+function stepLine(step: Artifact["document"]["steps"][number], { seconds, right }: StepSpent): string {
   const spent = Math.round(seconds);
   const parts: string[] = [];
   if (step.seconds !== undefined && spent < step.seconds)
@@ -17,6 +17,7 @@ function stepLine(step: Artifact["document"]["steps"][number], seconds: number):
     if (step.reps !== undefined) parts.push(stepAmount(step)!);
     if (spent > 0) parts.push(duration(spent));
   }
+  if (right) parts.push(text("player.log.right"));
   return parts.length === 0 ? step.text : text("player.log.step", { step: step.text, detail: parts.join(", ") });
 }
 
@@ -26,8 +27,13 @@ export function sessionText(
   { seconds, steps: done }: { seconds: number; steps: StepSpent[] },
   maxLength: number,
 ): string {
-  const head = text("player.log.title", { title, duration: duration(seconds) });
-  const lines = done.map(({ index, seconds: spent }) => stepLine(steps[index], spent));
+  const right = done.filter((spent) => spent.right).length;
+  const total = done.filter(({ index }) => steps[index].answer).length;
+  // With none right there is no score: the user may have answered in silence, or in a
+  // language the recognizer does not listen for.
+  const score = right > 0 ? `\n${text("player.log.score", { right, total })}` : "";
+  const head = `${text("player.log.title", { title, duration: duration(seconds) })}${score}`;
+  const lines = done.map((spent) => stepLine(steps[spent.index], spent));
   const whole = [head, ...lines].join("\n");
   if (whole.length <= maxLength) return whole;
   const more = (count: number) => text("player.log.more", { count });

@@ -28,6 +28,27 @@ describe("the coach's Session Log entry", () => {
     ]);
   });
 
+  it("gives the score of a quiz, but only when an answer was right", () => {
+    const quiz = {
+      ...document,
+      steps: [{ text: "One?", answer: "1" }, { text: "Two?", answer: "2" }, { text: "Rest" }],
+    };
+    const steps = [
+      { index: 0, seconds: 0, right: true as const },
+      { index: 1, seconds: 0 },
+      { index: 2, seconds: 0 },
+    ];
+    const head = text("player.log.title", { title: "Mix", duration: duration(9) });
+    expect(sessionText(quiz, { seconds: 9, steps }, LONG).split("\n")).toEqual([
+      head,
+      text("player.log.score", { right: 1, total: 2 }),
+      step("One?", text("player.log.right")),
+      "Two?",
+      "Rest",
+    ]);
+    expect(sessionText(quiz, { seconds: 9, steps: steps.slice(1) }, LONG).split("\n")).toEqual([head, "Two?", "Rest"]);
+  });
+
   it("counts the steps that do not fit", () => {
     const steps = Array.from({ length: 50 }, () => ({ index: 0, seconds: 45 }));
     const written = sessionText(document, { seconds: 9, steps }, 200);

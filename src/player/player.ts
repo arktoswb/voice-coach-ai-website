@@ -13,6 +13,7 @@ import type { Artifact } from "../data/shapes";
 import type { Flat, ScreenState } from "../telemetry/check";
 import type { TrackInput } from "../telemetry/telemetry";
 import type { CoachVoice } from "./coachVoice";
+import { isRight } from "./answers";
 import { commandIn } from "./commands";
 import { answerLine, readyLine, stepLine } from "./lines";
 import type { Listener, ListenerEvents } from "./listener";
@@ -33,6 +34,8 @@ export interface StepSpent {
   index: number;
   /** Playing time from the end of the coach's line, all repeats of the step included. */
   seconds: number;
+  /** The user said its answer aloud, and it was right. */
+  right?: true;
 }
 
 export interface PlayerResult {
@@ -89,6 +92,9 @@ export function createPlayer(options: PlayerOptions): Player {
   let stepsDone = 0;
   /** Seconds spent on the current step so far. */
   let spent = 0;
+  /** Whether the answer said to the current step was right. Null for none said. */
+  let right: boolean | null = null;
+  let answersRight = 0;
   let phase: Phase = timed && timing.ready_seconds > 0 ? "ready" : "step";
   let paused = false;
   let held = false;
@@ -143,7 +149,10 @@ export function createPlayer(options: PlayerOptions): Player {
       step_text: now.text,
       step_seconds: now.seconds,
       step_reps: now.reps,
+      step_has_answer: now.answer ? true : null,
       step_answer: phase === "answer" ? now.answer : null,
+      answer_right: right,
+      answers_right: answersRight || null,
       next_step_text: upcoming === null ? null : steps[upcoming].text,
       seconds_left: seconds,
       step_number: place.step,
@@ -225,6 +234,10 @@ export function createPlayer(options: PlayerOptions): Player {
   function onHeard(said: string, whole: boolean): void {
     if (stopped || speaking || held) return;
     showHeard(said, null);
+    const { text: question, answer } = step();
+    const answered = whole && answer && phase === "step" && !paused ? isRight(said, { text: question, answer }) : null;
+    // Before the commands: the right answer may be one of their words.
+    if (answered) return takeAnswer(true, said);
     const command = commandIn(said, paused);
     // Another command is no echo: "pause" and "resume" can come close together.
     const isEcho = echo !== null && performance.now() - echo.at < listening.command_cooldown_seconds * 1000;
@@ -234,7 +247,8 @@ export function createPlayer(options: PlayerOptions): Player {
       showHeard(said, command);
       echo = { command, at: performance.now() };
       take(command, { input: "voice", heard_text: said.slice(0, HEARD_TEXT_LENGTH) });
-    } else if (whole)
+    } else if (answered === false) takeAnswer(false, said);
+    else if (whole)
       track("voice_command_unmatched", screen(), undefined, { heard_text: said.slice(0, HEARD_TEXT_LENGTH) });
   }
   function showHeard(said: string, command: PlayerCommand | null): void {
@@ -255,7 +269,9 @@ export function createPlayer(options: PlayerOptions): Player {
 
   function lineOf(which: Phase, index: number, first: boolean): string {
     if (which === "ready") return readyLine(steps[index]);
-    if (which === "answer") return answerLine(steps[index].answer!);
+    // One that was not matched may still be right, as in a language the recognizer does not
+    // listen for, so the coach says the answer and does not call it wrong.
+    if (which === "answer") return right ? text("player.say.right") : answerLine(steps[index].answer!);
     return stepLine(steps[index], { first, listening: microphoneWorks() });
   }
   const phaseLine = () => lineOf(phase, playlist.current(), stepsDone === 0);
@@ -265,7 +281,7 @@ export function createPlayer(options: PlayerOptions): Player {
     const lines: string[] = [];
     const upcoming = playlist.upcoming();
     if (phase === "ready") lines.push(lineOf("step", playlist.current(), true));
-    if (phase !== "answer" && step().answer) lines.push(answerLine(step().answer!));
+    if (phase !== "answer" && step().answer) lines.push(answerLine(step().answer!), text("player.say.right"));
     if (upcoming !== null) lines.push(lineOf("step", upcoming, false));
     else lines.push(text("player.say.completed"));
     if (timed) for (let count = timing.count_down_from; count > 0; count--) lines.push(String(count));
@@ -292,7 +308,7 @@ export function createPlayer(options: PlayerOptions): Player {
   }
 
   function keepSpent(): void {
-    log.push({ index: playlist.current(), seconds: spent });
+    log.push({ index: playlist.current(), seconds: spent, ...(right ? { right } : {}) });
     spent = 0;
   }
   /** A timed step left before its time keeps what was done of it. Of others, only finished ones count. */
@@ -302,6 +318,7 @@ export function createPlayer(options: PlayerOptions): Player {
   }
   function moveOn(): void {
     keepCutShort();
+    right = null;
     if (playlist.next()) void enter("step");
     else finished = "completed";
   }
@@ -310,6 +327,14 @@ export function createPlayer(options: PlayerOptions): Player {
     keepSpent();
     if (step().answer) void enter("answer");
     else moveOn();
+  }
+  function takeAnswer(isTheAnswer: boolean, said: string): void {
+    const before = screen();
+    right = isTheAnswer;
+    if (right) answersRight += 1;
+    finishStep();
+    track("player_answered", before, screen(), { heard_text: said.slice(0, HEARD_TEXT_LENGTH) });
+    onChange();
   }
   /** Tells the caller when the last change ended the session. */
   function finishIfOver(): boolean {
