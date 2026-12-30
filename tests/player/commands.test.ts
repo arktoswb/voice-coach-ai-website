@@ -30,9 +30,11 @@ describe("voice commands", () => {
 });
 
 describe("player problems", () => {
-  it("each have a message, and a value of player_issue", () => {
-    const event = config["telemetry/events.json"].events.find((e) => e.name === "player_issue")!;
-    expect([...event.fields.issue.values!].sort()).toEqual([...PLAYER_ISSUES].sort());
+  it("each have a message, and a value of the events of their start and end", () => {
+    for (const name of ["player_issue", "player_issue_resolved"]) {
+      const event = config["telemetry/events.json"].events.find((e) => e.name === name)!;
+      expect([...event.fields.issue.values!].sort()).toEqual([...PLAYER_ISSUES].sort());
+    }
     for (const issue of PLAYER_ISSUES) expect(text(`player.issues.${issue}`)).toBeTruthy();
   });
 });

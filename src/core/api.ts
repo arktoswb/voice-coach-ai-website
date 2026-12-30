@@ -10,7 +10,7 @@ import { localIsoWithOffset } from "./time";
 export class ApiError extends Error {
   /** HTTP status, or 0 when the request never got an answer. */
   readonly status: number;
-  /** The service's stable error code, or network, timeout, replay_mode, bad_response. */
+  /** The service's stable error code, or network, timeout, replay_mode, bad_response, cancelled. */
   readonly code: string;
   readonly body: unknown;
 
@@ -30,6 +30,8 @@ export interface ApiRequest {
   keepalive?: boolean;
   /** The login this call belongs to, when it may be sent after another one began. Else the current one. */
   token?: string;
+  /** Cancels the call, the reading of its body included. */
+  signal?: AbortSignal;
 }
 
 export interface Api {
@@ -73,6 +75,8 @@ export function createApi(context: ApiContext): Api {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), service.request_timeout_seconds * 1000);
     const done = () => clearTimeout(timer);
+    request.signal?.addEventListener("abort", () => abort.abort(), { once: true });
+    if (request.signal?.aborted) abort.abort();
     try {
       const response = await doFetch(service.base_url + path, {
         method: request.method ?? "GET",
@@ -83,14 +87,14 @@ export function createApi(context: ApiContext): Api {
       });
       if (!response.ok) {
         const error = await errorFrom(response);
-        if (abort.signal.aborted) throw timedOut();
+        if (abort.signal.aborted) throw cutOff(request);
         throw error;
       }
       return { response, done };
     } catch (error) {
       done();
       if (error instanceof ApiError) throw error;
-      if (abort.signal.aborted) throw timedOut();
+      if (abort.signal.aborted) throw cutOff(request);
       throw new ApiError(0, "network", error instanceof Error ? error.message : "Network error");
     }
   }
@@ -108,7 +112,7 @@ export function createApi(context: ApiContext): Api {
     try {
       body = await response.text();
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") throw timedOut();
+      if (error instanceof DOMException && error.name === "AbortError") throw cutOff(request);
       throw new ApiError(0, "network", error instanceof Error ? error.message : "Network error");
     } finally {
       done();
@@ -129,7 +133,10 @@ export function createApi(context: ApiContext): Api {
   return { json, raw };
 }
 
-const timedOut = () => new ApiError(0, "timeout", "The service did not answer in time.");
+const cutOff = ({ signal }: ApiRequest) =>
+  signal?.aborted
+    ? new ApiError(0, "cancelled", "The call was cancelled.")
+    : new ApiError(0, "timeout", "The service did not answer in time.");
 
 // The service's error shape: {"error": {"code", "message", ...}}. FastAPI's own 422
 // answers {"detail": [...]} instead, for a body that does not match the endpoint.

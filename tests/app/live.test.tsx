@@ -389,6 +389,25 @@ describe("artifacts and the Session Log", () => {
     expect(service.calls.some((c) => c.method === "PUT")).toBe(false);
   });
 
+  it("still waits for a save when its entry is opened again, also with the text unchanged", async () => {
+    await openLog();
+    const edit = /^Edit the entry Yoga/;
+    const saved: Answer = { status: 200, body: service.entries["1"][0] };
+    let answer = () => {};
+    service.override = ({ method }) =>
+      method === "PUT" ? new Promise<Answer>((resolve) => (answer = () => resolve(saved))) : undefined;
+    press(edit);
+    press(text("common.save"));
+    press(text("common.close"));
+    press(edit);
+    expect(editor().readOnly).toBe(true);
+    await waitFor(() => expect(service.called("PUT", "/session-log/4")).toHaveLength(1));
+    answer();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    press(edit);
+    expect(editor().readOnly).toBe(false);
+  });
+
   it("deletes an entry only after asking", async () => {
     await openAs(1);
     history.replaceState(null, "", "#/session-log");

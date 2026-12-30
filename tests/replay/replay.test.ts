@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { initialState } from "../../src/app/state";
-import { config } from "../../src/core/config";
+import { initialState, type ScreenState } from "../../src/app/state";
+import { config, PLAYER_ISSUES } from "../../src/core/config";
 import { statesOf } from "../../src/replay/fold";
 import { dataMissing, dataNeeded, parseReplayInput } from "../../src/replay/input";
 import { buildTimeline, indexAt, parseRecords, type EventRecord } from "../../src/replay/records";
@@ -73,6 +73,59 @@ describe("replay state", () => {
     const replayed = statesOf(withoutOpen, initialState("black"));
     const error = withoutOpen.findIndex((r) => r.event === "client_error");
     expect(replayed[error].screen).toEqual(withoutOpen[error].state_before);
+  });
+
+  it("keeps the player's problems while settings are over it, until the player closes", () => {
+    const started = timeline.records.find((r) => r.event === "player_started")!;
+    const [issue] = PLAYER_ISSUES;
+    const player = started.state_after!;
+    const settings = { screen: "settings" };
+    const artifact = { screen: "artifact", artifact_id: player.artifact_id };
+    const viewed = (state_before: ScreenState, state_after: ScreenState) => ({
+      ...started,
+      event: "screen_viewed",
+      state_before,
+      state_after,
+      event_data: {},
+    });
+    const played = statesOf(
+      [
+        started,
+        { ...started, event: "player_issue", state_before: player, state_after: undefined, event_data: { issue } },
+        viewed(player as ScreenState, settings),
+        viewed(settings, player as ScreenState),
+        viewed(player as ScreenState, settings),
+        viewed(settings, artifact as ScreenState),
+      ],
+      initialState("black"),
+    );
+    expect(played.map((state) => state.player.issues)).toEqual([[], [issue], [issue], [issue], [issue], []]);
+  });
+});
+
+describe("replay of the player's problems", () => {
+  it("shows each until it is over", () => {
+    const started = parseRecords(session).find((r) => r.event === "player_started")!;
+    const [first, second] = PLAYER_ISSUES;
+    const about = (event: string, issue: string) => ({
+      ...started,
+      event,
+      state_before: started.state_after,
+      state_after: undefined,
+      event_data: { issue },
+    });
+    const played = statesOf(
+      [
+        started,
+        about("player_issue", first),
+        about("player_issue", second),
+        about("player_issue_resolved", first),
+        about("player_issue_resolved", second),
+        about("player_issue", second),
+      ],
+      initialState("black"),
+    );
+    expect(played.map((state) => state.player.issues)).toEqual([[], [first], [first, second], [second], [], [second]]);
   });
 });
 

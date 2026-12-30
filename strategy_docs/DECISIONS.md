@@ -142,7 +142,7 @@ A phone or another computer that opens the dev server by the computer's LAN addr
 - Safari reports the end of an utterance late or not at all, so words that do not change for a moment count as whole.
 - The browser is asked for the microphone in the click on Start, before the coach's first line, since a browser may refuse to ask later and a question would talk over the coach. A user who does not answer it is not waited for long.
 - Sound is started in the same click, with Web Audio, which then plays every later line without one. When the browser blocks it anyway, the player says so with a button to try again, and the steps go on.
-- Each problem, of the microphone or the voice, has its own message and leaves the buttons working.
+- Each problem, of the microphone or the voice, has its own message and leaves the buttons working. Its start and its end are both events, so a replay shows the message for as long as the user saw it.
 - The Session Log entry of a session is a text the user can change: the artifact, the playing time, and a line for each step with the time really spent on it, without pauses and the coach's line. A timed step cut short, by "next", "done" or the end of the session, says how much of its time was done. One left before its clock started is not listed.
 - "Next" skips the rest of a timed step, its answer included, and "done" finishes it early. In the other steps both finish it.
 - An artifact has no voice commands of its own: the service took them out of the artifact's format, so the player has only those in `player.json`.

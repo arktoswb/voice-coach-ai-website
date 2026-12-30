@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { config } from "../../src/core/config";
+import { config, type PlayerIssue } from "../../src/core/config";
 import { text } from "../../src/core/text";
 import type { ArtifactStep } from "../../src/data/shapes";
 import { wordFor } from "../../src/player/commands";
@@ -15,6 +15,7 @@ const LINE_SECONDS = 1;
 const SECONDS = Math.ceil(timing.count_down_min_step_seconds) + timing.count_down_from + 20;
 
 let ears: ListenerEvents;
+let issueOfVoice: (issue: PlayerIssue | null) => void;
 let open = false;
 let asked: () => void;
 const listener = {
@@ -31,7 +32,7 @@ const listener = {
 let endLine = () => {};
 const voice = {
   unlock: vi.fn(),
-  prepare: vi.fn(),
+  prepare: vi.fn<(lines: string[]) => void>(),
   retry: vi.fn(),
   stop: vi.fn(() => endLine()),
   say: vi.fn<(line: string) => Promise<void>>(() => {
@@ -93,7 +94,10 @@ async function play(steps: ArtifactStep[], playlist = {}): Promise<void> {
       ...base,
       document: { ...base.document, steps, playlist: { shuffle: false, random: false, repeat: false, ...playlist } },
     },
-    createVoice: () => voice,
+    createVoice: (onIssue) => {
+      issueOfVoice = onIssue;
+      return voice;
+    },
     createListener: (given) => {
       ears = given;
       return listener;
@@ -106,6 +110,13 @@ async function play(steps: ArtifactStep[], playlist = {}): Promise<void> {
   asked();
   await wait(0);
 }
+
+it("fetches no more lines once it is stopped", async () => {
+  await play([{ text: "One" }, { text: "Two" }]);
+  expect(voice.prepare.mock.lastCall![0]).not.toEqual([]);
+  player.stop();
+  expect(voice.prepare).toHaveBeenLastCalledWith([]);
+});
 
 const counted: ArtifactStep[] = [
   { text: "Squats", reps: 20 },
@@ -315,6 +326,76 @@ describe("listening", () => {
     player.tryAgain();
     expect(listener.ask).toHaveBeenCalledTimes(2);
     expect(player.view().issues).toEqual([]);
+  });
+
+  it("records when a problem is over: tried again, or a line heard", async () => {
+    await play(counted);
+    const resolved = () =>
+      track.mock.calls.filter(([event]) => event === "player_issue_resolved").map(([, { data }]) => data);
+    ears.onIssue("microphone_denied");
+    issueOfVoice("speech_audio_failed");
+    issueOfVoice(null);
+    const { artifact_id } = player.screen();
+    const heard = { artifact_id, issue: "speech_audio_failed", resolution: "recovered" };
+    expect(resolved()).toEqual([heard]);
+    expect(player.view().issues).toEqual(["microphone_denied"]);
+    issueOfVoice(null);
+    player.tryAgain();
+    expect(resolved()).toEqual([heard, { artifact_id, issue: "microphone_denied", resolution: "retried" }]);
+  });
+
+  /** A timed session in its first step, whose line the coach is still saying. */
+  const inFirstLine = async () => {
+    await play(timedSteps);
+    await wait(Math.max(timing.ready_seconds, LINE_SECONDS) + LINE_SECONDS / 2);
+    expect(player.screen()).toMatchObject({ phase: "step", seconds_left: SECONDS });
+  };
+
+  it.each(["microphone_denied", "speech_audio_failed"] as const)(
+    "starts the clock after the line said again, when %s is tried again during the line",
+    async (issue) => {
+      await inFirstLine();
+      ears.onIssue(issue);
+      const before = said().length;
+      player.tryAgain();
+      if (issue === "microphone_denied") {
+        await wait(listening.permission_wait_seconds / 2);
+        expect(said()).toHaveLength(before);
+        expect(player.screen().seconds_left).toBe(SECONDS);
+        asked();
+      }
+      await wait(LINE_SECONDS / 2);
+      expect(said().slice(before)).toEqual([said()[before - 1]]);
+      expect(player.screen().seconds_left).toBe(SECONDS);
+      await wait(LINE_SECONDS / 2 + 2.5);
+      expect(player.screen().seconds_left).toBeLessThan(SECONDS);
+      expect(player.stop().steps[0].seconds).toBeLessThan(3);
+    },
+  );
+
+  it("lets a clock that runs go on while the microphone is tried again", async () => {
+    await inFirstLine();
+    await wait(LINE_SECONDS + 3);
+    const left = Number(player.screen().seconds_left);
+    ears.onIssue("microphone_denied");
+    player.tryAgain();
+    await wait(2);
+    asked();
+    await wait(LINE_SECONDS / 2);
+    expect(player.screen().seconds_left).toBeLessThan(left - 1);
+  });
+
+  it("says no line twice when a command comes while the browser asks for the microphone again", async () => {
+    await inFirstLine();
+    ears.onIssue("microphone_denied");
+    player.tryAgain();
+    player.command("next");
+    const lines = said();
+    asked();
+    await toListening();
+    expect(said()).toEqual(lines);
+    expect(player.screen().step_index).toBe(1);
+    expect(open).toBe(true);
   });
 
   it("does not wait for a user who does not answer the browser", async () => {

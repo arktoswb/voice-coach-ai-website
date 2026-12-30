@@ -82,6 +82,7 @@ export function createPlayer(options: PlayerOptions): Player {
   const { title, steps, playlist: startSettings } = artifact.document;
   const artifactId = String(artifact.id);
   const playlist = createPlaylist(steps.length, startSettings);
+  // The service measures all steps of an artifact alike, so the first one tells.
   const timed = steps[0].seconds !== undefined;
 
   const log: StepSpent[] = [];
@@ -160,12 +161,18 @@ export function createPlayer(options: PlayerOptions): Player {
 
   // Voice and microphone: one of them at a time.
 
+  /** Each is recorded, so a replay shows a problem for as long as the user saw it. */
+  function resolve(over: PlayerIssue[], resolution: "retried" | "recovered"): void {
+    issues = issues.filter((issue) => !over.includes(issue));
+    for (const issue of over) track("player_issue_resolved", screen(), undefined, { issue, resolution });
+  }
   function onIssue(issue: PlayerIssue | null): void {
     if (stopped) return;
     if (issue === null) {
       // A line is heard: whatever was wrong with the sound is over.
-      if (!issues.some((known) => AUDIO_ISSUES.includes(known))) return;
-      issues = issues.filter((known) => !AUDIO_ISSUES.includes(known));
+      const over = issues.filter((known) => AUDIO_ISSUES.includes(known));
+      if (over.length === 0) return;
+      resolve(over, "recovered");
     } else if (!issues.includes(issue)) {
       issues = [...issues, issue];
       track("player_issue", screen(), undefined, { issue });
@@ -372,7 +379,7 @@ export function createPlayer(options: PlayerOptions): Player {
       case "done":
         paused = false;
         if (phase === "ready") void enter("step");
-        else if (phase === "step" && (command === "done" || !timed)) finishStep();
+        else if (phase === "step" && (command === "done" || step().seconds === undefined)) finishStep();
         else moveOn();
         break;
       case "exit":
@@ -423,13 +430,21 @@ export function createPlayer(options: PlayerOptions): Player {
     },
     tryAgain() {
       const microphone = !microphoneWorks();
-      issues = [];
+      resolve(issues, "retried");
       voice.unlock();
       voice.retry();
+      // A line cut off here must not start its clock: the phase starts anew, as after a pause.
+      if (!paused && !lineSaid) {
+        turn += 1;
+        counting = false;
+      }
+      const mine = turn;
       // The line again, so the user hears whether it works now. A clock that runs goes on.
       const lineAgain = () => {
         if (stopped || held) return;
-        if (paused) listenSoon();
+        // Something else was said since, or will be.
+        if (paused || mine !== turn) listenSoon();
+        else if (!lineSaid) void enter(phase);
         else void say(phaseLine());
       };
       if (microphone) {
@@ -470,6 +485,7 @@ export function createPlayer(options: PlayerOptions): Player {
       clearInterval(ticker);
       clearTimeout(heardTimer);
       quiet();
+      voice.prepare([]);
       letScreenOff();
       return { artifact, seconds: played, stepsDone, steps: log };
     },

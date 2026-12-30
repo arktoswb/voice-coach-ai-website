@@ -452,6 +452,43 @@
       }
     },
     {
+      "name": "player_issue_resolved",
+      "description": "A problem of player_issue is over, and the player shows it no more. One tried again that is still there comes as another player_issue.",
+      "requires_user": true,
+      "state_before": {
+        "screens": ["player"],
+        "required": []
+      },
+      "state_after": null,
+      "fields": {
+        "artifact_id": {
+          "type": "string",
+          "description": "An artifact's id.",
+          "required": true
+        },
+        "issue": {
+          "type": "enum",
+          "values": [
+            "microphone_denied",
+            "microphone_missing",
+            "insecure_page",
+            "speech_recognition_unsupported",
+            "speech_recognition_failed",
+            "audio_autoplay_blocked",
+            "speech_audio_failed"
+          ],
+          "description": "A problem that stops voice from working in the player. The buttons keep working.",
+          "required": true
+        },
+        "resolution": {
+          "type": "enum",
+          "values": ["retried", "recovered"],
+          "description": "Whether the user pressed Try again, or the coach was heard again.",
+          "required": true
+        }
+      }
+    },
+    {
       "name": "player_finished",
       "description": "A coach session ended, at the last step or because the user left the player.",
       "requires_user": true,

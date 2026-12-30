@@ -411,7 +411,8 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     const id = entry && String(entry.id);
     const { logEntry } = state;
     if (logEntry.saving && logEntry.id !== id) return;
-    if (logEntry.id !== id || logEntry.text === logEntry.settled) {
+    // A save that runs keeps its draft: a new one could be edited, and closed when the save ends.
+    if (logEntry.id !== id || (!logEntry.saving && logEntry.text === logEntry.settled)) {
       const written = entry?.text ?? "";
       dispatch({ type: "log_entry", logEntry: { ...EMPTY_LOG_ENTRY, id, text: written, settled: written } });
     }

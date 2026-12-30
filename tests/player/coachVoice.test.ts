@@ -34,10 +34,32 @@ describe("coach voice", () => {
     await coach.say("two");
     await coach.say("two");
     expect(raw).toHaveBeenCalledTimes(2);
-    expect(raw).toHaveBeenLastCalledWith("/speech", { method: "POST", body: { text: "two", voice_id: "v1" } });
+    expect(raw).toHaveBeenLastCalledWith(
+      "/speech",
+      expect.objectContaining({ method: "POST", body: { text: "two", voice_id: "v1" } }),
+    );
     voiceId = "v2";
     await coach.say("two");
     expect(raw.mock.lastCall![1].body).toEqual({ text: "two", voice_id: "v2" });
+  });
+
+  it("fetches ahead only the newest lines, also while it speaks or is stopped, and none after an empty list", async () => {
+    const answers: (() => void)[] = [];
+    raw.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve(new Response("sound")))));
+    const asked = () => raw.mock.calls.map(([, request]) => request.body.text);
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const coach = voice();
+    coach.prepare(["one", "two"]);
+    coach.prepare(["three", "four", "five"]);
+    answers.forEach((answer) => answer());
+    void coach.say("three");
+    coach.stop();
+    await settle();
+    expect(asked()).toEqual(["one", "three", "four"]);
+    coach.prepare([]);
+    answers.forEach((answer) => answer());
+    await settle();
+    expect(asked()).toEqual(["one", "three", "four"]);
   });
 
   it("asks again for a line that failed", async () => {
@@ -73,5 +95,47 @@ describe("coach voice", () => {
     await vi.advanceTimersByTimeAsync(speech.max_wait_seconds * 1000);
     await said;
     expect(onIssue).toHaveBeenLastCalledWith("speech_audio_failed");
+  });
+
+  /** A line given up on, whose request is still out: how to end that request, and whether it was cancelled. */
+  async function lateLine() {
+    vi.useFakeTimers();
+    let answer = () => {};
+    let fail = () => {};
+    raw.mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          answer = () => resolve(new Response("sound"));
+          fail = () => reject(new ApiError(0, "timeout", "x"));
+        }),
+    );
+    const coach = voice();
+    const said = coach.say("one");
+    await vi.advanceTimersByTimeAsync(speech.max_wait_seconds * 1000);
+    await said;
+    const signal: AbortSignal = raw.mock.calls[0][1].signal;
+    return { coach, answer, fail, cancelled: () => signal.aborted };
+  }
+
+  it("asks anew for a line that is still out when it is said again, and keeps the new one", async () => {
+    const { coach, fail, cancelled } = await lateLine();
+    expect(cancelled()).toBe(false);
+    await coach.say("one");
+    expect(onIssue).toHaveBeenLastCalledWith(null);
+    expect(cancelled()).toBe(true);
+    fail();
+    await vi.advanceTimersByTimeAsync(0);
+    await coach.say("one");
+    expect(raw).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses a line that came late, after it was given up on", async () => {
+    const { coach, answer, cancelled } = await lateLine();
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+    await coach.say("one");
+    expect(onIssue).toHaveBeenLastCalledWith(null);
+    expect(raw).toHaveBeenCalledOnce();
+    expect(cancelled()).toBe(false);
   });
 });

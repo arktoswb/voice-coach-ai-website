@@ -111,12 +111,14 @@ export function applyRecord(
     next = reduce(next, { type: "create", create: { ...create, error: null } });
   }
 
-  // The player's problems stay until it closes. What was heard shows with its own event only.
-  if (next.screen.screen !== "player" || record.event === "player_started") {
+  // The player's problems stay until they are over or it closes, also under settings. What was heard shows with its own event only.
+  if (baseScreen(next).screen !== "player" || record.event === "player_started") {
     if (next.player !== EMPTY_PLAYER) next = reduce(next, { type: "player", player: EMPTY_PLAYER });
   } else {
-    const issue = PLAYER_ISSUES.find((known) => record.event === "player_issue" && known === data.issue);
-    const issues = issue && !next.player.issues.includes(issue) ? [...next.player.issues, issue] : next.player.issues;
+    let { issues } = next.player;
+    const issue = PLAYER_ISSUES.find((known) => known === data.issue);
+    if (issue && record.event === "player_issue" && !issues.includes(issue)) issues = [...issues, issue];
+    if (record.event === "player_issue_resolved") issues = issues.filter((known) => known !== issue);
     const said = textOf(data.heard_text);
     const command = Object.hasOwn(config["content/player.json"].commands, String(data.command))
       ? (data.command as PlayerCommand)

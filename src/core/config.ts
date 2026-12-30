@@ -269,7 +269,7 @@ const PlayerSchema = z
 
 const SessionLogSchema = z.object({ description: z.string(), max_text_length: z.number().int().positive() });
 
-/** Problems that stop voice from working in the player, as player_issue records them. */
+/** Problems that stop voice from working in the player, as player_issue and player_issue_resolved record them. */
 export const PLAYER_ISSUES = [
   "microphone_denied",
   "microphone_missing",
