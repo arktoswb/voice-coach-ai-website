@@ -88,7 +88,8 @@ export function createListener(events: ListenerEvents): Listener {
     recognition.interimResults = true;
 
     // One recognizer hears many utterances, and says each many times as it makes it out.
-    let last = "";
+    let latest = "";
+    let lastWhole = "";
     let settle: ReturnType<typeof setTimeout> | undefined;
     const isActive = () => active === recognition;
 
@@ -109,10 +110,13 @@ export function createListener(events: ListenerEvents): Listener {
       const heard = result[0].transcript.trim();
       const told = `${results.length} ${heard}`;
       if (!heard) return;
+      // The same words again are no change: the wait for one goes on.
+      if (!result.isFinal && told === latest) return;
+      latest = told;
       clearTimeout(settle);
       const whole = () => {
-        if (!isActive() || !wanted || last === told) return;
-        last = told;
+        if (!isActive() || !wanted || lastWhole === told) return;
+        lastWhole = told;
         events.onHeard(heard, true);
       };
       if (result.isFinal) return whole();

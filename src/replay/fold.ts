@@ -119,7 +119,7 @@ export function applyRecord(
     const issue = PLAYER_ISSUES.find((known) => known === data.issue);
     if (issue && record.event === "player_issue" && !issues.includes(issue)) issues = [...issues, issue];
     if (record.event === "player_issue_resolved") issues = issues.filter((known) => known !== issue);
-    const said = textOf(data.heard_text);
+    const said = textOf(data.heard_shown);
     const command = Object.hasOwn(config["content/player.json"].commands, String(data.command))
       ? (data.command as PlayerCommand)
       : null;

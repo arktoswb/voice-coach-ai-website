@@ -129,6 +129,21 @@ describe("replay of the player's problems", () => {
   });
 });
 
+describe("replay of what the player heard", () => {
+  it("shows the words the user saw, not all that was heard", () => {
+    const started = parseRecords(session).find((r) => r.event === "player_started")!;
+    const talk = {
+      ...started,
+      event: "voice_command_unmatched",
+      state_before: started.state_after,
+      state_after: undefined,
+      event_data: { heard_text: "a long sentence and its end", heard_shown: "its end" },
+    };
+    const [, played] = statesOf([started, talk], initialState("black"));
+    expect(played.player.heard).toEqual({ text: "its end", command: null });
+  });
+});
+
 describe("replay input", () => {
   it("takes records alone, or records with data", () => {
     expect(parseReplayInput(session)).toEqual({ records: parseRecords(session), data: {} });

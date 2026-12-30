@@ -308,7 +308,7 @@
     },
     {
       "name": "player_started",
-      "description": "The user started the coach player on an artifact. state_before holds the playlist settings it starts with.",
+      "description": "The user started the coach player on an artifact. state_after holds the playlist settings it starts with, which differ from those of state_before while a change to them is being saved.",
       "requires_user": true,
       "state_before": {
         "screens": ["artifact"],
@@ -366,6 +366,12 @@
           "max_length": 500,
           "description": "What speech recognition heard.",
           "required": false
+        },
+        "heard_shown": {
+          "type": "string",
+          "max_length": 500,
+          "description": "The part of what was heard that the player showed: its last words.",
+          "required": false
         }
       }
     },
@@ -392,12 +398,38 @@
           "max_length": 500,
           "description": "What speech recognition heard.",
           "required": true
+        },
+        "heard_shown": {
+          "type": "string",
+          "max_length": 500,
+          "description": "The part of what was heard that the player showed: its last words.",
+          "required": true
         }
       }
     },
     {
       "name": "player_advanced",
       "description": "The player went on by itself: the countdown before the first step ended, a timed step ended, or the coach finished an answer.",
+      "requires_user": true,
+      "state_before": {
+        "screens": ["player"],
+        "required": ["player_state", "step_index"]
+      },
+      "state_after": {
+        "screens": ["player"],
+        "required": ["player_state", "step_index"]
+      },
+      "fields": {
+        "artifact_id": {
+          "type": "string",
+          "description": "An artifact's id.",
+          "required": true
+        }
+      }
+    },
+    {
+      "name": "player_auto_paused",
+      "description": "The player paused by itself, because its clock stood still for long, as on a sleeping computer or a locked phone. Sent when the clock runs again.",
       "requires_user": true,
       "state_before": {
         "screens": ["player"],
@@ -454,6 +486,12 @@
           "type": "string",
           "max_length": 500,
           "description": "What speech recognition heard.",
+          "required": true
+        },
+        "heard_shown": {
+          "type": "string",
+          "max_length": 500,
+          "description": "The part of what was heard that the player showed: its last words.",
           "required": true
         }
       }

@@ -239,6 +239,14 @@ describe("timed steps", () => {
     await wait(timing.tick_ms / 1000);
     vi.mocked(performance.now).mockRestore();
     expect(player.screen()).toMatchObject({ player_state: "paused", step_index: 0, steps_done: 0 });
+    // Recorded, so a replay shows the pause too.
+    await wait(1);
+    const pauses = track.mock.calls.filter(([event]) => event === "player_auto_paused");
+    expect(pauses).toHaveLength(1);
+    expect(pauses[0][1]).toMatchObject({
+      stateBefore: { player_state: "playing", step_index: 0 },
+      stateAfter: { player_state: "paused", step_index: 0 },
+    });
   });
 });
 
@@ -360,6 +368,18 @@ describe("listening", () => {
     await wait(listening.after_speech_seconds + 0.01);
     await hear(wordFor("resume"));
     expect(player.screen().player_state).toBe("playing");
+  });
+
+  it("records what was heard and what was shown of it", async () => {
+    await play(timedSteps);
+    await toFirstStep();
+    const words = Array.from({ length: 300 }, (_, i) => `w${i}`);
+    await hear(words.join(" "));
+    const shown = words.slice(-listening.heard_words).join(" ");
+    expect(player.view().heard?.text).toBe(shown);
+    const { data } = track.mock.calls.findLast(([event]) => event === "voice_command_unmatched")![1];
+    expect(data).toMatchObject({ heard_shown: shown });
+    expect(words.join(" ").startsWith(String(data!.heard_text))).toBe(true);
   });
 
   it("shows what was heard for a while, a command apart from talk", async () => {

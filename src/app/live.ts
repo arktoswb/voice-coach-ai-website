@@ -220,8 +220,11 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
 
   // The coach player: one session at a time, of the artifact as it was when it started.
   function startPlayer(artifactId: string): void {
-    const artifact = artifactById(known("artifacts") ?? [], artifactId);
-    if (!artifact || !login || player) return;
+    const stored = artifactById(known("artifacts") ?? [], artifactId);
+    if (!stored || !login || player) return;
+    // A choice made in the session before may still be on its way to the service.
+    const playlist = { ...(unsaved.get(artifactId) ?? stored.document.playlist) };
+    const artifact = { ...stored, document: { ...stored.document, playlist } };
     const session = createPlayer({
       artifact,
       createVoice: (onIssue) => createCoachVoice({ api, speaker, voiceId: () => state.voiceId, onIssue }),
@@ -251,15 +254,14 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   // the whole content, so it starts from the artifact as it is now: an edit made since the
   // session started, as in another tab, stays.
   let playlistSaves: Promise<void> = Promise.resolve();
-  /** The newest choice for each artifact that waits to be saved. */
-  const waiting = new Map<string, PlaylistSettings>();
+  /** The newest choice for each artifact, until it is saved or could not be. */
+  const unsaved = new Map<string, PlaylistSettings>();
   function savePlaylist(owner: Login, artifactId: string, playlist: PlaylistSettings): void {
-    waiting.set(artifactId, playlist);
+    unsaved.set(artifactId, playlist);
     const path = `/artifacts/${encodeURIComponent(artifactId)}`;
     playlistSaves = playlistSaves.then(async () => {
       // A later choice for the same artifact is saved in its place.
-      if (waiting.get(artifactId) !== playlist) return;
-      waiting.delete(artifactId);
+      if (unsaved.get(artifactId) !== playlist) return;
       try {
         const now = await api.json<Artifact>(path, { token: owner.token });
         const { artifact: saved } = await api.json<{ artifact: Artifact }>(path, {
@@ -273,6 +275,8 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
         if (login === owner && !loginLost(error))
           reportError(codeOf(error), text("player.playlist_not_saved", { reason: messageOf(error) }));
       }
+      // One made during the save has its own save to come.
+      if (unsaved.get(artifactId) === playlist) unsaved.delete(artifactId);
     });
   }
   /** Ends the session, on the way to the screen after it, and saves it to the Session Log. */

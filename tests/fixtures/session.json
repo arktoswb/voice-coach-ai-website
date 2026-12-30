@@ -264,7 +264,8 @@
       "artifact_id": "7",
       "command": "next",
       "input": "voice",
-      "heard_text": "next"
+      "heard_text": "next",
+      "heard_shown": "next"
     }
   },
   {

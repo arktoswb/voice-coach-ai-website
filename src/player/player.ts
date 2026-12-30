@@ -246,14 +246,20 @@ export function createPlayer(options: PlayerOptions): Player {
     if (command && (whole || !step().answer || paused)) {
       showHeard(said, command);
       echo = { command, at: performance.now() };
-      take(command, { input: "voice", heard_text: said.slice(0, HEARD_TEXT_LENGTH) });
+      take(command, { input: "voice", ...heardFields(said) });
     } else if (answered === false) takeAnswer(false, said);
-    else if (whole)
-      track("voice_command_unmatched", screen(), undefined, { heard_text: said.slice(0, HEARD_TEXT_LENGTH) });
+    else if (whole) track("voice_command_unmatched", screen(), undefined, { ...heardFields(said) });
   }
+  /** The newest words: a long sentence must not push them off the line. */
+  const shownOf = (said: string) =>
+    said.split(/\s+/).slice(-listening.heard_words).join(" ").slice(0, HEARD_TEXT_LENGTH);
+  /** What was heard, and what the user saw of it, for a replay. */
+  const heardFields = (said: string) => ({
+    heard_text: said.slice(0, HEARD_TEXT_LENGTH),
+    heard_shown: shownOf(said),
+  });
   function showHeard(said: string, command: PlayerCommand | null): void {
-    // The newest words: a long sentence must not push them off the line.
-    heard = { text: said.split(/\s+/).slice(-listening.heard_words).join(" "), command };
+    heard = { text: shownOf(said), command };
     clearTimeout(heardTimer);
     heardTimer = after(listening.heard_seconds, () => {
       heard = null;
@@ -333,7 +339,7 @@ export function createPlayer(options: PlayerOptions): Player {
     right = isTheAnswer;
     if (right) answersRight += 1;
     finishStep();
-    track("player_answered", before, screen(), { heard_text: said.slice(0, HEARD_TEXT_LENGTH) });
+    track("player_answered", before, screen(), { ...heardFields(said) });
     onChange();
   }
   /** Tells the caller when the last change ended the session. */
@@ -348,8 +354,10 @@ export function createPlayer(options: PlayerOptions): Player {
     lastTick = now;
     if (paused || !running) return;
     if (passed > timing.suspended_after_seconds) {
+      const before = screen();
       pause();
       listenSoon();
+      track("player_auto_paused", before, screen());
       return onChange();
     }
     played += passed;

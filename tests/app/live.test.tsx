@@ -194,6 +194,34 @@ describe("the coach player", () => {
     );
   });
 
+  it("starts again with a playlist that is still being saved", async () => {
+    const live = await start();
+    let release = () => {};
+    const held = new Promise<undefined>((resolve) => (release = () => resolve(undefined)));
+    service.override = ({ method }) => (method === "PUT" ? (held as unknown as Promise<Answer>) : undefined);
+    live.actions.changePlaylist({ repeat: false });
+    await vi.waitFor(() => expect(service.called("PUT", "/artifacts/7")).toHaveLength(1));
+    live.actions.playerCommand("exit");
+    live.actions.startPlayer("7");
+    expect(shown(live)).toMatchObject({ screen: "player", shuffle: false, repeat: false });
+    // Another change saves the first one with it, and does not undo it.
+    live.actions.changePlaylist({ shuffle: true });
+    release();
+    await vi.waitFor(() =>
+      expect(service.artifacts["1"][0].document.playlist).toEqual({ shuffle: true, random: false, repeat: false }),
+    );
+  });
+
+  it("starts again with the saved playlist when a change was not saved", async () => {
+    const live = await start();
+    service.override = ({ method }) => (method === "PUT" ? "unreachable" : undefined);
+    live.actions.changePlaylist({ repeat: false });
+    await vi.waitFor(() => expect(live.getState().toast?.kind).toBe("error"));
+    live.actions.playerCommand("exit");
+    live.actions.startPlayer("7");
+    expect(shown(live)).toMatchObject({ screen: "player", repeat: true });
+  });
+
   it("says when the playlist was not saved, and plays on with it", async () => {
     const live = await start();
     service.override = ({ method }) => (method === "PUT" ? "unreachable" : undefined);

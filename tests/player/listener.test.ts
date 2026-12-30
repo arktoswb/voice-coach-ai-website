@@ -105,6 +105,22 @@ describe("listener", () => {
     expect(events.onHeard.mock.calls.slice(2)).toEqual([["next", true]]);
   });
 
+  it("takes the same words again as no change, unless they are final", async () => {
+    const { recognition } = opened();
+    recognition.hear("next", false);
+    await wait(listening.settle_seconds / 2);
+    recognition.hear("next", false);
+    await wait(listening.settle_seconds / 2);
+    recognition.hear("next", false);
+    expect(events.onHeard.mock.calls).toEqual([
+      ["next", false],
+      ["next", true],
+    ]);
+    recognition.hear("next step", false);
+    recognition.hear("next step", true);
+    expect(events.onHeard).toHaveBeenLastCalledWith("next step", true);
+  });
+
   it("hears nothing once stopped, whatever the recognizer still says", async () => {
     const { listener, recognition } = opened();
     recognition.hear("ne", false);
