@@ -1,17 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSpeaker } from "../../src/core/audio";
+import { AudioBlockedError, createSpeaker } from "../../src/core/audio";
+import { config } from "../../src/core/config";
 
 const bytes = new ArrayBuffer(1);
 const source = { connect: vi.fn(), start: vi.fn(), stop: vi.fn(), onended: null as (() => void) | null };
 const decode = vi.fn();
+const resume = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
   decode.mockResolvedValue({});
+  resume.mockResolvedValue(undefined);
   vi.stubGlobal(
     "AudioContext",
     class {
-      resume = () => Promise.resolve();
+      resume = resume;
       decodeAudioData = decode;
       createBufferSource = () => source;
     },
@@ -65,6 +68,16 @@ describe("speaker", () => {
     speaker.stop();
     expect(await ended(play)).toBe("ended");
     expect(source.stop).toHaveBeenCalledOnce();
+  });
+
+  it("says the browser blocked a sound that it does not start", async () => {
+    vi.useFakeTimers();
+    resume.mockReturnValue(new Promise(() => {}));
+    const play = createSpeaker().play(async () => bytes, vi.fn());
+    const refused = expect(play).rejects.toBeInstanceOf(AudioBlockedError);
+    await vi.advanceTimersByTimeAsync(config["content/player.json"].speech.audio_start_seconds * 1000);
+    await refused;
+    vi.useRealTimers();
   });
 
   it("reports a sound that cannot be read, but not once it was stopped", async () => {

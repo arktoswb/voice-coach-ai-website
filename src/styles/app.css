@@ -5,7 +5,7 @@
    layout overrides them in @container app (min-width: 720px) blocks, in each sheet. */
 
 .app-frame {
-  container: app / inline-size;
+  container: app / size;
   width: 100%;
   height: 100vh;
   height: 100dvh;
@@ -37,4 +37,8 @@
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
+  /* At least the window's height, for a page whose buttons are at the bottom. */
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
 }

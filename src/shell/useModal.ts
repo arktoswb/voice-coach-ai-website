@@ -21,7 +21,7 @@ function controlsIn(container: HTMLElement): HTMLElement[] {
 }
 
 // A modal surface: Escape closes it. On open, focus moves to its chosen control, else to
-// the first that shows; it stays inside while the modal is open, and goes back on close.
+// the one marked data-focus-first, else to the first that shows; it stays inside while the modal is open, and goes back on close.
 // Not in replay, where the viewer's focus belongs to the replay controls. Opening never
 // scrolls: scrolling to a surface that is still moving in would make the app jump.
 export function useModal(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void): void {
@@ -34,7 +34,9 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean, onCl
     const controls = controlsIn(container);
     // A list of choices opens on the chosen one, such as the theme in use.
     const chosen = controls.find((control) => control.getAttribute("aria-checked") === "true");
-    (chosen ?? controls[0] ?? container).focus({ preventScroll: true });
+    (chosen ?? controls.find((control) => "focusFirst" in control.dataset) ?? controls[0] ?? container).focus({
+      preventScroll: true,
+    });
 
     const onKey = (event: KeyboardEvent) => {
       if (openModals.at(-1) !== container) return;

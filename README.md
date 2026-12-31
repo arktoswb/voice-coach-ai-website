@@ -5,13 +5,15 @@ The web client of the [Voice Coach AI service](https://github.com/arktoswb/voice
 Work in progress. What works now:
 
 - Log in by picking a user or typing a new name. There are no passwords.
-- Artifacts: list, open and delete. Describe a new one for AI to create; an empty list offers example prompts to start from.
-- Session Log: finished coach sessions, to look at and delete.
+- Artifacts: list, open and delete. Describe a new one for AI to create; an empty list and the New artifact page offer example prompts to start from.
+- Editing an artifact's steps on its page: rename, set reps or time, reorder, remove and add. Changes save by themselves.
+- The coach player: set shuffle, random and repeat on the artifact, press Start, and see at the end what you did. It speaks each step in the voice you picked, keeps the time or waits for you, and listens for "pause", "repeat", "next" and "done". Shuffle, random and repeat can also be changed while it plays, and are saved to the artifact. In a quiz you can say the answer aloud, and the coach tells you when it is right. Every session goes to the Session Log, with the time spent on each step, and for a question the answer heard and the right one. The buttons do the same where the browser has no microphone or no speech recognition.
+- Session Log: text entries, written by the coach after each session or by you, to edit and delete.
 - Settings: five color themes, and 12 coach voices with a preview, saved to the user.
 - A refresh keeps the user, the screen and the open artifact.
 - Web tools that replay a user's session from its telemetry and edit the themes.
 
-The coach player, remakes, and creating and editing artifacts by hand come next.
+Remakes, and creating and editing artifacts by hand come next.
 
 See [REPO_ARCHITECTURE.md](REPO_ARCHITECTURE.md) and [strategy_docs/DECISIONS.md](strategy_docs/DECISIONS.md).
 
@@ -24,6 +26,8 @@ npm ci
 npm run dev      # http://127.0.0.1:3000
 npm run check    # all CI checks
 ```
+
+Voice commands use the browser's speech recognition: Chrome and Safari have it. Chrome sends what the microphone hears to Google to recognize it, and Safari may send it to Apple.
 
 Web tools, apart from the website, run with `npm run tools` at http://127.0.0.1:3001: a session replay and a themes editor. Replay a session at http://127.0.0.1:3001/replay/: open a JSON file of a session's event records, such as `tests/fixtures/session.json`, alone or with the data they need. The analytics dashboard can pass a session in by window messages instead; the page calls no service. How to integrate it: [integration_docs/REPLAY.md](integration_docs/REPLAY.md).
 

@@ -11,7 +11,7 @@ import {
   type DataKind,
   type DataKinds,
   type ExamplePrompt,
-  type SessionLogRow,
+  type LogEntry,
   type UserSummary,
   type VoiceCatalog,
 } from "./shapes";
@@ -21,7 +21,7 @@ const READERS: { [K in DataKind]: (api: Api) => Promise<DataKinds[K]> } = {
   example_prompts: async (api) => (await api.json<{ prompts: ExamplePrompt[] }>("/content/example-prompts")).prompts,
   voices: (api) => api.json<VoiceCatalog>("/content/voices"),
   artifacts: async (api) => (await api.json<{ artifacts: Artifact[] }>("/artifacts")).artifacts,
-  session_log: async (api) => (await api.json<{ sessions: SessionLogRow[] }>("/session-log")).sessions,
+  session_log: async (api) => (await api.json<{ entries: LogEntry[] }>("/session-log")).entries,
 };
 
 export interface LiveData extends DataLayer {
@@ -54,9 +54,14 @@ interface Entry {
 
 /**
  * onFailed hears of every failed read. kept says the screen still shows what was read
- * before, so the failure shows nowhere yet.
+ * before, so the failure shows nowhere yet. withUnsaved puts the changes on their way to the
+ * service over the artifacts it answers, which do not have them yet.
  */
-export function createLiveData(api: Api, onFailed: (error: unknown, kept: boolean) => void): LiveData {
+export function createLiveData(
+  api: Api,
+  onFailed: (error: unknown, kept: boolean) => void,
+  withUnsaved: (artifacts: Artifact[]) => Artifact[] = (artifacts) => artifacts,
+): LiveData {
   const newEntry = (): Entry => ({ loaded: { status: "loading" }, version: 0, reading: null });
   const entries = new Map<DataKind, Entry>();
   const listeners = new Set<() => void>();
@@ -79,9 +84,12 @@ export function createLiveData(api: Api, onFailed: (error: unknown, kept: boolea
     try {
       for (;;) {
         const version = entry.version;
-        const value = await READERS[kind](api);
+        const read = await READERS[kind](api);
         if (!current()) return;
-        if (version === entry.version) return set(entry, { status: "ready", value });
+        if (version !== entry.version) continue;
+        // Only for an answer that is taken: the caller also keeps what the service holds from it.
+        const value = kind === "artifacts" ? withUnsaved(read as Artifact[]) : read;
+        return set(entry, { status: "ready", value });
       }
     } catch (error) {
       if (!current()) return;

@@ -60,6 +60,20 @@ describe("api client deadline", () => {
     expect(await caught).toMatchObject({ status: 0, code: "timeout" });
   });
 
+  it("is cut short by the caller's signal, also while the body is read", async () => {
+    const cancel = new AbortController();
+    const { signal } = cancel;
+    const response = await api(stalledFetch()).raw("/speech", { signal });
+    const audio = response.arrayBuffer().catch((e: unknown) => e);
+    const users = api(stalledFetch())
+      .json("/users", { signal })
+      .catch((e: unknown) => e);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    cancel.abort();
+    expect(await audio).toMatchObject({ name: "AbortError" });
+    expect(await users).toMatchObject({ status: 0, code: "cancelled" });
+  });
+
   it("ends when raw answers, so a body such as audio streams for as long as it takes", async () => {
     vi.useFakeTimers();
     const response = await api(stalledFetch()).raw("/speech");

@@ -1,0 +1,347 @@
+/* The pages of a coach session: setting it up, the live coach and its end. One column
+   on each, with the main button at the bottom of the window. */
+.coach-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding-bottom: 0;
+}
+
+.coach-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  gap: 10px;
+  margin: auto -20px 0;
+  padding: 12px 20px 20px;
+  border-top: 1px solid var(--theme-component-10);
+  background: var(--theme-bg);
+}
+
+.coach-footer .btn {
+  flex: 1;
+  min-height: 48px;
+}
+
+.flow {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--theme-font-size-small);
+  color: var(--theme-text-50);
+}
+
+.flow-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.flow-step + .flow-step::before {
+  content: "";
+  width: 18px;
+  height: 1px;
+  margin: 0 2px 0 8px;
+  background: var(--theme-component-15);
+}
+
+.flow-number {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--theme-component-08);
+  font-weight: 600;
+}
+
+.flow-step--now {
+  font-weight: 600;
+  color: var(--theme-text);
+}
+
+.flow-step--now .flow-number {
+  background: var(--theme-highlight);
+  color: var(--theme-bg);
+}
+
+.flow-step--done .flow-number {
+  background: var(--theme-highlight-tile);
+  color: var(--theme-highlight);
+}
+
+/* Buttons side by side, of which one or none is on. */
+.segments {
+  display: flex;
+  margin: 12px 0;
+  padding: 4px;
+  border-radius: var(--theme-panel-radius);
+  background: var(--theme-component-06);
+}
+
+.segment {
+  flex: 1;
+  height: 38px;
+  border: 0;
+  border-radius: var(--theme-control-radius);
+  background: transparent;
+  font-weight: 600;
+  color: var(--theme-text-60);
+}
+
+.segment[aria-pressed="true"] {
+  background: var(--theme-highlight);
+  color: var(--theme-bg);
+}
+
+.artifact-how {
+  margin-bottom: 14px;
+  line-height: 1.5;
+  color: var(--theme-text-70);
+}
+
+.steps {
+  border: 1px solid var(--theme-component-10);
+  border-radius: var(--theme-panel-radius);
+  background: var(--theme-component-03);
+}
+
+.steps-answers {
+  border-bottom: 1px solid var(--theme-component-06);
+}
+
+.steps-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps-item {
+  padding: 10px 8px 8px 12px;
+  border-bottom: 1px solid var(--theme-component-06);
+}
+
+.steps-top,
+.steps-controls {
+  display: flex;
+  align-items: center;
+}
+
+.steps-top .artifact-step-number {
+  margin-right: 12px;
+}
+
+/* Under the step's words, past its number. */
+.steps-controls {
+  margin: 4px 0 0 38px;
+}
+
+.steps-spacer {
+  flex: 1;
+}
+
+.steps-button {
+  flex-shrink: 0;
+  margin-left: 2px;
+  background: transparent;
+}
+
+.steps-button:disabled,
+.stepper button:disabled,
+.steps-add-button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.steps-fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  border-radius: var(--theme-panel-radius);
+  background: var(--theme-component-06);
+}
+
+.stepper button {
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--theme-font-size-title);
+}
+
+.stepper-value {
+  min-width: 64px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+}
+
+.steps-add-button {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--theme-highlight);
+  color: var(--theme-bg);
+  font-size: var(--theme-font-size-title);
+  font-weight: 700;
+}
+
+.summary {
+  align-self: stretch;
+  display: flex;
+  margin: 16px 0;
+  padding: 12px 4px;
+  border-radius: var(--theme-panel-radius);
+  background: var(--theme-highlight-card);
+}
+
+/* The value is over its label, and after it for a screen reader. */
+.summary-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 2px;
+}
+
+.summary dt {
+  font-size: var(--theme-font-size-small);
+  color: var(--theme-text-60);
+}
+
+.summary dd {
+  margin: 0;
+  font-size: var(--theme-font-size-title);
+  font-weight: 700;
+  color: var(--theme-highlight);
+}
+
+.switches {
+  margin-top: 4px;
+  border: 1px solid var(--theme-component-10);
+  border-radius: var(--theme-panel-radius);
+  background: var(--theme-component-03);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.switch-row + .switch-row {
+  border-top: 1px solid var(--theme-component-06);
+}
+
+.switch-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.switch-title {
+  font-weight: 600;
+}
+
+.switch-description {
+  font-size: var(--theme-font-size-small);
+  color: var(--theme-text-55);
+}
+
+.switch {
+  flex-shrink: 0;
+  width: 46px;
+  height: 28px;
+  padding: 3px;
+  border-radius: var(--theme-panel-radius);
+  background: var(--theme-component-15);
+  transition: background 150ms ease-out;
+}
+
+.switch::before {
+  content: "";
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--theme-panel-radius);
+  background: var(--theme-text);
+  transition: translate 150ms ease-out;
+}
+
+.switch-row[aria-checked="true"] .switch {
+  background: var(--theme-highlight);
+}
+
+.switch-row[aria-checked="true"] .switch::before {
+  background: var(--theme-bg);
+  translate: 18px 0;
+}
+
+.done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 28px;
+  text-align: center;
+}
+
+.done-badge {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--theme-highlight);
+  color: var(--theme-bg);
+}
+
+.done-badge svg {
+  width: 44px;
+  height: 44px;
+}
+
+.done-title {
+  margin: 20px 0 0;
+  font-size: calc(var(--theme-font-size-title) * 1.3);
+  font-weight: 700;
+}
+
+.done-text {
+  margin-top: 6px;
+  line-height: 1.4;
+  color: var(--theme-text-60);
+  overflow-wrap: anywhere;
+}

@@ -154,6 +154,29 @@
   color: var(--theme-text-60);
 }
 
+/* An entry of the Session Log, with its line breaks. */
+.log-text {
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.log-entry-text {
+  display: block;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.log-entry-error {
+  margin-top: 14px;
+}
+
+.log-entry-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+
 .examples-hint,
 .create-open {
   margin-bottom: 16px;
@@ -166,26 +189,21 @@
   color: var(--theme-text-60);
 }
 
-.artifact-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.artifact-step {
-  display: flex;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--theme-component-08);
-  line-height: 1.4;
-}
-
 .artifact-step-number {
-  min-width: 24px;
-  color: var(--theme-text-50);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--theme-highlight-tile);
+  color: var(--theme-highlight);
+  font-size: var(--theme-font-size-small);
+  font-weight: 600;
 }
 
 .artifact-step-text {
+  line-height: 1.4;
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -196,11 +214,6 @@
   margin-top: 4px;
   font-size: var(--theme-font-size-small);
   color: var(--theme-text-60);
-}
-
-.artifact-step-amount {
-  flex-shrink: 0;
-  color: var(--theme-text-70);
 }
 
 .create-prompt {

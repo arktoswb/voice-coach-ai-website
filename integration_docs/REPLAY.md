@@ -86,10 +86,8 @@ Each message is an object with a `type`. The names are `messages` in `configs/we
       "7": [
         {
           "id": 4,
-          "artifact_title": "Morning yoga",
-          "started_at": "2026-12-09T06:00:00Z",
-          "duration_seconds": 600,
-          "steps": [{ "text": "Mountain pose", "seconds": 60 }]
+          "text": "Morning yoga, 10 min\nMountain pose (1 min)",
+          "created_at": "2026-12-09T06:10:00Z"
         }
       ]
     },
@@ -115,7 +113,8 @@ A bare list of records is also an input, with no data.
 
 - `users`: a user id, as a string, to that user's settings now: `theme` and `voice_id`, as the `users` entity of the service's change feed holds them. Either may be left out. Send the users `replay_needs` lists, or every user in the session.
 - `artifacts`: a user id to the list of that user's artifacts now, newest first, each as `GET /artifacts` in the service's `API_USER.md` answers it. The page reads `id`, `updated_at` and the `document` fields above; more fields are fine. `updated_at` is optional: with it, the page says when an artifact was changed after the user saw it.
-- `session_log`: a user id to the list of that user's Session Log rows now, newest first, each as `GET /session-log` answers it.
+  The page asks for them for the list, an open artifact, and a coach player that recorded no `step_text`, as website versions before the player did. A player that recorded it shows its steps from the events alone.
+- `session_log`: a user id to the list of that user's Session Log entries now, newest first, each as `GET /session-log` answers it. The page reads `id`, `text` and `created_at`.
 - `content`: data that is the same for every user, by name. `replay_needs` lists the names.
   - `login_users`: the users the login screen lists, as `users` in `GET /users`.
   - `example_prompts`: as `prompts` in `GET /content/example-prompts`.
@@ -140,7 +139,7 @@ Analytics stores only the fields its views use, so its DB does not hold all of t
 
 1. In `snapshot_page` of `app/services/analytics_change_feed/service.py`, filter the rows by the entity's `user_id` column when it is given. Paging stays the same. Without it, the answer is as before.
 2. For an entity with no `user_id` field, such as `users`, answer `422` with a new code in `answers` of `configs/system/analytics_change_feed.json`.
-3. API 0.1.0 is released, so this goes into a new version in development in `configs/versions.json`. Document it in `integration_docs/API_ANALYTICS.md`.
+3. API 0.1.1 is released, so this goes into a new version in development in `configs/versions.json`. Document it in `integration_docs/API_ANALYTICS.md`.
 
 ### In the analytics repo
 
@@ -151,7 +150,7 @@ Backend:
 3. Add an endpoint that gives a session's records, such as `GET /replay/sessions/{session_id}`, as `{"records": [...]}` in the stored record shape.
 4. Add an endpoint that takes the page's `needs` as they are and answers the `data` of the input, such as `POST /replay/data`. Store and log none of the content. For each kind:
    - `users`: the listed ids from the DB, as `{"theme", "voice_id"}` by id.
-   - `artifacts` and `session_log`: for each id, read every page of the snapshot while `has_more`. Make each row `{"id": entity_id, ...payload}`. Pages come by id, oldest first, so sort them: artifacts by `created_at`, sessions by `started_at`, newest first.
+   - `artifacts` and `session_log`: for each id, read every page of the snapshot while `has_more`. Make each row `{"id": entity_id, ...payload}`. Pages come by id, oldest first, so sort them: both by `created_at`, newest first.
    - `content`: only the listed names.
    - Skip a kind it does not know.
 5. When the service cannot be reached, or does not have something, leave that part out and answer the rest. A user with no rows gets an empty list, which is not the same as left out.

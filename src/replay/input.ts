@@ -44,11 +44,16 @@ type Shown = NonNullable<EventRecord["state_after"]>;
 /** Whether a recorded screen shows a kind of data. */
 const SHOWS: Record<DataKind, (state: Shown) => boolean> = {
   login_users: (state) => state.screen === "login",
-  // The examples show on an empty list. One with no count recorded may be empty in the data passed in.
-  example_prompts: (state) => state.screen === "artifact_list" && !state.artifact_count,
+  // The examples show on an empty list, and under a create box that sent nothing yet. A list with no count recorded may be empty in the data passed in.
+  example_prompts: (state) =>
+    (state.screen === "artifact_list" && !state.artifact_count) || (state.screen === "create" && !state.task_id),
   voices: (state) => state.screen === "settings",
   // A list recorded as empty needs nothing.
-  artifacts: (state) => state.screen === "artifact" || (state.screen === "artifact_list" && state.artifact_count !== 0),
+  // The player records its step. A session from before it did needs the artifact.
+  artifacts: (state) =>
+    state.screen === "artifact" ||
+    (state.screen === "player" && state.step_text === undefined) ||
+    (state.screen === "artifact_list" && state.artifact_count !== 0),
   session_log: (state) => state.screen === "session_log" && state.session_count !== 0,
 };
 

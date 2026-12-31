@@ -69,8 +69,14 @@ describe("replay page", () => {
     expect(container.querySelector(".replay-device--desktop")).toBeTruthy();
 
     fireEvent.click(events[0]);
-    // The player screen is not drawn by this version yet, so it shows its recorded state.
+    // This record holds only the step's index, and no artifact was passed in to read it from.
     expect(screen.getByText(text("placeholder.title", { screen: "player" }))).toBeTruthy();
+
+    // The ones after it hold the step as the user saw it, and the word heard.
+    const command = session.find((r) => r.event === "player_command")!;
+    fireEvent.click(screen.getByRole("button", { name: /player_command/ }));
+    expect(screen.getByText(String(command.state_after!.step_text))).toBeTruthy();
+    expect(screen.getByText(String(command.event_data!.heard_shown))).toBeTruthy();
 
     const saved = session.find((r) => r.event === "settings_changed")!.event_data as { theme_after: string };
     expect(app.className).toContain(`theme-${saved.theme_after}`);
@@ -230,6 +236,9 @@ describe("replay page", () => {
     const views = await screen.findAllByRole("button", { name: /screen_viewed/ });
     fireEvent.click(views[0]);
     expect(screen.getByText(yoga.document.title)).toBeTruthy();
+    // A player that recorded no text of its step shows the artifact's.
+    fireEvent.click(screen.getByRole("button", { name: /player_started/ }));
+    expect(screen.getByText(yoga.document.steps[0].text)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /player_finished/ }));
     expect(screen.getByText(yoga.document.steps[0].text)).toBeTruthy();
   });

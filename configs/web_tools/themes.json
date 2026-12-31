@@ -39,11 +39,9 @@
       "1": [
         {
           "id": 1,
-          "artifact_id": 2,
-          "artifact_title": "Morning yoga",
-          "started_at": "2026-12-09T06:00:00Z",
-          "duration_seconds": 630,
-          "steps": [{ "text": "Mountain pose", "seconds": 60 }]
+          "text": "Morning yoga, 10 min 30 s\nMountain pose (1 min)\nDownward dog felt easier.",
+          "created_at": "2026-12-09T06:10:30Z",
+          "updated_at": "2026-12-09T06:10:30Z"
         }
       ]
     },

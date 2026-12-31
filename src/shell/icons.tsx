@@ -30,6 +30,18 @@ export const ChevronRightIcon = () => (
   </svg>
 );
 
+export const ChevronUpIcon = () => (
+  <svg {...base}>
+    <path d="M6 14l6-6 6 6" />
+  </svg>
+);
+
+export const ChevronDownIcon = () => (
+  <svg {...base}>
+    <path d="M6 10l6 6 6-6" />
+  </svg>
+);
+
 // A circle half filled, as the mobile app's theme icon.
 export const ThemeIcon = () => (
   <svg {...base}>
@@ -70,6 +82,12 @@ export const LogoutIcon = () => (
   </svg>
 );
 
+export const EditIcon = () => (
+  <svg {...base}>
+    <path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" />
+  </svg>
+);
+
 export const DeleteIcon = () => (
   <svg {...base}>
     <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5" />
@@ -97,5 +115,39 @@ export const PreviousIcon = () => (
 export const NextIcon = () => (
   <svg {...base}>
     <path d="M17 6v12M6 6l8 6-8 6z" />
+  </svg>
+);
+
+// The coach's transport buttons: filled, to be seen from across a room.
+const filled = { ...base, fill: "currentColor", strokeWidth: 2 };
+
+export const PlayGlyph = () => (
+  <svg {...filled}>
+    <path d="M7.5 5v14L19 12z" />
+  </svg>
+);
+
+export const PauseGlyph = () => (
+  <svg {...filled}>
+    <path d="M7 5.5h2v13H7zM15 5.5h2v13h-2z" />
+  </svg>
+);
+
+export const SkipGlyph = () => (
+  <svg {...filled}>
+    <path d="M5 6v12l9.5-6zM18 6v12" />
+  </svg>
+);
+
+export const RepeatGlyph = () => (
+  <svg {...base} strokeWidth={2.6}>
+    <path d="M15.6 6.3a7.2 7.2 0 1 1-8.2.7" />
+    <path d="M14.8 2.6l4.6 3.6-5.2 2z" fill="currentColor" strokeWidth={1} />
+  </svg>
+);
+
+export const CheckGlyph = () => (
+  <svg {...base} strokeWidth={2.9}>
+    <path d="M5 12.5l5 5L19.5 7" />
   </svg>
 );

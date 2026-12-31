@@ -1,7 +1,16 @@
 // Rebuilds the app state from a session's events, one record at a time. This is the
 // replay half of the rule in src/app/state.ts: the UI shows what telemetry recorded.
 
-import { baseScreen, EMPTY_CREATE, reduce, sameScreen, type AppState, type ScreenState } from "../app/state";
+import {
+  baseScreen,
+  EMPTY_CREATE,
+  EMPTY_PLAYER,
+  reduce,
+  sameScreen,
+  type AppState,
+  type ScreenState,
+} from "../app/state";
+import { config, PLAYER_ISSUES, type PlayerCommand } from "../core/config";
 import { themeById } from "../theme/themes";
 import type { EventRecord } from "./records";
 import { ownOf, userIdOf, usersOf, type SettingsByUser } from "./settings";
@@ -100,6 +109,24 @@ export function applyRecord(
   if (record.event === "create_requested") {
     const create = { prompt: textOf(data.prompt) ?? "", taskId: textOf(data.task_id), status: "waiting" as const };
     next = reduce(next, { type: "create", create: { ...create, error: null } });
+  }
+
+  // The player's problems stay until they are over or it closes, also under settings. What was heard shows with its own event only.
+  if (baseScreen(next).screen !== "player" || record.event === "player_started") {
+    if (next.player !== EMPTY_PLAYER) next = reduce(next, { type: "player", player: EMPTY_PLAYER });
+  } else {
+    let { issues } = next.player;
+    const issue = PLAYER_ISSUES.find((known) => known === data.issue);
+    if (issue && record.event === "player_issue" && !issues.includes(issue)) issues = [...issues, issue];
+    if (record.event === "player_issue_resolved") issues = issues.filter((known) => known !== issue);
+    const said = textOf(data.heard_shown);
+    const command = Object.hasOwn(config["content/player.json"].commands, String(data.command))
+      ? (data.command as PlayerCommand)
+      : null;
+    next = reduce(next, {
+      type: "player",
+      player: { ...next.player, issues, heard: said === null ? null : { text: said, command } },
+    });
   }
 
   if (record.event === "client_error") {

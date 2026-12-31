@@ -2,7 +2,7 @@ import { useApp } from "../app/AppContext";
 import { text } from "../core/text";
 import { Dialog } from "../shell/Dialog";
 
-/** Asks before an artifact or a Session Log row is deleted: neither can be brought back. */
+/** Asks before an artifact or a Session Log entry is deleted: neither can be brought back. */
 export function DeleteDialog() {
   const { state, actions } = useApp();
   const target = state.deleteTarget;
