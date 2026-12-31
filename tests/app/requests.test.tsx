@@ -26,6 +26,7 @@ afterEach(async () => {
   vi.useRealTimers();
   await settled();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 function open(hash?: string): Live {
@@ -321,6 +322,28 @@ describe("creating by hand", () => {
 });
 
 describe("the forms", () => {
+  const turnForms = (value: string | undefined) => vi.stubEnv(config["content/feedback.json"].enabled_by, value);
+  beforeEach(() => void turnForms("true"));
+
+  it.each([undefined, "", "false"])(
+    "are off when the environment value is %j: no menu rows, no routes",
+    async (value) => {
+      turnForms(value);
+      const live = await openPage(`#/contact?over=${encodeURIComponent("/artifacts/7")}`);
+      expect(shown(live).screen).toBe(config["system/routes.json"].home);
+      render(<LiveApp />);
+      fireEvent.click(screen.getByRole("button", { name: text("header.open_menu") }));
+      expect(screen.getByRole("button", { name: menuItem("settings") })).toBeTruthy();
+      for (const id of ["feature_request", "contact_message"])
+        expect(screen.queryByRole("button", { name: menuItem(id) })).toBeNull();
+    },
+  );
+
+  it("open by URL when they are on", async () => {
+    const live = await openPage(`#/contact?over=${encodeURIComponent("/artifacts/7")}`);
+    expect(shown(live).screen).toBe("contact_message");
+  });
+
   it("sends a contact message without a login, and opens empty the next time", async () => {
     render(<LiveApp />);
     const openForm = () => {

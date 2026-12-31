@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useApp } from "../app/AppContext";
-import { config } from "../core/config";
+import { isFeedback } from "../app/state";
+import { config, feedbackEnabled } from "../core/config";
 import { text } from "../core/text";
 import { IconButton } from "./Button";
 import {
@@ -63,7 +64,9 @@ export function UserMenu() {
     }
   };
 
-  const items = config["content/user_menu.json"].items.filter((item) => !item.requires_login || state.userId !== null);
+  const items = config["content/user_menu.json"].items.filter(
+    ({ id, requires_login }) => (!requires_login || state.userId !== null) && (!isFeedback(id) || feedbackEnabled()),
+  );
 
   return (
     <div className={`overlay user-menu-overlay${open ? " overlay--open" : ""}`}>

@@ -34,7 +34,7 @@ This repo is the website: the web client of the service, a single page app with 
     - `text.json`. Text the website shows, by place, with `{name}` values.
     - `artifact_editing.json`. Editing the title and steps: the service's limits, first amounts, and how long to wait before saving.
     - `ai_requests.json`. The create and remake box: the longest request, and how its suggestions are typed out.
-    - `feedback.json`. The feature request and contact forms: the longest texts.
+    - `feedback.json`. The feature request and contact forms: the environment value that turns them on (`VITE_FEEDBACK_FORMS`, off by default), and the longest texts.
     - `player.json`. The coach player: voice command words, listening, countdown and speech timings.
     - `session_log.json`. The longest text of a Session Log entry.
   - `telemetry/`. The website's telemetry, in the service's format (`TELEMETRY.md` in the service repo).

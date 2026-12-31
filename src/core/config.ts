@@ -321,6 +321,7 @@ const AiRequestsSchema = z.object({
 
 const FeedbackSchema = z.object({
   description: z.string(),
+  enabled_by: z.string().regex(/^VITE_[A-Z0-9_]+$/),
   max_message_length: z.number().int().positive(),
   max_name_length: z.number().int().positive(),
   max_email_length: z.number().int().positive(),
@@ -523,6 +524,9 @@ export function bundledConfigFiles(): Record<string, unknown> {
 }
 
 export const config: Config = loadConfig(bundledConfigFiles());
+
+/** Whether whoever runs the website turned the feature request and contact forms on. */
+export const feedbackEnabled = (): boolean => import.meta.env[config["content/feedback.json"].enabled_by] === "true";
 
 /** The website's own version: the last entry of configs/versions.json. */
 export const clientVersion: string = config["versions.json"].versions.at(-1)!.version;

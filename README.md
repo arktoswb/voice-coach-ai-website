@@ -12,7 +12,7 @@ Work in progress. What works now:
 - The coach player: set shuffle, random and repeat on the artifact, press Start, and see at the end what you did. It speaks each step in the voice you picked, keeps the time or waits for you, and listens for "pause", "repeat", "next" and "done". Shuffle, random and repeat can also be changed while it plays, and are saved to the artifact. In a quiz you can say the answer aloud, and the coach tells you when it is right. Every session goes to the Session Log, with the time spent on each step, and for a question the answer heard and the right one. The buttons do the same where the browser has no microphone or no speech recognition.
 - Session Log: text entries, written by the coach after each session or by you, to edit and delete.
 - Settings: five color themes, and 12 coach voices with a preview, saved to the user. Deleting the user, with their artifacts and Session Log.
-- Forms to request a feature and to send a message.
+- Forms to request a feature and to send a message to whoever runs the service. Off by default, see "Feedback forms".
 - A refresh keeps the user, the screen and the open artifact.
 - Web tools that replay a user's session from its telemetry and edit the themes.
 
@@ -31,6 +31,16 @@ npm run check    # all CI checks
 Voice commands use the browser's speech recognition: Chrome and Safari have it. Chrome sends what the microphone hears to Google to recognize it, and Safari may send it to Apple.
 
 Web tools, apart from the website, run with `npm run tools` at http://127.0.0.1:3001: a session replay and a themes editor. Replay a session at http://127.0.0.1:3001/replay/: open a JSON file of a session's event records, such as `tests/fixtures/session.json`, alone or with the data they need. The analytics dashboard can pass a session in by window messages instead; the page calls no service. How to integrate it: [integration_docs/REPLAY.md](integration_docs/REPLAY.md).
+
+### Feedback forms
+
+"Request a feature" and "Contact us" are off by default. What a user sends is stored in the database of the service this website calls, so it reaches whoever runs that service, not the creator of this software. To turn them on in your own copy, put this in a file named `.env` in the repo root, then start or build the website again:
+
+```
+VITE_FEEDBACK_FORMS=true
+```
+
+On macOS and Linux it also works for one run: `VITE_FEEDBACK_FORMS=true npm run dev`.
 
 ## License
 
