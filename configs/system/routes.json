@@ -25,6 +25,12 @@
       "requires_login": true,
       "opens_as": "artifact"
     },
+    "session_done": {
+      "path": "/artifacts/{artifact_id}/done",
+      "query": [],
+      "requires_login": true,
+      "opens_as": "artifact"
+    },
     "create": {
       "path": "/create",
       "query": ["task_id"],

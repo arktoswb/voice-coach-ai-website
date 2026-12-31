@@ -2,7 +2,7 @@
   "description": "The website's own telemetry: the closed list of its screens and events, in the format of TELEMETRY.md in the service repo. Each screen lists the fields that describe its state; each event lists its event_data fields and the screens its state may be on. Every event the website sends is checked against this list (src/telemetry/check.ts), in tests and in development. Replay rebuilds the UI from these events, so a screen's fields are also all that replay can show of it. A change that stored events no longer match, such as a rename, a removal or a new required field, comes with a migration script for the service's and the analytics repo's stored copies.",
   "screens": {
     "artifact": {
-      "description": "One open artifact: its steps, the remake box and the AI permission switch.",
+      "description": "One open artifact: its steps, which are edited in place, how they are played, the remake box and the AI permission switch.",
       "fields": {
         "artifact_id": {
           "type": "string",
@@ -61,7 +61,7 @@
       "fields": {}
     },
     "create": {
-      "description": "The box where the user describes a new artifact for AI to create.",
+      "description": "The box where the user describes a new artifact for AI to create. Before the request is sent, it shows the example prompts.",
       "fields": {
         "task_id": {
           "type": "string",
@@ -142,13 +142,21 @@
           "type": "boolean",
           "description": "Whether the answer the user said is the step's. Absent when the user said none."
         },
-        "answers_right": {
-          "type": "integer",
-          "description": "Number of questions answered right aloud in this session so far."
-        },
         "next_step_text": {
           "type": "string",
           "description": "The text of the step after this one. Absent on the last."
+        },
+        "next_step_seconds": {
+          "type": "integer",
+          "description": "How long the step after this one lasts. Absent for a step with no time."
+        },
+        "next_step_reps": {
+          "type": "integer",
+          "description": "How many times the step after this one is done. Absent for a step with no count."
+        },
+        "session_seconds": {
+          "type": "integer",
+          "description": "Playing time of the session so far, without pauses."
         },
         "seconds_left": {
           "type": "integer",
@@ -169,6 +177,31 @@
         "steps_done": {
           "type": "integer",
           "description": "Number of steps finished in this session so far."
+        }
+      }
+    },
+    "session_done": {
+      "description": "The end of a coach session: what was done, and whether it is in the Session Log.",
+      "fields": {
+        "artifact_id": {
+          "type": "string",
+          "description": "An artifact's id."
+        },
+        "artifact_title": {
+          "type": "string",
+          "description": "The artifact's title when the session started."
+        },
+        "steps_done": {
+          "type": "integer",
+          "description": "Number of steps finished in the session."
+        },
+        "session_seconds": {
+          "type": "integer",
+          "description": "Playing time of the session, without pauses."
+        },
+        "logged": {
+          "type": "boolean",
+          "description": "Whether the session was added to the Session Log. Absent while it is being saved."
         }
       }
     },
@@ -286,7 +319,7 @@
       "description": "The user picked an example prompt, which opens the create box filled with it. Nothing is sent until the user asks: the service's create_requested has the text they sent.",
       "requires_user": true,
       "state_before": {
-        "screens": ["artifact_list"],
+        "screens": ["artifact_list", "create"],
         "required": []
       },
       "state_after": {
@@ -449,14 +482,14 @@
     },
     {
       "name": "player_playlist_changed",
-      "description": "The user turned shuffle, random or repeat on or off in the player, which also saves it to the artifact. The states hold the settings before and after.",
+      "description": "The user turned shuffle, random or repeat on or off, in the player or on the artifact before it starts, which saves it to the artifact. The states hold the settings before and after.",
       "requires_user": true,
       "state_before": {
-        "screens": ["player"],
+        "screens": ["artifact", "player"],
         "required": ["shuffle", "random", "repeat"]
       },
       "state_after": {
-        "screens": ["player"],
+        "screens": ["artifact", "player"],
         "required": ["shuffle", "random", "repeat"]
       },
       "fields": {

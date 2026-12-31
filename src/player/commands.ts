@@ -35,3 +35,15 @@ export function commandIn(heard: string, paused: boolean): PlayerCommand | null 
 
 /** The word the coach and the screen tell the user to say for a command. */
 export const wordFor = (command: PlayerCommand): string => commands[command].phrases[0];
+
+/** What was said, when it was heard twice: "Six" for "Six six". See repeater.ts. */
+export function once(heard: string): string {
+  const parts = heard.split(/\s+/).filter(Boolean);
+  const half = parts.length / 2;
+  const [first, second] = [parts.slice(0, half).join(" "), parts.slice(half).join(" ")];
+  const same = parts.length > 0 && parts.length % 2 === 0 && wordsOf(first).join(" ") === wordsOf(second).join(" ");
+  return same ? first : heard;
+}
+
+/** Numbers heard twice can be written as one: "9" for "99". */
+export const onceInDigits = (heard: string): string => heard.replace(/^(\d+)\1[.!]?$/, "$1");

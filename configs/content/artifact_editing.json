@@ -1,0 +1,21 @@
+{
+  "description": "Editing an artifact's steps on its page. limits are the service's, from COACH_ARTIFACT_SCHEMA.md in the service repo: the editor stops there, since the service cuts or drops what is over them. defaults are the amounts a step gets when it is added, or when the artifact is first measured that way. reps_by is how much one press of plus or minus changes reps; seconds_by does the same for seconds, by how long the step is now: the last entry whose from is not over it. Changes are saved together, once none was made for save_after_seconds, since each save takes one of the changes the service can undo.",
+  "limits": {
+    "max_steps": 200,
+    "text_max_length": 300,
+    "answer_max_length": 300,
+    "max_seconds": 86400,
+    "max_reps": 10000
+  },
+  "defaults": {
+    "seconds": 45,
+    "reps": 15
+  },
+  "reps_by": 1,
+  "seconds_by": [
+    { "from": 0, "by": 5 },
+    { "from": 120, "by": 15 },
+    { "from": 600, "by": 60 }
+  ],
+  "save_after_seconds": 1
+}

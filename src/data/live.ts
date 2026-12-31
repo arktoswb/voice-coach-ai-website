@@ -54,9 +54,14 @@ interface Entry {
 
 /**
  * onFailed hears of every failed read. kept says the screen still shows what was read
- * before, so the failure shows nowhere yet.
+ * before, so the failure shows nowhere yet. withUnsaved puts the changes on their way to the
+ * service over the artifacts it answers, which do not have them yet.
  */
-export function createLiveData(api: Api, onFailed: (error: unknown, kept: boolean) => void): LiveData {
+export function createLiveData(
+  api: Api,
+  onFailed: (error: unknown, kept: boolean) => void,
+  withUnsaved: (artifacts: Artifact[]) => Artifact[] = (artifacts) => artifacts,
+): LiveData {
   const newEntry = (): Entry => ({ loaded: { status: "loading" }, version: 0, reading: null });
   const entries = new Map<DataKind, Entry>();
   const listeners = new Set<() => void>();
@@ -79,7 +84,8 @@ export function createLiveData(api: Api, onFailed: (error: unknown, kept: boolea
     try {
       for (;;) {
         const version = entry.version;
-        const value = await READERS[kind](api);
+        const read = await READERS[kind](api);
+        const value = kind === "artifacts" ? withUnsaved(read as Artifact[]) : read;
         if (!current()) return;
         if (version === entry.version) return set(entry, { status: "ready", value });
       }

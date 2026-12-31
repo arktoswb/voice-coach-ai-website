@@ -238,6 +238,7 @@ const PlayerSchema = z
     listening: z.object({
       language: z.string(),
       after_speech_seconds: seconds,
+      audio_wait_seconds: seconds,
       command_cooldown_seconds: seconds,
       settle_seconds: seconds,
       max_command_words: z.number().int().positive(),
@@ -247,8 +248,17 @@ const PlayerSchema = z
       heard_seconds: seconds,
       heard_words: z.number().int().positive(),
     }),
+    repeater: z.object({
+      min_level: seconds,
+      over_noise: seconds,
+      silence_seconds: seconds,
+      min_seconds: seconds,
+      max_seconds: seconds,
+      margin_seconds: seconds,
+    }),
     answers: z.object({
       max_extra_words: z.number().int().nonnegative(),
+      changing_words: z.array(z.string().min(1)),
       ignored_words: z.array(z.string().min(1)).min(1),
       same_words: z.record(z.string(), z.string().min(1)),
       signs: z.record(z.string().min(1), z.string().min(1)),
@@ -274,6 +284,26 @@ const PlayerSchema = z
     if (new Set(phrases).size !== phrases.length)
       ctx.addIssue({ code: "custom", message: "a phrase belongs to one command, once" });
   });
+
+const ArtifactEditingSchema = z.object({
+  description: z.string(),
+  limits: z.object({
+    max_steps: z.number().int().positive(),
+    text_max_length: z.number().int().positive(),
+    answer_max_length: z.number().int().positive(),
+    max_seconds: z.number().int().positive(),
+    max_reps: z.number().int().positive(),
+  }),
+  defaults: z.object({ seconds: z.number().int().positive(), reps: z.number().int().positive() }),
+  reps_by: z.number().int().positive(),
+  seconds_by: z
+    .array(z.object({ from: z.number().int().nonnegative(), by: z.number().int().positive() }))
+    .refine(
+      (steps) => steps[0]?.from === 0 && steps.every(({ from }, i) => i === 0 || from > steps[i - 1].from),
+      "seconds_by starts from 0, and goes up",
+    ),
+  save_after_seconds: z.number().positive(),
+});
 
 const SessionLogSchema = z.object({ description: z.string(), max_text_length: z.number().int().positive() });
 
@@ -398,6 +428,7 @@ export const CONFIG_FILES = {
   "content/user_menu.json": UserMenuSchema,
   "content/player.json": PlayerSchema,
   "content/session_log.json": SessionLogSchema,
+  "content/artifact_editing.json": ArtifactEditingSchema,
   "content/text.json": TextSchema,
   "telemetry/events.json": EventsSchema,
   "telemetry/format.json": TelemetryFormatSchema,

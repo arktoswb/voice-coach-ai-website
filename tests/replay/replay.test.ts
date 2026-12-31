@@ -177,6 +177,8 @@ describe("replay input", () => {
     expect(dataNeeded(empty)).toMatchObject({ artifacts: [], content: ["login_users", "example_prompts"] });
     // Not known, as when the user left before the list was read: it may show either.
     const unknown = [at({ screen: "artifact_list" })];
+    const create = [at({ screen: "create" })];
+    expect(dataNeeded(create)).toMatchObject({ content: ["example_prompts"] });
     expect(dataNeeded(unknown)).toMatchObject({ artifacts: ["7"], content: ["example_prompts"] });
   });
 });

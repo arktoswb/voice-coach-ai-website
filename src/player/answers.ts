@@ -7,6 +7,8 @@ import { wordsOf } from "./commands";
 
 const { answers } = config["content/player.json"];
 const ignored = new Set(answers.ignored_words);
+const changing = new Set(answers.changing_words);
+const isNumber = (word: string) => /^\d+$/.test(word);
 
 /** Numbers in words, or half in words, as digits: "two hundred five" and "2 hundred 5" are both 205. */
 function inDigits(words: string[]): string[] {
@@ -76,6 +78,12 @@ export function isRight(heard: string, step: { text: string; answer: string }): 
     return true;
   if (right.all.length === 0) return null;
   const told = news(said.telling);
-  if (told.length === 0 || told.length > right.telling.length + answers.max_extra_words) return null;
+  const wanted = news(right.telling);
+  // "Which is bigger, nine or six?": an answer in the question's own words is a choice of them.
+  const isChoice = wanted.length === 0 && said.telling.length > 0 && said.telling.length <= right.telling.length;
+  if (!isChoice && (told.length === 0 || told.length > right.telling.length + answers.max_extra_words)) return null;
+  // The word after a number is often misheard: "nine clients" for "nine crayons".
+  if (wanted.every(isNumber) && same(wanted, told.filter(isNumber)) && !told.some((word) => changing.has(word)))
+    return true;
   return right.telling.join("").startsWith(said.telling.join("")) ? null : false;
 }

@@ -20,13 +20,14 @@ function spokenTime(seconds: number): string {
     .join(" ");
 }
 
-/** listening says the microphone works, so the coach may tell what to say. */
+/** first: the session starts with this step. listening says the microphone works, so the coach may tell what to say. */
 export function stepLine(step: ArtifactStep, options: { first: boolean; listening: boolean }): string {
   // A question is only asked: its time after it would sound like a part of it.
-  if (step.seconds !== undefined)
-    return step.answer
-      ? sentence(step.text)
-      : text("player.say.timed", { step: sentence(step.text), amount: spokenTime(step.seconds) });
+  if (step.seconds !== undefined) {
+    if (step.answer) return sentence(step.text);
+    const line = text("player.say.timed", { step: sentence(step.text), amount: spokenTime(step.seconds) });
+    return options.first ? `${line} ${text("player.say.go")}` : line;
+  }
   const said =
     step.reps === undefined
       ? sentence(step.text)

@@ -1,11 +1,16 @@
-/* The coach player: one centered column, big enough to read from across a room. */
+/* The live coach: one centered column, big enough to read from across a room. */
 .player {
-  display: flex;
-  flex-direction: column;
+  /* The ring gives way in a low window, so the buttons under it stay in sight: 665px is
+     the height of all the rest. */
+  --dial: clamp(132px, 100cqh - 665px, 216px);
   align-items: center;
-  max-width: 560px;
-  margin: 0 auto;
+  padding-top: 14px;
   text-align: center;
+}
+
+.player .flow,
+.player .screen-head {
+  margin-bottom: 12px;
 }
 
 .player .screen-head {
@@ -13,8 +18,8 @@
   text-align: left;
 }
 
-.artifact-start {
-  margin-top: 16px;
+.player .coach-footer {
+  align-self: stretch;
 }
 
 .player-status {
@@ -32,33 +37,37 @@
   color: var(--theme-bg);
   font-size: var(--theme-font-size-small);
   font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
 }
 
 .player-phase--quiet {
+  background: var(--theme-highlight-tile);
+  color: var(--theme-highlight);
+}
+
+.player-phase--paused {
   background: var(--theme-component-12);
   color: var(--theme-text);
 }
 
-.player-progress {
+.player-session {
   align-self: stretch;
-  height: 4px;
-  margin-top: 12px;
-  border-radius: var(--theme-control-radius);
-  background: var(--theme-component-08);
-  overflow: hidden;
-}
-
-.player-progress-done {
-  height: 100%;
-  background: var(--theme-highlight);
-  transition: width 300ms ease-out;
+  display: flex;
+  justify-content: space-between;
+  min-height: 1.4em;
+  margin-top: 8px;
+  font-size: var(--theme-font-size-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--theme-text-50);
 }
 
 .player-dial {
   position: relative;
-  width: 200px;
-  height: 200px;
-  margin: 24px 0 20px;
+  flex-shrink: 0;
+  width: var(--dial);
+  height: var(--dial);
+  margin: 12px 0 16px;
 }
 
 .player-dial svg {
@@ -70,7 +79,7 @@
 
 .player-dial circle {
   fill: none;
-  stroke-width: 5;
+  stroke-width: 5.5;
 }
 
 .player-dial-track {
@@ -81,6 +90,16 @@
   stroke: var(--theme-highlight);
   /* From second to second in one motion. */
   transition: stroke-dashoffset 1s linear;
+  stroke-linecap: round;
+}
+
+.player-dial--quiet .player-dial-left {
+  stroke: var(--theme-highlight-70);
+}
+
+/* A round end would show as a dot. */
+.player-dial-left--none {
+  stroke-linecap: butt;
 }
 
 .player-dial-text {
@@ -93,14 +112,15 @@
 }
 
 .player-dial-number {
-  font-size: calc(var(--theme-font-size-title) * 3.5);
+  font-size: calc(var(--dial) / 3);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
 .player-dial-unit {
-  margin-top: 4px;
+  margin-top: 2px;
+  font-size: var(--theme-font-size-small);
   color: var(--theme-text-50);
 }
 
@@ -130,7 +150,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  margin-top: 24px;
+  margin-top: 16px;
 }
 
 .player-control {
@@ -144,12 +164,18 @@
   width: 60px;
   height: 60px;
   margin: 8px 0;
+  background: var(--theme-component-08);
   color: var(--theme-text);
 }
 
 .player-button svg {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
+}
+
+.player-button--main svg {
+  width: 32px;
+  height: 32px;
 }
 
 .player-button--main,
@@ -171,44 +197,106 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 20px;
+  margin-top: 14px;
   padding: 8px 14px;
-  border-radius: var(--theme-control-radius);
+  border-radius: var(--theme-panel-radius);
   background: var(--theme-component-05);
-  color: var(--theme-text-60);
+  font-size: var(--theme-font-size-small);
+  text-align: left;
+  color: var(--theme-text-70);
+  /* Green in every theme, as the light of a microphone that is on. */
+  --microphone-on: #34d399;
 }
 
-.player-microphone svg {
+.player-microphone-dot {
   flex-shrink: 0;
-  width: 18px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--theme-component-25);
+}
+
+.player-microphone--open .player-microphone-dot {
+  background: var(--microphone-on);
+}
+
+/* A fixed box the bars move in, so the line never changes its size. */
+.player-wave {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+}
+
+.player-wave span {
+  width: 3px;
   height: 18px;
+  border-radius: var(--theme-control-radius);
+  background: var(--theme-component-25);
+  scale: 1 0.17;
 }
 
-.player-microphone--open {
-  color: var(--theme-text);
+.player-microphone--open .player-wave span {
+  background: var(--microphone-on);
+  animation: player-wave 700ms ease-in-out infinite alternate;
+  --wave: 0.45;
 }
 
-.player-microphone--open svg {
-  color: var(--theme-highlight);
+.player-microphone--hears .player-wave span {
+  --wave: 1;
 }
 
-/* Always laid out, so words that come and go do not move what is under them. */
+.player-wave span:nth-child(2) {
+  animation-delay: -250ms;
+}
+
+.player-wave span:nth-child(3) {
+  animation-delay: -500ms;
+}
+
+.player-wave span:nth-child(4) {
+  animation-delay: -750ms;
+}
+
+.player-wave span:nth-child(5) {
+  animation-delay: -1000ms;
+}
+
+@keyframes player-wave {
+  to {
+    scale: 1 var(--wave);
+  }
+}
+
+/* Always laid out, in one line, so words that come and go do not move what is under them. */
 .player-heard {
-  min-height: 1.4em;
-  margin: 12px 0;
-  line-height: 1.4;
+  max-width: 100%;
+  min-height: 1.6em;
+  margin-top: 10px;
+  overflow: hidden;
+  font-size: var(--theme-font-size-title);
+  font-weight: 600;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--theme-text-80);
-  overflow-wrap: anywhere;
+  opacity: 0;
+  transition: opacity 600ms ease-out;
+}
+
+.player-heard--on {
+  opacity: 1;
+  transition-duration: 120ms;
 }
 
 .player-heard--command {
-  font-weight: 600;
   color: var(--theme-highlight);
 }
 
 .player-issues {
   align-self: stretch;
-  margin-bottom: 16px;
+  margin-top: 8px;
   text-align: left;
 }
 
@@ -221,6 +309,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+  margin: 12px 0;
 }
 
 .player-toggle {

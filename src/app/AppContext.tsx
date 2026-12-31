@@ -8,6 +8,7 @@ import type { Api } from "../core/api";
 import type { PlayerCommand } from "../core/config";
 import type { DataLayer } from "../data/data";
 import type { ExamplePrompt, LogEntry } from "../data/shapes";
+import type { StepsChange } from "../data/steps";
 import type { PlaylistSettings } from "../player/playlist";
 import type { Telemetry } from "../telemetry/telemetry";
 import type { AppState, DeleteTarget, Overlay, ScreenState } from "./state";
@@ -43,6 +44,10 @@ export interface AppActions {
   playerCommand(command: PlayerCommand): void;
   /** Changes the session at once, and saves the settings to the artifact. */
   changePlaylist(change: Partial<PlaylistSettings>): void;
+  /** Shows an artifact's steps changed at once, and saves them a moment later. */
+  changeSteps(artifactId: string, change: StepsChange): void;
+  /** From the player, which ends its session, or from the session's end page: to the artifact. */
+  closeSession(): void;
   /** Tries the voice or the microphone again after a problem. */
   retryPlayerVoice(): void;
   /** Opens the editor of a Session Log entry, or of a new one, with text left unsaved in it before. */
@@ -97,6 +102,8 @@ export const replayActions: AppActions = {
   startPlayer: () => undefined,
   playerCommand: () => undefined,
   changePlaylist: () => undefined,
+  changeSteps: () => undefined,
+  closeSession: () => undefined,
   retryPlayerVoice: () => undefined,
   openLogEntry: () => undefined,
   editLogEntry: () => undefined,

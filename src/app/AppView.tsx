@@ -12,6 +12,7 @@ import { LogEntryWindow } from "../screens/LogEntryWindow";
 import { LoginScreen } from "../screens/LoginScreen";
 import { PlaceholderScreen } from "../screens/PlaceholderScreen";
 import { PlayerScreen } from "../screens/PlayerScreen";
+import { SessionDoneScreen } from "../screens/SessionDoneScreen";
 import { SessionLogScreen } from "../screens/SessionLogScreen";
 import { SettingsWindow } from "../screens/SettingsWindow";
 import { Header } from "../shell/Header";
@@ -34,6 +35,7 @@ const SCREENS: Record<string, (props: { screen: ScreenState }) => JSX.Element> =
   artifact: ArtifactScreen,
   create: CreateScreen,
   player: PlayerScreen,
+  session_done: SessionDoneScreen,
   session_log: SessionLogScreen,
 };
 

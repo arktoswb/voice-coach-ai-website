@@ -1,11 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppContext } from "../../src/app/AppContext";
 import { createLive, type Live } from "../../src/app/live";
 import { LiveApp } from "../../src/app/LiveApp";
 import { hashOf } from "../../src/app/routes";
 import { EMPTY_CREATE } from "../../src/app/state";
 import { config } from "../../src/core/config";
 import { text } from "../../src/core/text";
+import { ArtifactScreen } from "../../src/screens/ArtifactScreen";
 import { allThemes } from "../../src/theme/themes";
 import { artifact, examples, fakeService, voices, type Answer } from "./service";
 
@@ -24,10 +26,12 @@ beforeEach(() => {
 });
 
 const stops: (() => void)[] = [];
-afterEach(() => {
+afterEach(async () => {
   stops.splice(0).forEach((stop) => stop());
   cleanup();
   vi.useRealTimers();
+  // A save under way makes its other calls to the stand-in, not to the network.
+  await settled();
   vi.unstubAllGlobals();
 });
 
@@ -55,7 +59,7 @@ describe("login", () => {
   it("logs a picked user in, in their theme, on their artifacts", async () => {
     const { container } = render(<LiveApp />);
     fireEvent.click(await screen.findByRole("button", { name: "Ben" }));
-    expect(await screen.findByText(text("artifact_list.empty"))).toBeTruthy();
+    expect(await screen.findByText(text("artifact_list.empty_title"))).toBeTruthy();
     expect(container.querySelector(".app")!.className).toContain(`theme-${allThemes[1].id}`);
     expect(location.hash).toBe("#/artifacts");
   });
@@ -164,15 +168,18 @@ describe("the coach player", () => {
     live.actions.changePlaylist({ repeat: false });
     const count = Number(shown(live).step_count);
     for (let i = 0; i < 10 && shown(live).screen === "player"; i++) live.actions.playerCommand("done");
-    expect(shown(live)).toMatchObject({ screen: "artifact", artifact_id: "7" });
-    await vi.waitFor(() => expect(live.getState().toast?.message).toBe(text("player.logged")));
+    expect(shown(live)).toMatchObject({ screen: "session_done", artifact_id: "7", steps_done: count });
+    expect(shown(live).logged).toBeUndefined();
+    await vi.waitFor(() => expect(shown(live).logged).toBe(true));
+    // The page says it, so no toast does.
+    expect(live.getState().toast).toBeNull();
     const { text: written } = service.called("POST", "/session-log")[0].body as { text: string };
     const [head, ...lines] = written.split("\n");
     expect(head).toContain("Yoga");
     expect(lines).toHaveLength(count);
     expect(live.data.get("session_log")).toMatchObject({ value: { length: 3 } });
     expect(await last(live, "player_finished")).toMatchObject({
-      state_after: { screen: "artifact" },
+      state_after: { screen: "session_done" },
       event_data: { finish_reason: "completed", steps_done: count },
     });
   });
@@ -188,7 +195,7 @@ describe("the coach player", () => {
     const playlist = { shuffle: false, random: true, repeat: true };
     expect(shown(live)).toMatchObject({ screen: "player", ...playlist });
     await vi.waitFor(() => expect(service.artifacts["1"][0].document).toEqual({ ...edited.document, playlist }));
-    live.actions.playerCommand("exit");
+    live.actions.closeSession();
     await vi.waitFor(() =>
       expect(shown(live)).toMatchObject({ screen: "artifact", artifact_title: "Evening yoga", ...playlist }),
     );
@@ -235,6 +242,59 @@ describe("the coach player", () => {
     service.override = ({ path }) => (path === "/session-log" ? "unreachable" : undefined);
     live.actions.playerCommand("exit");
     await vi.waitFor(() => expect(live.getState().toast?.kind).toBe("error"));
+    expect(shown(live)).toMatchObject({ screen: "session_done", logged: false });
+  });
+
+  it("leads from its end page to the Session Log, with the session in it", async () => {
+    render(<LiveApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Anna" }));
+    fireEvent.click(await screen.findByRole("button", { name: text("artifact_list.open", { title: "Yoga" }) }));
+    fireEvent.click(await screen.findByRole("button", { name: text("artifact.start") }));
+    fireEvent.click(await screen.findByRole("button", { name: text("player.finish") }));
+    fireEvent.click(await screen.findByRole("button", { name: text("session_done.to_log") }));
+    expect(location.hash).toBe("#/session-log");
+    const { text: written } = service.called("POST", "/session-log")[0].body as { text: string };
+    await waitFor(() =>
+      expect([...document.querySelectorAll(".log-text")].map((entry) => entry.textContent)).toContain(written.trim()),
+    );
+  });
+
+  it("closes its end page to the artifact, which a refresh opens too", async () => {
+    const live = await start();
+    live.actions.playerCommand("exit");
+    expect(location.hash).toBe("#/artifacts/7/done");
+    expect(shown(open(location.hash))).toMatchObject({ screen: "artifact", artifact_id: "7" });
+    history.replaceState(null, "", "#/artifacts/7/done");
+    live.actions.navigate({ screen: "settings" });
+    live.actions.back();
+    expect(shown(live).screen).toBe("session_done");
+    live.actions.closeSession();
+    expect(shown(live)).toMatchObject({ screen: "artifact", artifact_id: "7" });
+  });
+
+  it("takes shuffle, random and repeat before the start, and saves them to the artifact", async () => {
+    const live = await openAs(1, "#/artifacts/7");
+    await live.data.load("artifacts");
+    live.actions.changePlaylist({ random: true });
+    live.actions.changePlaylist({ shuffle: true });
+    const playlist = { shuffle: true, random: false, repeat: true };
+    expect(shown(live)).toMatchObject({ screen: "artifact", ...playlist });
+    await vi.waitFor(() => expect(service.artifacts["1"][0].document.playlist).toEqual(playlist));
+    expect(await last(live, "player_playlist_changed")).toMatchObject({
+      state_before: { screen: "artifact", random: true },
+      state_after: { screen: "artifact", ...playlist },
+    });
+  });
+
+  it("shows the artifact's own playlist again when a change before the start was not saved", async () => {
+    const live = await openAs(1, "#/artifacts/7");
+    await live.data.load("artifacts");
+    service.override = ({ method }) => (method === "PUT" ? "unreachable" : undefined);
+    live.actions.changePlaylist({ repeat: false });
+    live.actions.changePlaylist({ shuffle: true });
+    expect(shown(live)).toMatchObject({ shuffle: true, repeat: false });
+    await vi.waitFor(() => expect(live.getState().toast?.kind).toBe("error"));
+    expect(shown(live)).toMatchObject({ screen: "artifact", shuffle: false, repeat: true });
   });
 
   it.each([
@@ -273,6 +333,158 @@ describe("the coach player", () => {
     const live = await openAs(1, "#/artifacts/5/play");
     expect(shown(live)).toMatchObject({ screen: "artifact", artifact_id: "5" });
     expect(location.hash).toBe("#/artifacts/5");
+  });
+});
+
+describe("editing steps", () => {
+  const openYoga = async () => {
+    const live = await openAs(1, "#/artifacts/7");
+    await live.data.load("artifacts");
+    return live;
+  };
+  const stepsOf = (live: Live) => {
+    const loaded = live.data.get("artifacts");
+    return loaded.status === "ready" ? loaded.value[0].document.steps : [];
+  };
+  const stored = () => service.artifacts["1"][0].document;
+  const puts = () => service.called("PUT", "/artifacts/7");
+  const one = (words: string) => ({ step_kind: "counted" as const, steps: [{ text: words, reps: 3 }] });
+
+  it("renames, measures, moves, removes and adds on the artifact's page, and saves it together", async () => {
+    service.artifacts["1"][0].document.steps = [
+      { text: "Squats", reps: 5 },
+      { text: "Lunges", reps: 6 },
+      { text: "Planks", reps: 7 },
+    ];
+    render(<LiveApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Anna" }));
+    fireEvent.click(await screen.findByRole("button", { name: text("artifact_list.open", { title: "Yoga" }) }));
+    const press = (key: string, step: string) =>
+      fireEvent.click(screen.getByRole("button", { name: text(`artifact.edit.${key}`, { step }) }));
+    await screen.findByText("Squats");
+
+    press("rename", "Squats");
+    const field = screen.getByLabelText(text("artifact.edit.name"));
+    fireEvent.change(field, { target: { value: "  Deep   squats " } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    press("more", "Deep squats");
+    press("down", "Deep squats");
+    press("remove", "Planks");
+    fireEvent.change(screen.getByLabelText(text("artifact.edit.add")), { target: { value: "Rest" } });
+    fireEvent.click(screen.getByRole("button", { name: text("artifact.edit.add_now") }));
+
+    const { reps_by, defaults } = config["content/artifact_editing.json"];
+    const steps = [
+      { text: "Lunges", reps: 6 },
+      { text: "Deep squats", reps: 5 + reps_by },
+      { text: "Rest", reps: defaults.reps },
+    ];
+    expect(screen.getAllByRole("listitem").filter((row) => row.className === "steps-item")).toHaveLength(3);
+    expect(puts()).toHaveLength(0);
+    // Leaving the page saves without the wait.
+    fireEvent.click(screen.getByRole("button", { name: text("artifact.to_list") }));
+    await vi.waitFor(() => expect(stored().steps).toEqual(steps));
+    expect(puts()).toHaveLength(1);
+    expect(puts()[0].body).toMatchObject({ step_kind: "counted" });
+  });
+
+  it("hides the answers until asked, also while a question is edited, and keeps them", async () => {
+    service.artifacts["1"][0].document.steps = [
+      { text: "Two plus two?", answer: "Four" },
+      { text: "One plus one?", answer: "Two" },
+    ];
+    const live = await openYoga();
+    render(
+      <AppContext.Provider value={{ ...live, state: live.getState() }}>
+        <ArtifactScreen screen={shown(live)} />
+      </AppContext.Provider>,
+    );
+    const answer = text("artifact.answer", { answer: "Four" });
+    const edit = () =>
+      fireEvent.click(screen.getByRole("button", { name: text("artifact.edit.rename", { step: "Two plus two?" }) }));
+    expect(screen.queryByText(answer)).toBeNull();
+    edit();
+    expect(screen.queryByLabelText(text("artifact.edit.answer"))).toBeNull();
+    const name = screen.getByLabelText(text("artifact.edit.name"));
+    fireEvent.change(name, { target: { value: "Two and two?" } });
+    fireEvent.keyDown(name, { key: "Enter" });
+    expect(stepsOf(live)[0]).toEqual({ text: "Two and two?", answer: "Four" });
+
+    fireEvent.click(screen.getByRole("switch", { name: new RegExp(text("artifact.show_answers.title")) }));
+    expect(screen.getByText(answer)).toBeTruthy();
+    // A new question gives nothing away, so its answer is asked for in any case.
+    fireEvent.click(screen.getByRole("switch", { name: new RegExp(text("artifact.show_answers.title")) }));
+    fireEvent.change(screen.getByLabelText(text("artifact.edit.add")), { target: { value: "Three plus one?" } });
+    fireEvent.click(screen.getByRole("button", { name: text("artifact.edit.add_now") }));
+    expect(screen.getByLabelText(text("artifact.edit.answer"))).toBeTruthy();
+  });
+
+  it("leaves a step as it was on Escape, and keeps the last one", async () => {
+    service.artifacts["1"][0].document.steps = [{ text: "Squats", reps: 5 }];
+    render(<LiveApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Anna" }));
+    fireEvent.click(await screen.findByRole("button", { name: text("artifact_list.open", { title: "Yoga" }) }));
+    fireEvent.click(await screen.findByRole("button", { name: text("artifact.edit.rename", { step: "Squats" }) }));
+    const field = screen.getByLabelText(text("artifact.edit.name"));
+    fireEvent.change(field, { target: { value: "Other" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.getByText("Squats")).toBeTruthy();
+    const remove = screen.getByRole("button", { name: text("artifact.edit.remove", { step: "Squats" }) });
+    expect(remove.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("saves after a pause, and plays what is not saved yet", async () => {
+    const live = await openYoga();
+    vi.useFakeTimers();
+    live.actions.changeSteps("7", one("First"));
+    live.actions.changeSteps("7", one("Second"));
+    const pause = config["content/artifact_editing.json"].save_after_seconds * 1000;
+    await vi.advanceTimersByTimeAsync(pause - 1);
+    expect(puts()).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(puts()).toHaveLength(1);
+    expect(stored().steps).toEqual(one("Second").steps);
+    live.actions.changeSteps("7", one("Third"));
+    live.actions.startPlayer("7");
+    expect(shown(live)).toMatchObject({ screen: "player", step_text: "Third", step_count: 1 });
+  });
+
+  it("calls nothing once the app is stopped", async () => {
+    const live = await openYoga();
+    vi.useFakeTimers();
+    live.actions.changeSteps("7", one("Late"));
+    stops.splice(0).forEach((stop) => stop());
+    service.calls.length = 0;
+    await vi.advanceTimersByTimeAsync(config["content/artifact_editing.json"].save_after_seconds * 2000);
+    expect(service.calls).toEqual([]);
+  });
+
+  it("keeps a change when the list is read before it is saved", async () => {
+    const live = await openYoga();
+    live.actions.changeSteps("7", one("Mine"));
+    await live.data.load("artifacts");
+    expect(stepsOf(live)).toEqual(one("Mine").steps);
+  });
+
+  it("shows the stored steps again when a change was not saved", async () => {
+    const live = await openYoga();
+    const before = stepsOf(live);
+    service.override = ({ method }) => (method === "PUT" ? "unreachable" : undefined);
+    live.actions.changeSteps("7", one("Lost"));
+    live.actions.changePlaylist({ shuffle: true });
+    await vi.waitFor(() => expect(live.getState().toast?.kind).toBe("error"));
+    expect(stepsOf(live)).toEqual(before);
+    expect(shown(live)).toMatchObject({ shuffle: false, step_count: before.length });
+  });
+
+  it("saves in one call when the page closes, with no answer to wait for", async () => {
+    const live = await openYoga();
+    service.calls.length = 0;
+    live.actions.changeSteps("7", one("Last"));
+    window.dispatchEvent(new Event("pagehide"));
+    await settled();
+    expect(service.called("GET", "/artifacts/7")).toHaveLength(0);
+    expect(stored().steps).toEqual(one("Last").steps);
   });
 });
 
@@ -347,6 +559,7 @@ describe("artifacts and the Session Log", () => {
     fireEvent.click(await screen.findByRole("button", { name: text("artifact_list.open", { title: "Yoga" }) }));
     expect(await screen.findByText("Yoga step")).toBeTruthy();
     expect(screen.getByText("1 min 30 s")).toBeTruthy();
+    fireEvent.click(screen.getByRole("switch", { name: new RegExp(text("artifact.show_answers.title")) }));
     expect(screen.getByText(text("artifact.answer", { answer: "Yoga answer" }))).toBeTruthy();
   });
 
@@ -511,6 +724,36 @@ describe("creating with AI", () => {
       state_before: { screen: "artifact_list", artifact_count: 0 },
       state_after: { screen: "create" },
       event_data: { example_prompt_id: examples[0].id, prompt: examples[0].prompt },
+    });
+  });
+
+  it("offers the examples on the create page too, until the user writes their own", async () => {
+    const live = await openAs(1);
+    live.actions.openCreate();
+    history.replaceState(null, "", "#/create");
+    render(<LiveApp />);
+    fireEvent.click(await screen.findByText(examples[0].title));
+    const box = screen.getByLabelText<HTMLTextAreaElement>(text("create.label"));
+    expect(box.value).toBe(examples[0].prompt);
+    expect(document.activeElement).toBe(box);
+    // Another one can take its place.
+    fireEvent.click(screen.getByText(examples[1].title));
+    expect(box.value).toBe(examples[1].prompt);
+    fireEvent.change(box, { target: { value: "My own" } });
+    expect(screen.queryByText(examples[0].title)).toBeNull();
+    fireEvent.change(box, { target: { value: "" } });
+    expect(screen.getByText(examples[0].title)).toBeTruthy();
+  });
+
+  it("records an example picked on the create page", async () => {
+    const live = await openAs(1);
+    live.actions.openCreate();
+    live.actions.pickExample(examples[1]);
+    expect((await events(live)).at(-1)).toMatchObject({
+      event: "example_prompt_picked",
+      state_before: { screen: "create" },
+      state_after: { screen: "create" },
+      event_data: { example_prompt_id: examples[1].id },
     });
   });
 

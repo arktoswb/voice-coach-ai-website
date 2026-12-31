@@ -41,6 +41,7 @@ Replay a session: open http://127.0.0.1:3001/replay/ and open a JSON file of sto
 - Code reads configs only through `src/core/config.ts`. ESLint fails on an import from `configs/`.
 - A new config file needs a typed model and an entry in `CONFIG_FILES` in `src/core/config.ts`. Loading fails on a file without one.
 - Tests never pin config values, so configs can change without touching tests. A test reads what it expects from the loaded config, or builds it from the config, as `tests/telemetry/examples.ts` does.
+- Tests reach no network: `tests/setup.ts` refuses it, and a test puts a stand-in in place of `fetch`. A developer's own service may be running at the configured address.
 - Every call to the service goes through `src/core/api.ts`, which sends `X-API-Version` (`api_version` in `configs/system/service.json`), `X-Client-Version` (this repo's version) and the telemetry headers. When the service's `integration_docs/` change, update this repo to match in the same piece of work, and bump `api_version` when this repo moves to a newer service API. The website calls no other service, and in replay none at all.
 - The website holds no provider keys and calls no provider. AI and speech audio come from the service.
 - Website events are only those in `configs/telemetry/events.json`. A new event or screen is added there with the code that emits it. Do not repeat what the service emits (users, settings, artifacts, AI tasks, Session Log, feedback). Keep `configs/telemetry/format.json` in step with `TELEMETRY.md`.

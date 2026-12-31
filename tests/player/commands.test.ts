@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { config, PLAYER_ISSUES, type PlayerCommand } from "../../src/core/config";
 import { text } from "../../src/core/text";
-import { commandIn, wordFor } from "../../src/player/commands";
+import { once, commandIn, wordFor } from "../../src/player/commands";
 
 const { commands, listening } = config["content/player.json"];
 const all = Object.entries(commands) as [PlayerCommand, (typeof commands)["pause"]][];
@@ -36,5 +36,17 @@ describe("player problems", () => {
       expect([...event.fields.issue.values!].sort()).toEqual([...PLAYER_ISSUES].sort());
     }
     for (const issue of PLAYER_ISSUES) expect(text(`player.issues.${issue}`)).toBeTruthy();
+  });
+});
+
+describe("words heard twice", () => {
+  it.each([
+    ["Six six.", "Six"],
+    ["next step Next step", "next step"],
+    ["six seven", "six seven"],
+    ["six", "six"],
+    ["", ""],
+  ])("%s is %s", (heard, said) => {
+    expect(once(heard)).toBe(said);
   });
 });

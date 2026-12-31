@@ -28,25 +28,19 @@ describe("the coach's Session Log entry", () => {
     ]);
   });
 
-  it("gives the score of a quiz, but only when an answer was right", () => {
-    const quiz = {
-      ...document,
-      steps: [{ text: "One?", answer: "1" }, { text: "Two?", answer: "2" }, { text: "Rest" }],
-    };
-    const steps = [
-      { index: 0, seconds: 0, right: true as const },
-      { index: 1, seconds: 0 },
+  it("has the answer heard and the right one, and counts nothing", () => {
+    const steps = ["One?", "Two?", "Three?"].map((name) => ({ text: name, answer: `${name.slice(0, -1)}.` }));
+    const spent = [
+      { index: 0, seconds: 6, answer: { said: "1", right: true } },
+      { index: 1, seconds: 0, answer: { said: "7.", right: false } },
       { index: 2, seconds: 0 },
     ];
-    const head = text("player.log.title", { title: "Mix", duration: duration(9) });
-    expect(sessionText(quiz, { seconds: 9, steps }, LONG).split("\n")).toEqual([
-      head,
-      text("player.log.score", { right: 1, total: 2 }),
-      step("One?", text("player.log.right")),
-      "Two?",
-      "Rest",
+    expect(sessionText({ ...document, steps }, { seconds: 9, steps: spent }, LONG).split("\n")).toEqual([
+      text("player.log.title", { title: "Mix", duration: duration(9) }),
+      step("One?", `${duration(6)}, ${text("player.log.right", { said: "1" })}`),
+      step("Two?", text("player.log.not_matched", { said: "7", answer: "Two" })),
+      step("Three?", text("player.log.answer", { answer: "Three" })),
     ]);
-    expect(sessionText(quiz, { seconds: 9, steps: steps.slice(1) }, LONG).split("\n")).toEqual([head, "Two?", "Rest"]);
   });
 
   it("counts the steps that do not fit", () => {

@@ -76,7 +76,7 @@ describe("replay page", () => {
     const command = session.find((r) => r.event === "player_command")!;
     fireEvent.click(screen.getByRole("button", { name: /player_command/ }));
     expect(screen.getByText(String(command.state_after!.step_text))).toBeTruthy();
-    expect(screen.getByText(text("player.heard", { text: String(command.event_data!.heard_text) }))).toBeTruthy();
+    expect(screen.getByText(String(command.event_data!.heard_shown))).toBeTruthy();
 
     const saved = session.find((r) => r.event === "settings_changed")!.event_data as { theme_after: string };
     expect(app.className).toContain(`theme-${saved.theme_after}`);

@@ -14,7 +14,7 @@ import type { Flat, ScreenState } from "../telemetry/check";
 import type { TrackInput } from "../telemetry/telemetry";
 import type { CoachVoice } from "./coachVoice";
 import { isRight } from "./answers";
-import { commandIn } from "./commands";
+import { commandIn, once, onceInDigits } from "./commands";
 import { answerLine, readyLine, stepLine } from "./lines";
 import type { Listener, ListenerEvents } from "./listener";
 import { createPlaylist, type PlaylistSettings } from "./playlist";
@@ -34,8 +34,8 @@ export interface StepSpent {
   index: number;
   /** Playing time from the end of the coach's line, all repeats of the step included. */
   seconds: number;
-  /** The user said its answer aloud, and it was right. */
-  right?: true;
+  /** The answer the user said aloud, as it was heard, and whether it was right. */
+  answer?: { said: string; right: boolean };
 }
 
 export interface PlayerResult {
@@ -92,9 +92,8 @@ export function createPlayer(options: PlayerOptions): Player {
   let stepsDone = 0;
   /** Seconds spent on the current step so far. */
   let spent = 0;
-  /** Whether the answer said to the current step was right. Null for none said. */
-  let right: boolean | null = null;
-  let answersRight = 0;
+  /** The answer said to the current step. Null for none said. */
+  let answer: StepSpent["answer"] | null = null;
   let phase: Phase = timed && timing.ready_seconds > 0 ? "ready" : "step";
   let paused = false;
   let held = false;
@@ -151,9 +150,11 @@ export function createPlayer(options: PlayerOptions): Player {
       step_reps: now.reps,
       step_has_answer: now.answer ? true : null,
       step_answer: phase === "answer" ? now.answer : null,
-      answer_right: right,
-      answers_right: answersRight || null,
+      answer_right: answer?.right,
       next_step_text: upcoming === null ? null : steps[upcoming].text,
+      next_step_seconds: upcoming === null ? null : steps[upcoming].seconds,
+      next_step_reps: upcoming === null ? null : steps[upcoming].reps,
+      session_seconds: Math.floor(played),
       seconds_left: seconds,
       step_number: place.step,
       round_length: place.length,
@@ -231,11 +232,15 @@ export function createPlayer(options: PlayerOptions): Player {
     onChange();
   }
 
-  function onHeard(said: string, whole: boolean): void {
+  function onHeard(words: string, whole: boolean): void {
     if (stopped || speaking || held) return;
+    const { text: question, answer: expected } = step();
+    const judge = (heardWords: string) => isRight(heardWords, { text: question, answer: expected! });
+    const answerable = whole && expected && phase === "step" && !paused;
+    // The repeater says a short word twice. The answer itself may be such a word, as in "bye bye".
+    const said = answerable && judge(words) ? words : once(words);
     showHeard(said, null);
-    const { text: question, answer } = step();
-    const answered = whole && answer && phase === "step" && !paused ? isRight(said, { text: question, answer }) : null;
+    const answered = answerable ? judge(said) || (judge(onceInDigits(said)) ?? judge(said)) : null;
     // Before the commands: the right answer may be one of their words.
     if (answered) return takeAnswer(true, said);
     const command = commandIn(said, paused);
@@ -251,8 +256,11 @@ export function createPlayer(options: PlayerOptions): Player {
     else if (whole) track("voice_command_unmatched", screen(), undefined, { ...heardFields(said) });
   }
   /** The newest words: a long sentence must not push them off the line. */
-  const shownOf = (said: string) =>
-    said.split(/\s+/).slice(-listening.heard_words).join(" ").slice(0, HEARD_TEXT_LENGTH);
+  function shownOf(said: string): string {
+    const words = said.split(/\s+/);
+    const newest = words.slice(-listening.heard_words).join(" ");
+    return (words.length > listening.heard_words ? `… ${newest}` : newest).slice(0, HEARD_TEXT_LENGTH);
+  }
   /** What was heard, and what the user saw of it, for a replay. */
   const heardFields = (said: string) => ({
     heard_text: said.slice(0, HEARD_TEXT_LENGTH),
@@ -277,10 +285,12 @@ export function createPlayer(options: PlayerOptions): Player {
     if (which === "ready") return readyLine(steps[index]);
     // One that was not matched may still be right, as in a language the recognizer does not
     // listen for, so the coach says the answer and does not call it wrong.
-    if (which === "answer") return right ? text("player.say.right") : answerLine(steps[index].answer!);
+    if (which === "answer") return answer?.right ? text("player.say.right") : answerLine(steps[index].answer!);
     return stepLine(steps[index], { first, listening: microphoneWorks() });
   }
-  const phaseLine = () => lineOf(phase, playlist.current(), stepsDone === 0);
+  /** The step the session starts with, also when it is repeated. One skipped counts as had. */
+  const onFirst = () => playlist.place().round === 1 && playlist.place().step === 1;
+  const phaseLine = () => lineOf(phase, playlist.current(), onFirst());
 
   /** The lines that come next, in the order they are needed. */
   function prepare(): void {
@@ -314,7 +324,7 @@ export function createPlayer(options: PlayerOptions): Player {
   }
 
   function keepSpent(): void {
-    log.push({ index: playlist.current(), seconds: spent, ...(right ? { right } : {}) });
+    log.push({ index: playlist.current(), seconds: spent, ...(answer ? { answer } : {}) });
     spent = 0;
   }
   /** A timed step left before its time keeps what was done of it. Of others, only finished ones count. */
@@ -324,7 +334,7 @@ export function createPlayer(options: PlayerOptions): Player {
   }
   function moveOn(): void {
     keepCutShort();
-    right = null;
+    answer = null;
     if (playlist.next()) void enter("step");
     else finished = "completed";
   }
@@ -334,10 +344,9 @@ export function createPlayer(options: PlayerOptions): Player {
     if (step().answer) void enter("answer");
     else moveOn();
   }
-  function takeAnswer(isTheAnswer: boolean, said: string): void {
+  function takeAnswer(right: boolean, said: string): void {
     const before = screen();
-    right = isTheAnswer;
-    if (right) answersRight += 1;
+    answer = { said: said.slice(0, HEARD_TEXT_LENGTH), right };
     finishStep();
     track("player_answered", before, screen(), { ...heardFields(said) });
     onChange();
@@ -360,15 +369,17 @@ export function createPlayer(options: PlayerOptions): Player {
       track("player_auto_paused", before, screen());
       return onChange();
     }
+    const newSecond = Math.floor(played + passed) !== Math.floor(played);
     played += passed;
     // The last tick of a step runs past its end.
     if (phase === "step" && lineSaid) spent += left === null ? passed : Math.min(passed, left);
-    if (!counting || left === null) return;
+    // The time of the session shows too, also where nothing counts down.
+    if (!counting || left === null) return newSecond ? onChange() : undefined;
     const shownBefore = shownLeft()!;
     left -= passed;
     const shown = shownLeft()!;
     if (left <= 0 && (phase !== "ready" || lineSaid)) return timeUp();
-    if (shown === shownBefore) return;
+    if (shown === shownBefore) return newSecond ? onChange() : undefined;
     if (shown > 0 && shown <= timing.count_down_from && countsAloud()) void say(String(shown));
     else onChange();
   }
@@ -518,6 +529,7 @@ export function createPlayer(options: PlayerOptions): Player {
       clearInterval(ticker);
       clearTimeout(heardTimer);
       quiet();
+      listener.end();
       voice.prepare([]);
       letScreenOff();
       return { artifact, seconds: played, stepsDone, steps: log };

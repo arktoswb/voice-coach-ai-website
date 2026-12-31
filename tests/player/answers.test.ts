@@ -46,6 +46,21 @@ describe("an answer said aloud", () => {
     expect(judge("red", "Red", "Is it red or blue?")).toBe(true);
   });
 
+  it("that is a number needs the number only", () => {
+    const question = "You have 5 crayons and get 4 more. How many crayons?";
+    expect(judge("9 clients", "Nine crayons.", question)).toBe(true);
+    expect(judge("number seven", "Seven.")).toBe(true);
+    expect(judge("8 crayons", "Nine crayons.", question)).toBe(false);
+    for (const word of answers.changing_words) expect(judge(`${word} 9`, "Nine")).not.toBe(true);
+  });
+
+  it("can be one of the question's choices, right or not", () => {
+    const question = "Which number is bigger, nine or six?";
+    expect(judge("nine", "Nine.", question)).toBe(true);
+    expect(judge("six", "Nine.", question)).toBe(false);
+    expect(judge("which number is bigger nine or six", "Nine.", question)).toBeNull();
+  });
+
   it.each([
     ["london", "Paris"],
     ["35", "3.5"],

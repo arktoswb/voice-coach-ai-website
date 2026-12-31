@@ -91,17 +91,17 @@ function allowed(screen: ScreenState | null, loggedIn: boolean, open: ScreenStat
   return opens_as && !(open && samePlace(screen, open)) ? { ...screen, screen: opens_as } : screen;
 }
 
-/** Where a URL leads this user, and whether that is the place it names. player is the player screen while a session runs. */
+/** Where a URL leads this user, and whether that is the place it names. open is the screen that is open now. */
 export function openAt(
   hash: string,
   loggedIn: boolean,
-  player: ScreenState | null = null,
+  open: ScreenState | null = null,
 ): Place & { restored: boolean } {
   const place = placeOf(hash);
-  const screen = allowed(place?.screen ?? null, loggedIn, player);
+  const screen = allowed(place?.screen ?? null, loggedIn, open);
   return {
     screen,
-    previous: isFullScreen(screen) ? allowed(place?.previous ?? null, loggedIn, player) : null,
+    previous: isFullScreen(screen) ? allowed(place?.previous ?? null, loggedIn, open) : null,
     restored: place !== null && screen === place.screen,
   };
 }

@@ -1,12 +1,19 @@
+import { useRef } from "react";
 import { useApp } from "../app/AppContext";
 import { text } from "../core/text";
 import { Button, IconButton } from "../shell/Button";
+import { useData } from "../data/data";
 import { BackIcon } from "../shell/icons";
+import { ExamplePrompts } from "./ExamplePrompts";
 
-/** The create box and the request it sent. While AI writes, it waits; a failed request can be changed and sent again. */
+/** The create box and the request it sent. While AI writes, it waits; an empty box offers examples; a failed request can be changed and sent again. */
 export function CreateScreen() {
   const { state, actions } = useApp();
   const { prompt, status, error } = state.create;
+  const box = useRef<HTMLTextAreaElement>(null);
+  const examples = useData("example_prompts");
+  // Not over the user's own words, which a pick would replace.
+  const isExample = examples.status === "ready" && examples.value.some((example) => example.prompt === prompt);
   const busy = status === "starting" || status === "waiting";
   return (
     <div className="screen-body">
@@ -21,6 +28,7 @@ export function CreateScreen() {
       </label>
       <textarea
         id="create-prompt"
+        ref={box}
         className="field create-prompt"
         rows={5}
         value={prompt}
@@ -40,6 +48,7 @@ export function CreateScreen() {
           </div>
         )}
       </div>
+      {status === "draft" && (!prompt.trim() || isExample) && <ExamplePrompts onPick={() => box.current?.focus()} />}
     </div>
   );
 }

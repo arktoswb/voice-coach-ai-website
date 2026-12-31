@@ -48,37 +48,88 @@
     "create": "New artifact",
     "open": "Open {title}",
     "delete": "Delete {title}",
-    "empty_title": "Nothing here yet",
-    "empty": "Describe your own, or start from an example. You can change it before AI creates it."
+    "empty_title": "Nothing here yet"
   },
   "artifact": {
     "steps": "Steps",
     "not_found": "This artifact was not found. It may have been deleted.",
     "to_list": "Back to artifacts",
     "answer": "Answer: {answer}",
-    "shuffle": "Shuffled order",
-    "random": "Random steps",
-    "repeat": "Repeats",
-    "start": "Start"
+    "start": "Start",
+    "playback": "Playback",
+    "how": {
+      "timed": "A time for each step. The coach keeps the clock and calls out every change.",
+      "counted": "Reps for each step. Say {word} when you finish, and the coach calls the next one.",
+      "unmeasured": "No count and no clock. The coach calls each step, and moves on when you say {word}.",
+      "quiz": "Questions with answers. Say your answer, and the coach tells you the right one."
+    },
+    "settings": {
+      "shuffle": {
+        "title": "Shuffle",
+        "description": "Every step once, in a mixed-up order"
+      },
+      "random": {
+        "title": "Random",
+        "description": "Each step picked by chance; one can repeat"
+      },
+      "repeat": {
+        "title": "Repeat",
+        "description": "Start again after the last step, until you finish"
+      }
+    },
+    "total_reps": "total reps",
+    "planned": "planned",
+    "rounds": "rounds",
+    "round": "round",
+    "endless": "∞",
+    "show_answers": {
+      "title": "Show answers",
+      "description": "In the list, and when you edit a question"
+    },
+    "measure": {
+      "label": "How steps are measured",
+      "counted": "Count",
+      "timed": "Time"
+    },
+    "edit": {
+      "name": "Step",
+      "answer": "Answer",
+      "rename": "Edit {step}",
+      "remove": "Remove {step}",
+      "up": "Move {step} up",
+      "down": "Move {step} down",
+      "less": "Less of {step}",
+      "more": "More of {step}",
+      "add": "Add a step",
+      "add_now": "Add",
+      "full": "No more steps fit"
+    },
+    "not_saved": "The change was not saved: {reason}",
+    "repaired": "Saved, with a change: {repairs}"
   },
   "player": {
-    "leave": "End the session",
+    "leave": "Back to the artifact",
+    "finish": "Finish",
     "step_of": "Step {step} of {total}",
     "step": "Step {step}",
-    "round": "round {round}",
+    "step_in_round": "{step} of {total} · Round {round}",
+    "session": "Session {time}",
     "ready": "Get ready",
+    "starting": "Starting in a moment",
+    "next_up": "Next up: {step}",
+    "next_up_amount": "Next up: {step}, {amount}",
+    "last_step": "Last one. Finish strong",
+    "skip": "Skip",
+    "logged": "The session is in your Session Log.",
     "playing": "Go",
     "paused": "Paused",
     "answer": "Answer",
     "right": "Correct",
-    "answers_right": "{count} right",
     "unit_seconds": "seconds",
     "unit_second": "second",
     "unit_reps": "reps",
     "unit_rep": "rep",
     "unit_step": "step",
-    "next_up": "Next: {step}",
-    "last_step": "Last one",
     "pause": "Pause",
     "resume": "Resume",
     "repeat": "Repeat",
@@ -90,14 +141,14 @@
     "repeat_all": "Repeat all",
     "mic": {
       "asking": "Allow the microphone to control the coach by voice",
-      "speaking": "Coach is speaking",
+      "speaking": "Speaking...",
       "listening": "Listening. Say {commands}",
       "listening_answer": "Listening. Say your answer, or {commands}",
       "starting": "Opening the microphone",
-      "off": "Voice commands are off"
+      "off": "Voice commands are off",
+      "listening_finish": "Listening. Say {commands} when you finish"
     },
     "or": " or ",
-    "heard": "Heard: {text}",
     "try_again": "Try again",
     "issues": {
       "microphone_denied": "The browser does not allow the microphone, so voice commands are off. Allow it in the browser's settings for this site and try again, or use the buttons.",
@@ -108,20 +159,21 @@
       "audio_autoplay_blocked": "The browser blocked the coach's voice. Try again to turn it on. The steps go on without it.",
       "speech_audio_failed": "The coach's voice is not available now. The steps go on without it."
     },
-    "logged": "The session is in your Session Log.",
     "playlist_not_saved": "The change was not saved to the artifact, so it is for this session only: {reason}",
     "not_logged": "The session was not saved to your Session Log: {reason}",
     "log": {
       "title": "{title}, {duration}",
       "step": "{step} ({detail})",
       "part": "{spent} of {planned}",
-      "right": "answered right",
-      "score": "{right} of {total} answers right",
+      "right": "answered {said}, correct",
+      "not_matched": "answered {said}, correct answer {answer}",
+      "answer": "correct answer {answer}",
       "more": "And {count} more steps"
     },
     "say": {
       "ready": "Get ready. First up: {step}",
-      "timed": "{step} {amount}. Go!",
+      "timed": "{step} {amount}.",
+      "go": "Go!",
       "counted": "{step} {amount}.",
       "done_reminder": "Say {word} when you are done.",
       "next_reminder": "Say {word} for the next one.",
@@ -140,6 +192,7 @@
     "title": "New artifact",
     "label": "What should the coach lead you through?",
     "placeholder": "Describe a routine, a game or a quiz.",
+    "examples": "Describe your own, or start from an example. You can change it before AI creates it.",
     "submit": "Create",
     "waiting": "AI is writing your artifact. This can take a minute.",
     "gave_up": "This takes longer than usual. AI goes on, and the artifact will show in your list when it is ready.",
@@ -261,5 +314,22 @@
     "error_toast_message": "An error toast.",
     "open_list": "Artifacts",
     "open_session_log": "Session Log"
+  },
+  "flow": {
+    "label": "Steps of a session",
+    "setup": "Playlist",
+    "coach": "Coach",
+    "log": "Log"
+  },
+  "session_done": {
+    "title": "Nice work!",
+    "saving": "Adding it to your Session Log.",
+    "logged": "Added to your Session Log.",
+    "not_logged": "It could not be added to your Session Log.",
+    "step": "step done",
+    "steps": "steps done",
+    "active_time": "active time",
+    "to_log": "Session Log",
+    "close": "Close"
   }
 }

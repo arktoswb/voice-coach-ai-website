@@ -20,6 +20,7 @@ let open = false;
 let asked: () => void;
 const listener = {
   ask: vi.fn(() => new Promise<void>((resolve) => (asked = resolve))),
+  end: vi.fn(),
   start: vi.fn(() => {
     open = true;
     ears.onOpen(true);
@@ -46,6 +47,7 @@ const voice = {
 };
 const track = vi.fn<(event: string, input: TrackInput) => void>();
 const onFinish = vi.fn();
+const onChange = vi.fn();
 let player: Player;
 
 beforeEach(() => {
@@ -102,7 +104,7 @@ async function play(steps: ArtifactStep[], playlist = {}): Promise<void> {
       ears = given;
       return listener;
     },
-    onChange: vi.fn(),
+    onChange,
     track,
     onFinish,
   });
@@ -149,6 +151,18 @@ describe("counted steps", () => {
     player.command("next");
     expect(onFinish).toHaveBeenCalledExactlyOnceWith("completed");
     expect(player.stop()).toMatchObject({ stepsDone: 2, steps: [{ index: 0 }, { index: 1 }] });
+  });
+
+  it("start with a go on the first timed step only, also when it is skipped", async () => {
+    await play([...timedSteps, ...timedSteps], { repeat: true });
+    await toFirstStep();
+    player.command("next");
+    await wait(LINE_SECONDS + SECONDS + LINE_SECONDS);
+    player.command("next");
+    player.command("next");
+    const go = said().filter((line) => line.includes(text("player.say.go")));
+    expect(go).toHaveLength(1);
+    expect(go[0]).toContain(timedSteps[0].text);
   });
 
   it("say what to say on the first step only", async () => {
@@ -216,6 +230,18 @@ describe("timed steps", () => {
     expect(player.stop().seconds).toBeLessThan(60);
   });
 
+  it("count the session's time, also where nothing counts down", async () => {
+    await play(counted);
+    onChange.mockClear();
+    await wait(LINE_SECONDS + 10);
+    expect(Number(player.screen().session_seconds)).toBeGreaterThanOrEqual(10);
+    expect(onChange.mock.calls.length).toBeGreaterThanOrEqual(10);
+    player.command("pause");
+    const { session_seconds } = player.screen();
+    await wait(30);
+    expect(player.screen()).toMatchObject({ session_seconds });
+  });
+
   it("say a line again that a pause cut off", async () => {
     await play(timedSteps);
     player.command("pause");
@@ -275,7 +301,7 @@ describe("answers", () => {
 });
 
 describe("answers said aloud", () => {
-  it("go on when they are right, and are counted", async () => {
+  it("go on when they are right", async () => {
     await play([...quiz, ...quiz]);
     await toListening();
     await hear("four", false);
@@ -286,16 +312,31 @@ describe("answers said aloud", () => {
       phase: "answer",
       step_answer: "Four",
       answer_right: true,
-      answers_right: 1,
     });
     expect(track).toHaveBeenLastCalledWith(
       "player_answered",
       expect.objectContaining({ data: expect.objectContaining({ heard_text: "four" }) }),
     );
     await wait(LINE_SECONDS + timing.after_answer_seconds + 0.5);
-    expect(player.screen()).toMatchObject({ step_index: 1, steps_done: 1, answers_right: 1 });
+    expect(player.screen()).toMatchObject({ step_index: 1, steps_done: 1 });
     expect(player.screen().answer_right).toBeUndefined();
-    expect(player.stop().steps).toEqual([{ index: 0, seconds: expect.any(Number), right: true }]);
+    expect(player.stop().steps).toEqual([
+      { index: 0, seconds: expect.any(Number), answer: { said: "four", right: true } },
+    ]);
+  });
+
+  it("are right when a short one is heard twice, as the repeater says it", async () => {
+    for (const [answer, words, said] of [
+      ["Six", "Six six", "Six"],
+      ["Nine", "99", "99"],
+      ["Bye bye", "Bye bye", "Bye bye"],
+    ]) {
+      await play([{ text: "Well?", answer }, { text: "Two" }]);
+      await toListening();
+      await hear(words);
+      expect(player.screen().answer_right, words).toBe(true);
+      expect(player.stop().steps[0].answer!.said).toBe(said);
+    }
   });
 
   it("are followed by the right one when they do not match, and not called wrong", async () => {
@@ -304,8 +345,7 @@ describe("answers said aloud", () => {
     await hear("five");
     expect(said().at(-1)).toBe("Four.");
     expect(player.screen()).toMatchObject({ phase: "answer", answer_right: false, steps_done: 1 });
-    expect(player.screen().answers_right).toBeUndefined();
-    expect(player.stop().steps[0].right).toBeUndefined();
+    expect(player.stop().steps[0].answer).toEqual({ said: "five", right: false });
   });
 
   it("may be a command's word", async () => {
@@ -375,7 +415,7 @@ describe("listening", () => {
     await toFirstStep();
     const words = Array.from({ length: 300 }, (_, i) => `w${i}`);
     await hear(words.join(" "));
-    const shown = words.slice(-listening.heard_words).join(" ");
+    const shown = `… ${words.slice(-listening.heard_words).join(" ")}`;
     expect(player.view().heard?.text).toBe(shown);
     const { data } = track.mock.calls.findLast(([event]) => event === "voice_command_unmatched")![1];
     expect(data).toMatchObject({ heard_shown: shown });
