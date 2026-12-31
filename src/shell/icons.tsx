@@ -76,6 +76,19 @@ export const ClockIcon = () => (
   </svg>
 );
 
+// A light bulb.
+export const IdeaIcon = () => (
+  <svg {...base}>
+    <path d="M9 17c0-2.5-3-3.5-3-7.5a6 6 0 0 1 12 0c0 4-3 5-3 7.5zM10 20.5h4" />
+  </svg>
+);
+
+export const MailIcon = () => (
+  <svg {...base}>
+    <path d="M4 6h16v12H4zM4 7l8 6 8-6" />
+  </svg>
+);
+
 export const LogoutIcon = () => (
   <svg {...base}>
     <path d="M14 4H6v16h8M11 12h9M17 9l3 3-3 3" />

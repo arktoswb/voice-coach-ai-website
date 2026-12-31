@@ -11,6 +11,11 @@
   margin-top: 28px;
 }
 
+.settings-delete-user {
+  width: 100%;
+  margin-top: 12px;
+}
+
 /* The theme picker's rows: each wears its own theme's class and previews that theme's window. */
 .theme-picker-list {
   display: flex;

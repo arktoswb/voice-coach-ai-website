@@ -6,14 +6,15 @@ Work in progress. What works now:
 
 - Log in by picking a user or typing a new name. There are no passwords.
 - Artifacts: list, open and delete. Describe a new one for AI to create; an empty list and the New artifact page offer example prompts to start from.
-- Editing an artifact's steps on its page: rename, set reps or time, reorder, remove and add. Changes save by themselves.
+- Remakes: say on an open artifact what to change, and AI rewrites it. A request that does not fit it makes a new artifact.
+- Editing an artifact on its page: its title, and its steps: rename, set reps or time, reorder, remove and add. Changes save by themselves. A switch sets whether AI can read the artifact when it works on your others.
+- Creating an artifact by hand, without AI.
 - The coach player: set shuffle, random and repeat on the artifact, press Start, and see at the end what you did. It speaks each step in the voice you picked, keeps the time or waits for you, and listens for "pause", "repeat", "next" and "done". Shuffle, random and repeat can also be changed while it plays, and are saved to the artifact. In a quiz you can say the answer aloud, and the coach tells you when it is right. Every session goes to the Session Log, with the time spent on each step, and for a question the answer heard and the right one. The buttons do the same where the browser has no microphone or no speech recognition.
 - Session Log: text entries, written by the coach after each session or by you, to edit and delete.
-- Settings: five color themes, and 12 coach voices with a preview, saved to the user.
+- Settings: five color themes, and 12 coach voices with a preview, saved to the user. Deleting the user, with their artifacts and Session Log.
+- Forms to request a feature and to send a message.
 - A refresh keeps the user, the screen and the open artifact.
 - Web tools that replay a user's session from its telemetry and edit the themes.
-
-Remakes, and creating and editing artifacts by hand come next.
 
 See [REPO_ARCHITECTURE.md](REPO_ARCHITECTURE.md) and [strategy_docs/DECISIONS.md](strategy_docs/DECISIONS.md).
 

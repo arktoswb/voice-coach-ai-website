@@ -5,8 +5,10 @@
 import type { JSX } from "react";
 import { ArtifactListScreen } from "../screens/ArtifactListScreen";
 import { ArtifactScreen } from "../screens/ArtifactScreen";
+import { CreateManualScreen } from "../screens/CreateManualScreen";
 import { CreateScreen } from "../screens/CreateScreen";
 import { DeleteDialog } from "../screens/DeleteDialog";
+import { FeedbackWindow } from "../screens/FeedbackWindow";
 import { LicensesWindow } from "../screens/LicensesWindow";
 import { LogEntryWindow } from "../screens/LogEntryWindow";
 import { LoginScreen } from "../screens/LoginScreen";
@@ -34,6 +36,7 @@ const SCREENS: Record<string, (props: { screen: ScreenState }) => JSX.Element> =
   artifact_list: ArtifactListScreen,
   artifact: ArtifactScreen,
   create: CreateScreen,
+  create_manual: CreateManualScreen,
   player: PlayerScreen,
   session_done: SessionDoneScreen,
   session_log: SessionLogScreen,
@@ -54,6 +57,8 @@ export function AppView() {
           </div>
         </main>
         <SettingsWindow />
+        <FeedbackWindow kind="feature_request" />
+        <FeedbackWindow kind="contact_message" />
         <UserMenu />
         <LicensesWindow />
         <LogEntryWindow />

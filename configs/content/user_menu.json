@@ -4,6 +4,8 @@
     { "id": "artifacts", "label": "Artifacts", "requires_login": true },
     { "id": "session_log", "label": "Session Log", "requires_login": true },
     { "id": "settings", "label": "Settings", "requires_login": false },
+    { "id": "feature_request", "label": "Request a feature", "requires_login": true },
+    { "id": "contact_message", "label": "Contact us", "requires_login": false },
     { "id": "licenses", "label": "Licenses", "requires_login": false },
     { "id": "logout", "label": "Log out", "requires_login": true }
   ]

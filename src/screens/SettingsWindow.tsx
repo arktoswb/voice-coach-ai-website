@@ -19,7 +19,26 @@ export function SettingsWindow() {
       <Button className="settings-done" onClick={actions.back}>
         {text("settings.done")}
       </Button>
+      <DeleteUser />
     </ModalWindow>
+  );
+}
+
+/** Deletes the logged-in user, after asking. */
+function DeleteUser() {
+  const { state, actions } = useApp();
+  const { userId, userName, deletingUser } = state;
+  // A replay does not know the name.
+  if (userId === null || userName === null) return null;
+  return (
+    <Button
+      variant="danger"
+      className="settings-delete-user"
+      disabled={deletingUser}
+      onClick={() => actions.askDelete({ kind: "user", id: userId, title: userName })}
+    >
+      {deletingUser ? text("settings.delete_user_busy") : text("settings.delete_user", { name: userName })}
+    </Button>
   );
 }
 

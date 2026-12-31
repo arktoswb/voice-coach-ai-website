@@ -8,6 +8,7 @@
     "user_registered",
     "user_logged_in",
     "user_logged_out",
+    "user_deleted",
     "settings_changed",
     "artifact_created",
     "artifact_updated",

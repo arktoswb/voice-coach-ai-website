@@ -7,16 +7,19 @@ import { DeleteIcon } from "../shell/icons";
 import { DataStatus } from "./DataStatus";
 import { ExamplePrompts } from "./ExamplePrompts";
 
-/** The user's artifacts, to open or delete, and a way to a new one. An empty list offers the example prompts too. */
+/** The user's artifacts, to open or delete, and ways to a new one, with AI or by hand. An empty list offers the example prompts too. */
 export function ArtifactListScreen() {
   const { actions } = useApp();
   const artifacts = useData("artifacts");
   return (
     <div className="screen-body">
       <h2 className="screen-title">{text("artifact_list.title")}</h2>
-      <Button className="create-open" onClick={actions.openCreate}>
-        {text("artifact_list.create")}
-      </Button>
+      <div className="create-ways">
+        <Button onClick={actions.openCreate}>{text("artifact_list.create")}</Button>
+        <Button variant="cancel" onClick={() => actions.navigate({ screen: "create_manual" })}>
+          {text("artifact_list.create_manual")}
+        </Button>
+      </div>
       <DataStatus data={artifacts} />
       {artifacts.status === "ready" && artifacts.value.length === 0 && (
         <>

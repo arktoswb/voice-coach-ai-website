@@ -24,6 +24,8 @@ const ArtifactSchema = z.looseObject({
     description: z.string(),
     steps: z.array(StepSchema),
     playlist: z.looseObject({ shuffle: z.boolean(), random: z.boolean(), repeat: z.boolean() }),
+    /** What the remake box suggests to ask for. */
+    remake_placeholders: z.array(z.string()).optional(),
     ai_can_read: z.boolean(),
   }),
 });
@@ -99,6 +101,11 @@ export interface ArtifactTask {
   task_id: string;
   status: "pending" | "succeeded" | "failed";
   prompt: string;
+  /** The artifact to remake. Null for a create. */
+  artifact_id?: string | number | null;
+  /** Once succeeded. new also for a remake whose request no longer fit its artifact, which is kept. */
+  saved_as?: "new" | "replaced" | null;
+  /** Once succeeded, unless it was deleted since. */
   artifact: Artifact | null;
   error: { code: string; message: string } | null;
   client_polling: { interval_seconds: number; give_up_after_seconds: number } | null;

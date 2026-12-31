@@ -1,5 +1,8 @@
 import { config, type TextConfig } from "./config";
 
+/** Typed text as the service keeps a line of it. */
+export const oneLine = (value: string): string => value.replace(/\s+/g, " ").trim();
+
 /** A text from configs/content/text.json by its dotted key, with {name} values filled in. */
 export function text(
   key: string,

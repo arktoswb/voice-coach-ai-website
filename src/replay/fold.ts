@@ -3,10 +3,13 @@
 
 import {
   baseScreen,
-  EMPTY_CREATE,
+  EMPTY_FEEDBACK,
   EMPTY_PLAYER,
+  EMPTY_REQUEST,
+  isFeedback,
   reduce,
   sameScreen,
+  type AiRequest,
   type AppState,
   type ScreenState,
 } from "../app/state";
@@ -31,7 +34,7 @@ function withSettings(state: AppState, userId: string | undefined, settings: Set
   return reduce(themed, { type: "voice", voiceId: own?.voice_id ?? null });
 }
 
-/** The prompt of each create request in the session, by its task. */
+/** The prompt of each create or remake request in the session, by its task. */
 type Requests = ReadonlyMap<string, string>;
 
 const textOf = (value: unknown): string | null => (typeof value === "string" ? value : null);
@@ -40,28 +43,41 @@ function requestsOf(records: EventRecord[]): Requests {
   const requests = new Map<string, string>();
   for (const { event, event_data: data } of records) {
     const taskId = textOf(data?.task_id);
-    if (event === "create_requested" && taskId !== null) requests.set(taskId, textOf(data?.prompt) ?? "");
+    if ((event === "create_requested" || event === "remake_requested") && taskId !== null)
+      requests.set(taskId, textOf(data?.prompt) ?? "");
   }
   return requests;
 }
 
+/** What an AI box shows for the task its screen names. */
+const requestOf = (taskId: string | null, requests: Requests): AiRequest =>
+  taskId === null ? EMPTY_REQUEST : { prompt: requests.get(taskId) ?? "", taskId, status: "waiting", error: null };
+
 /**
- * Moves to a screen a record names. A create screen records the task its box shows, so
- * the box keeps its request while the user is elsewhere, and changes when the screen
- * names another. Naming none counts only on coming to the screen: a request just sent
- * is not in its state yet.
+ * Moves to a screen a record names. A create screen records the task its box shows, and
+ * an artifact's screen the task of its remake box, so a box keeps its request while the
+ * user is elsewhere, and changes when the screen names another. Naming none counts only
+ * on coming to the screen: a request just sent is not in its state yet.
  */
 function moveTo(state: AppState, screen: ScreenState, requests: Requests): AppState {
   const next = reduce(state, { type: "navigate", screen });
+  const from = baseScreen(state);
+  if (isFeedback(screen.screen) && state.screen.screen !== screen.screen)
+    return next.feedback[screen.screen].status === "sent"
+      ? reduce(next, { type: "feedback", kind: screen.screen, feedback: EMPTY_FEEDBACK })
+      : next;
+  if (screen.screen === "artifact") {
+    const artifactId = String(screen.artifact_id);
+    const taskId = textOf(screen.remake_task_id);
+    const arrived = from.screen !== "artifact" || String(from.artifact_id) !== artifactId;
+    if (taskId === (next.remakes.get(artifactId)?.taskId ?? null) || (taskId === null && !arrived)) return next;
+    return reduce(next, { type: "remake", artifactId, remake: requestOf(taskId, requests) });
+  }
   if (screen.screen !== "create") return next;
   const taskId = textOf(screen.task_id);
-  const arrived = baseScreen(state).screen !== "create";
+  const arrived = from.screen !== "create";
   if (taskId === next.create.taskId || (taskId === null && !arrived)) return next;
-  const create =
-    taskId === null
-      ? EMPTY_CREATE
-      : { prompt: requests.get(taskId) ?? "", taskId, status: "waiting" as const, error: null };
-  return reduce(next, { type: "create", create });
+  return reduce(next, { type: "create", create: requestOf(taskId, requests) });
 }
 
 /**
@@ -77,7 +93,8 @@ export function applyRecord(
 ): AppState {
   let next = state;
 
-  if (record.event === "user_logged_out") next = reduce(next, { type: "user", userId: null });
+  const loginEnded = record.event === "user_logged_out" || record.event === "user_deleted";
+  if (loginEnded) next = reduce(next, { type: "user", userId: null });
   else {
     const userId = userIdOf(record);
     if (userId && userId !== next.userId) next = withSettings(reduce(next, { type: "user", userId }), userId, settings);
@@ -104,12 +121,35 @@ export function applyRecord(
   // create_finished is not used: it carries the time the request was sent, not its own.
   // A task that made an artifact shows as the move to it, and one that failed as a client_error.
   if (record.event === "example_prompt_picked")
-    next = reduce(next, { type: "create", create: { ...EMPTY_CREATE, prompt: textOf(data.prompt) ?? "" } });
-  if (record.event === "user_logged_out") next = reduce(next, { type: "create", create: EMPTY_CREATE });
+    next = reduce(next, { type: "create", create: { ...EMPTY_REQUEST, prompt: textOf(data.prompt) ?? "" } });
+  if (loginEnded) next = reduce(next, { type: "forget_drafts" });
   if (record.event === "create_requested") {
     const create = { prompt: textOf(data.prompt) ?? "", taskId: textOf(data.task_id), status: "waiting" as const };
     next = reduce(next, { type: "create", create: { ...create, error: null } });
   }
+
+  // The remake box, by the same rules: remake_finished is not used, and remake_shown empties the box.
+  const artifactId = textOf(data.artifact_id);
+  if (record.event === "remake_requested" && artifactId !== null) {
+    const remake = { prompt: textOf(data.prompt) ?? "", taskId: textOf(data.task_id), status: "waiting" as const };
+    next = reduce(next, { type: "remake", artifactId, remake: { ...remake, error: null } });
+  }
+  if (record.event === "remake_shown" && artifactId !== null)
+    next = reduce(next, { type: "remake", artifactId, remake: null });
+
+  // The switch on the open artifact's page. Its screen has the new value only with the next event.
+  if (record.event === "artifact_ai_access_changed" && typeof data.ai_can_read === "boolean") {
+    const { ai_can_read } = data;
+    const changed = <S extends ScreenState | null>(screen: S): S =>
+      screen?.screen === "artifact" && String(screen.artifact_id) === artifactId ? { ...screen, ai_can_read } : screen;
+    const { screen, previousScreen } = next;
+    next = reduce(next, { type: "fields", screen: changed(screen), previousScreen: changed(previousScreen) });
+  }
+
+  // The forms. What was typed is not recorded, only that it was sent.
+  const sent = record.event.replace(/_submitted$/, "");
+  if (sent !== record.event && isFeedback(sent))
+    next = reduce(next, { type: "feedback", kind: sent, feedback: { ...EMPTY_FEEDBACK, status: "sent" } });
 
   // The player's problems stay until they are over or it closes, also under settings. What was heard shows with its own event only.
   if (baseScreen(next).screen !== "player" || record.event === "player_started") {
@@ -134,7 +174,11 @@ export function applyRecord(
     if (before?.screen === "create")
       // The create screen shows its own error, where others show a toast.
       next = reduce(next, { type: "create", create: { ...next.create, status: "failed", error: message } });
-    else next = reduce(next, { type: "toast", toast: { id: index, message, kind: "error" } });
+    else if (before?.screen === "artifact" && data.ai_request === "remake") {
+      const id = String(before.artifact_id);
+      const remake: AiRequest = { ...(next.remakes.get(id) ?? EMPTY_REQUEST), status: "failed", error: message };
+      next = reduce(next, { type: "remake", artifactId: id, remake });
+    } else next = reduce(next, { type: "toast", toast: { id: index, message, kind: "error" } });
   }
   return next;
 }

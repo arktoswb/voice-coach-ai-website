@@ -11,7 +11,7 @@ import type { ExamplePrompt, LogEntry } from "../data/shapes";
 import type { StepsChange } from "../data/steps";
 import type { PlaylistSettings } from "../player/playlist";
 import type { Telemetry } from "../telemetry/telemetry";
-import type { AppState, DeleteTarget, Overlay, ScreenState } from "./state";
+import type { AppState, DeleteTarget, FeedbackDraft, FeedbackKind, ManualDraft, Overlay, ScreenState } from "./state";
 
 export type AppMode = "live" | "replay";
 
@@ -39,6 +39,13 @@ export interface AppActions {
   editPrompt(prompt: string): void;
   /** Asks AI to create what the create box holds. */
   submitCreate(): void;
+  editRemake(artifactId: string, prompt: string): void;
+  /** Asks AI to change the artifact as its remake box says. */
+  submitRemake(artifactId: string): void;
+  /** Changes the artifact being written by hand, which nothing saves before submitManual. */
+  editManual(change: Partial<Pick<ManualDraft, "title" | "steps" | "step_kind">>): void;
+  /** Creates it, without AI, and opens it. */
+  submitManual(): void;
   /** Starts the coach on an artifact. Called in the click itself, or the browser keeps the coach silent. */
   startPlayer(artifactId: string): void;
   playerCommand(command: PlayerCommand): void;
@@ -46,6 +53,9 @@ export interface AppActions {
   changePlaylist(change: Partial<PlaylistSettings>): void;
   /** Shows an artifact's steps changed at once, and saves them a moment later. */
   changeSteps(artifactId: string, change: StepsChange): void;
+  changeTitle(artifactId: string, title: string): void;
+  /** Lets AI read the artifact when it creates or remakes another one, or not. */
+  setAiAccess(artifactId: string, canRead: boolean): void;
   /** From the player, which ends its session, or from the session's end page: to the artifact. */
   closeSession(): void;
   /** Tries the voice or the microphone again after a problem. */
@@ -56,6 +66,8 @@ export interface AppActions {
   /** Closes the editor and forgets what was typed. */
   cancelLogEntry(): void;
   saveLogEntry(): void;
+  editFeedback(kind: FeedbackKind, change: Partial<Pick<FeedbackDraft, "message" | "name" | "email">>): void;
+  submitFeedback(kind: FeedbackKind): void;
   /** Asks the user first; confirmDelete deletes it. */
   askDelete(target: DeleteTarget): void;
   confirmDelete(): void;
@@ -99,16 +111,24 @@ export const replayActions: AppActions = {
   pickExample: () => undefined,
   editPrompt: () => undefined,
   submitCreate: () => undefined,
+  editRemake: () => undefined,
+  submitRemake: () => undefined,
+  editManual: () => undefined,
+  submitManual: () => undefined,
   startPlayer: () => undefined,
   playerCommand: () => undefined,
   changePlaylist: () => undefined,
   changeSteps: () => undefined,
+  changeTitle: () => undefined,
+  setAiAccess: () => undefined,
   closeSession: () => undefined,
   retryPlayerVoice: () => undefined,
   openLogEntry: () => undefined,
   editLogEntry: () => undefined,
   cancelLogEntry: () => undefined,
   saveLogEntry: () => undefined,
+  editFeedback: () => undefined,
+  submitFeedback: () => undefined,
   askDelete: () => undefined,
   confirmDelete: () => undefined,
   showToast: () => undefined,

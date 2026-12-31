@@ -2,7 +2,7 @@
   "description": "The website's own telemetry: the closed list of its screens and events, in the format of TELEMETRY.md in the service repo. Each screen lists the fields that describe its state; each event lists its event_data fields and the screens its state may be on. Every event the website sends is checked against this list (src/telemetry/check.ts), in tests and in development. Replay rebuilds the UI from these events, so a screen's fields are also all that replay can show of it. A change that stored events no longer match, such as a rename, a removal or a new required field, comes with a migration script for the service's and the analytics repo's stored copies.",
   "screens": {
     "artifact": {
-      "description": "One open artifact: its steps, which are edited in place, how they are played, the remake box and the AI permission switch.",
+      "description": "One open artifact: its title and steps, which are edited in place, how they are played, the remake box and the AI permission switch.",
       "fields": {
         "artifact_id": {
           "type": "string",
@@ -35,15 +35,10 @@
         "repeat": {
           "type": "boolean",
           "description": "Playlist setting: start again after the last step."
-        }
-      }
-    },
-    "artifact_edit": {
-      "description": "Manual edit of an artifact's title, steps and settings.",
-      "fields": {
-        "artifact_id": {
+        },
+        "remake_task_id": {
           "type": "string",
-          "description": "An artifact's id."
+          "description": "The remake task the remake box shows, as in the service's remake_requested. Absent when it shows none."
         }
       }
     },
@@ -68,6 +63,10 @@
           "description": "The create task the screen started, as in the service's create_requested. Absent before the user asks."
         }
       }
+    },
+    "create_manual": {
+      "description": "The form where the user writes a new artifact by hand, without AI: its title and steps.",
+      "fields": {}
     },
     "feature_request": {
       "description": "The feature request form.",
@@ -294,6 +293,12 @@
           "max_length": 1000,
           "description": "A human-readable error message.",
           "required": false
+        },
+        "ai_request": {
+          "type": "enum",
+          "values": ["create", "remake"],
+          "description": "The AI request that ended with this error, when its box shows the error in place of a toast.",
+          "required": false
         }
       }
     },
@@ -336,6 +341,32 @@
           "type": "string",
           "description": "The example's text as it filled the box, so a replay shows it before it is sent.",
           "required": false
+        }
+      }
+    },
+    {
+      "name": "remake_shown",
+      "description": "A remake the user asked for is done, and the website shows it: in place of the open artifact, as a new artifact it opens, or as a toast to a user who went elsewhere. The service's remake_finished has how it went, but the time the request was sent.",
+      "requires_user": true,
+      "state_before": {
+        "screens": "any",
+        "required": []
+      },
+      "state_after": {
+        "screens": "any",
+        "required": []
+      },
+      "fields": {
+        "artifact_id": {
+          "type": "string",
+          "description": "The artifact the user asked to remake.",
+          "required": true
+        },
+        "saved_as": {
+          "type": "enum",
+          "values": ["replaced", "new"],
+          "description": "Whether the artifact was changed, or kept and a new one saved, since the request no longer fit it.",
+          "required": true
         }
       }
     },

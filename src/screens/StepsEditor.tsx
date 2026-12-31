@@ -1,8 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useApp } from "../app/AppContext";
 import { config } from "../core/config";
 import { stepAmount } from "../core/format";
-import { text } from "../core/text";
+import { oneLine, text } from "../core/text";
 import type { ArtifactStep } from "../data/shapes";
 import {
   added,
@@ -24,8 +23,6 @@ import { Switch } from "./CoachParts";
 const { limits } = config["content/artifact_editing.json"];
 /** Two buttons for three kinds: pressing the one that is on measures nothing. */
 const MEASURES = ["counted", "timed"] as const;
-
-const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
 /** How the steps are measured: by count, by time, or not. */
 function MeasurePicker({ kind, onChange }: { kind: StepKind; onChange: (kind: StepKind) => void }) {
@@ -49,9 +46,18 @@ function MeasurePicker({ kind, onChange }: { kind: StepKind; onChange: (kind: St
 /**
  * How the steps are measured, what is said about that (children), and the steps in their order, each to rename, measure, move and remove, and a line to add one.
  */
-export function StepsEditor(props: { artifactId: string; steps: ArtifactStep[]; children: ReactNode }) {
-  const { artifactId, steps, children } = props;
-  const { actions } = useApp();
+export function StepsEditor(props: {
+  steps: ArtifactStep[];
+  onChange: (change: StepsChange) => void;
+  /** How steps are measured, where there may be none yet to tell. */
+  kind?: StepKind;
+  /** How many must stay. */
+  minSteps: number;
+  /** Whether answers show at first. */
+  answersShown?: boolean;
+  children: ReactNode;
+}) {
+  const { steps, onChange, kind = kindOf(steps), minSteps, answersShown = false, children } = props;
   // Which step is which, as they are renamed and moved: the service gives them no ids.
   const [known, setKnown] = useState(() => ({ steps, ids: newIds(steps.length) }));
   let { ids } = known;
@@ -62,15 +68,13 @@ export function StepsEditor(props: { artifactId: string; steps: ArtifactStep[]; 
   const amounts = useRef<Amounts>(new Map());
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
-  // Off each time the page opens, so a quiz is not given away before it is played.
-  const [showAnswers, setShowAnswers] = useState(false);
-  const kind = kindOf(steps);
+  const [showAnswers, setShowAnswers] = useState(answersShown);
   const asks = steps.some((step) => step.answer);
   const full = steps.length >= limits.max_steps;
 
   const change = (next: StepsChange, nextIds: number[] = ids) => {
     setKnown({ steps: next.steps, ids: nextIds });
-    actions.changeSteps(artifactId, next);
+    onChange(next);
   };
   const save = (next: ArtifactStep[], nextIds?: number[]) => change({ steps: next, step_kind: kind }, nextIds);
   const replace = (index: number, step: ArtifactStep) => save(steps.map((one, at) => (at === index ? step : one)));
@@ -89,7 +93,7 @@ export function StepsEditor(props: { artifactId: string; steps: ArtifactStep[]; 
     const name = oneLine(draft);
     if (!name || full) return;
     const [id] = newIds(1);
-    change(added(steps, name), [...ids, id]);
+    change(added(steps, name, kind), [...ids, id]);
     setDraft("");
     // A question needs its answer next.
     if (asks) setEditing(id);
@@ -121,8 +125,8 @@ export function StepsEditor(props: { artifactId: string; steps: ArtifactStep[]; 
                   {editing === id ? (
                     <StepFields
                       step={step}
-                      // One without an answer yet gives nothing away.
-                      asks={asks && (showAnswers || !step.answer)}
+                      // One without an answer gives nothing away, and gets one here.
+                      asks={showAnswers || !step.answer}
                       onDone={(next) => {
                         setEditing(null);
                         if (next.text !== step.text || next.answer !== step.answer) replace(index, next);
@@ -150,8 +154,7 @@ export function StepsEditor(props: { artifactId: string; steps: ArtifactStep[]; 
                   <IconButton
                     className="steps-button"
                     label={text("artifact.edit.remove", named)}
-                    // The service keeps no artifact without steps.
-                    disabled={steps.length === 1}
+                    disabled={steps.length <= minSteps}
                     onClick={() =>
                       save(
                         steps.filter((_, at) => at !== index),
@@ -259,7 +262,7 @@ function StepFields(props: { step: ArtifactStep; asks: boolean; onDone: (step: A
         <input
           className="field"
           aria-label={text("artifact.edit.answer")}
-          placeholder={text("artifact.edit.answer")}
+          placeholder={text("artifact.edit.answer_placeholder")}
           maxLength={limits.answer_max_length}
           value={answer}
           onChange={(event) => setAnswer(event.target.value)}

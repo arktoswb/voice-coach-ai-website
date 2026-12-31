@@ -178,8 +178,27 @@
 }
 
 .examples-hint,
-.create-open {
+.create-open,
+.create-ways {
   margin-bottom: 16px;
+}
+
+.create-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* What the user edits of an artifact, dimmed while it cannot be. */
+.artifact-edit {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.artifact-edit:disabled {
+  opacity: 0.5;
 }
 
 .artifact-label {
@@ -216,15 +235,69 @@
   color: var(--theme-text-60);
 }
 
-.create-prompt {
+/* The box that asks AI to create or remake an artifact. */
+.ai-request-prompt {
   display: block;
   resize: vertical;
   line-height: 1.5;
 }
 
-.create-submit,
-.create-status {
+.ai-request-submit,
+.ai-request-status {
   margin-top: 14px;
+}
+
+.coach-page .ai-request {
+  margin: 20px 0 8px;
+}
+
+/* While AI works: the word breathes, and its dots light up one after another. */
+.waiting {
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--theme-highlight);
+  animation: waiting-pulse 2.4s ease-in-out infinite;
+}
+
+.waiting-dots span {
+  animation: waiting-dot 1.2s ease-in-out infinite;
+}
+
+.waiting-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.waiting-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes waiting-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes waiting-dot {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+
+  40% {
+    opacity: 1;
+  }
+}
+
+/* Off, not only short: a short one that repeats would flicker. */
+@media (prefers-reduced-motion: reduce) {
+  .waiting,
+  .waiting-dots span {
+    animation: none;
+  }
+}
+
+.feedback-label {
+  margin-top: 16px;
 }
 
 .licenses-intro {

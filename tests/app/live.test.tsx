@@ -4,7 +4,7 @@ import { AppContext } from "../../src/app/AppContext";
 import { createLive, type Live } from "../../src/app/live";
 import { LiveApp } from "../../src/app/LiveApp";
 import { hashOf } from "../../src/app/routes";
-import { EMPTY_CREATE } from "../../src/app/state";
+import { EMPTY_REQUEST } from "../../src/app/state";
 import { config } from "../../src/core/config";
 import { text } from "../../src/core/text";
 import { ArtifactScreen } from "../../src/screens/ArtifactScreen";
@@ -909,7 +909,7 @@ describe("creating with AI", () => {
     await waitFor(() => expect(live.getState().create.status).toBe("gave_up"));
     live.actions.navigate({ screen: "artifact_list" });
     live.actions.openCreate();
-    expect(live.getState().create).toEqual(EMPTY_CREATE);
+    expect(live.getState().create).toEqual(EMPTY_REQUEST);
     expect(shown(live)).toEqual({ screen: "create" });
   });
 

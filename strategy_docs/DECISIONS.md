@@ -112,6 +112,19 @@ Analytics stores only the fields its views use (`stored` in its `configs/entitie
 - The create box holds one request at a time. Opened from the list, it shows the request it waits for, or text not sent yet.
 - Voice previews play with Web Audio, not a media element: the audio arrives after the click, when Safari no longer lets a media element start.
 
+## Remaking, creating by hand, forms and deleting the user
+
+- Create and remake share one box and one way of waiting (`src/screens/AiRequestBox.tsx`, `src/app/aiTask.ts`). The waiting state is pulsing text, not a spinner: it says that work goes on, without pretending to know how far it is.
+- A remake task is in the artifact's route (`remake_task_id`), as a create task is in the create page's, so a refresh goes on waiting for it. Each artifact has its own request, so two can be remade at once.
+- While AI remakes an artifact, its title, steps and playback cannot be edited on its page: the service drops a remake whose artifact changed meanwhile. Edits made before are saved first. It can still be played.
+- The placeholder of the remake box types out the artifact's own suggestions in turn. It is only a hint: a user who wants one writes it. With reduced motion they change whole, and a replay shows the first, since which one showed is not recorded.
+- When a remake is done, the page shows it, or opens the new artifact when the request did not fit. A user who went elsewhere stays there and gets a toast. `remake_shown` records it, since `remake_finished` of the service carries the time of the request, not of its end.
+- Whether AI can read an artifact is saved by its own call, since the service keeps it apart from the content. It shares the queue of the artifact's other edits, so the two never overwrite each other's answer.
+- Creating by hand is a form with a Create button, unlike editing, which saves by itself: the service keeps no artifact without a title and steps. What was written stays until it is created or the user logs out. Playback is set on the artifact's page, which opens next.
+- The forms are windows over the page, like Settings, so asking for something does not lose the user's place. Contact works without a login. A replay shows that a form was sent, not what was being typed.
+- Text is typed: no field has a microphone button. Speech is for the player.
+- Deleting the user is in Settings, not in the user menu next to "Log out", and asks first, since it cannot be undone. Waiting telemetry is sent before the call, and unsaved edits and a running session are dropped, so nothing of the user is sent after it. The website then does what it does at logout. It records no event of its own: the service's `user_deleted` ends the login in a replay, as `user_logged_out` does.
+
 ## Web tools
 
 - Pages for admins and developers live in `web_tools/`, as in the service repo, not as routes of the website: the website's dev server and build never include them, so production holds only the app. They run on their own port with `npm run tools`.

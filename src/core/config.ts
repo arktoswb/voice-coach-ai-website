@@ -211,7 +211,7 @@ const UserMenuSchema = z.object({
   description: z.string(),
   items: z.array(
     z.object({
-      id: z.enum(["artifacts", "session_log", "settings", "licenses", "logout"]),
+      id: z.enum(["artifacts", "session_log", "settings", "feature_request", "contact_message", "licenses", "logout"]),
       label: z.string(),
       requires_login: z.boolean(),
     }),
@@ -290,6 +290,7 @@ const ArtifactEditingSchema = z.object({
   description: z.string(),
   limits: z.object({
     max_steps: z.number().int().positive(),
+    title_max_length: z.number().int().positive(),
     text_max_length: z.number().int().positive(),
     answer_max_length: z.number().int().positive(),
     max_seconds: z.number().int().positive(),
@@ -304,6 +305,25 @@ const ArtifactEditingSchema = z.object({
       "seconds_by starts from 0, and goes up",
     ),
   save_after_seconds: z.number().positive(),
+});
+
+const AiRequestsSchema = z.object({
+  description: z.string(),
+  max_prompt_length: z.number().int().positive(),
+  suggestions: z.object({
+    start_ms: z.number().int().positive(),
+    type_ms: z.number().int().positive(),
+    erase_ms: z.number().int().positive(),
+    shown_ms: z.number().int().positive(),
+    between_ms: z.number().int().positive(),
+  }),
+});
+
+const FeedbackSchema = z.object({
+  description: z.string(),
+  max_message_length: z.number().int().positive(),
+  max_name_length: z.number().int().positive(),
+  max_email_length: z.number().int().positive(),
 });
 
 const SessionLogSchema = z.object({ description: z.string(), max_text_length: z.number().int().positive() });
@@ -430,6 +450,8 @@ export const CONFIG_FILES = {
   "content/player.json": PlayerSchema,
   "content/session_log.json": SessionLogSchema,
   "content/artifact_editing.json": ArtifactEditingSchema,
+  "content/ai_requests.json": AiRequestsSchema,
+  "content/feedback.json": FeedbackSchema,
   "content/text.json": TextSchema,
   "telemetry/events.json": EventsSchema,
   "telemetry/format.json": TelemetryFormatSchema,

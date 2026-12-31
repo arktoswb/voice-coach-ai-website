@@ -3,7 +3,17 @@ import { useApp } from "../app/AppContext";
 import { config } from "../core/config";
 import { text } from "../core/text";
 import { IconButton } from "./Button";
-import { ChevronRightIcon, ClockIcon, CloseIcon, DocumentIcon, ListIcon, LogoutIcon, ThemeIcon } from "./icons";
+import {
+  ChevronRightIcon,
+  ClockIcon,
+  CloseIcon,
+  DocumentIcon,
+  IdeaIcon,
+  ListIcon,
+  LogoutIcon,
+  MailIcon,
+  ThemeIcon,
+} from "./icons";
 import { useModal } from "./useModal";
 import { usePresence } from "./usePresence";
 
@@ -13,6 +23,8 @@ const ICONS: Record<ItemId, () => React.JSX.Element> = {
   artifacts: ListIcon,
   session_log: ClockIcon,
   settings: ThemeIcon,
+  feature_request: IdeaIcon,
+  contact_message: MailIcon,
   licenses: DocumentIcon,
   logout: LogoutIcon,
 };
@@ -38,7 +50,9 @@ export function UserMenu() {
         actions.navigate({ screen: "session_log" });
         break;
       case "settings":
-        actions.navigate({ screen: "settings" });
+      case "feature_request":
+      case "contact_message":
+        actions.navigate({ screen: id });
         break;
       case "licenses":
         actions.openOverlay("licenses");
