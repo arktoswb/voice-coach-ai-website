@@ -258,6 +258,7 @@ const PlayerSchema = z
     }),
     answers: z.object({
       max_extra_words: z.number().int().nonnegative(),
+      value_words: z.array(z.string().min(1)).min(1),
       changing_words: z.array(z.string().min(1)),
       ignored_words: z.array(z.string().min(1)).min(1),
       same_words: z.record(z.string(), z.string().min(1)),

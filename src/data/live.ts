@@ -85,9 +85,11 @@ export function createLiveData(
       for (;;) {
         const version = entry.version;
         const read = await READERS[kind](api);
-        const value = kind === "artifacts" ? withUnsaved(read as Artifact[]) : read;
         if (!current()) return;
-        if (version === entry.version) return set(entry, { status: "ready", value });
+        if (version !== entry.version) continue;
+        // Only for an answer that is taken: the caller also keeps what the service holds from it.
+        const value = kind === "artifacts" ? withUnsaved(read as Artifact[]) : read;
+        return set(entry, { status: "ready", value });
       }
     } catch (error) {
       if (!current()) return;

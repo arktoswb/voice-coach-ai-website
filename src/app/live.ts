@@ -113,7 +113,11 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   /** Those that wait a moment for more changes, and whose they are. */
   const toSave = new Map<string, Login>();
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
-  let artifactSaves: Promise<void> = Promise.resolve();
+  let artifactSaves: Promise<unknown> = Promise.resolve();
+  /** The one on its way now, which a closing page takes over. */
+  let saving: { artifactId: string; abort: AbortController } | null = null;
+  /** Artifacts whose save was taken over, until it is answered. */
+  const closingSaves = new Set<string>();
   const data = createLiveData(
     api,
     (error, kept) => {
@@ -295,32 +299,70 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   /** Saves now what waits for more changes. closing: the page goes away, and no answer can be waited for. */
   function saveChanges(closing = false): void {
     clearTimeout(saveTimer);
+    if (closing) saveAtClose();
     for (const [artifactId, owner] of toSave)
-      artifactSaves = artifactSaves.then(() => saveArtifact(owner, artifactId, closing));
+      artifactSaves = artifactSaves.then(() => saveArtifact(owner, artifactId, false));
     toSave.clear();
+  }
+  /** Whether the browser sends it after the page is gone. */
+  const outlivesPage = (content: Record<string, unknown>) =>
+    new TextEncoder().encode(JSON.stringify(content)).length <= config["telemetry/sending.json"].keepalive_max_bytes;
+  /** Whether closing the page now could lose a change, since its artifact is too long to be sent then. */
+  function losesChanges(): boolean {
+    const shown = known("artifacts") ?? [];
+    return [...unsaved.keys()].some((id) => {
+      const artifact = artifactById(shown, id);
+      return artifact !== undefined && !outlivesPage(contentOf(artifact));
+    });
+  }
+  /**
+   * Sends every change at once. A save under way may end with the page, and nothing in line
+   * behind it would be sent. Each call has all the artifact's changes, so it takes the place
+   * of them. If the page comes back, later saves wait for these.
+   */
+  function saveAtClose(): void {
+    const owner = login;
+    if (!owner) return;
+    for (const artifactId of unsaved.keys()) {
+      if (closingSaves.has(artifactId) && !toSave.has(artifactId)) continue;
+      if (!artifactById(known("artifacts") ?? [], artifactId)) continue;
+      toSave.delete(artifactId);
+      if (saving?.artifactId === artifactId) saving.abort.abort();
+      closingSaves.add(artifactId);
+      const sent = saveArtifact(owner, artifactId, true).finally(() => closingSaves.delete(artifactId));
+      artifactSaves = Promise.all([artifactSaves, sent]);
+    }
   }
   async function saveArtifact(owner: Login, artifactId: string, closing: boolean): Promise<void> {
     const change = unsaved.get(artifactId);
-    // Saved already, with one made later.
-    if (!change) return;
+    // Saved already, with one made later, or by the closing page.
+    if (!change || (!closing && closingSaves.has(artifactId))) return;
+    const abort = new AbortController();
+    const { signal } = abort;
+    if (!closing) saving = { artifactId, abort };
     const path = `/artifacts/${encodeURIComponent(artifactId)}`;
     const { token } = owner;
     const current = () => (login === owner ? artifactById(known("artifacts") ?? [], artifactId) : undefined);
     let failed = false;
     try {
-      const now = (closing && current()) || (await api.json<Artifact>(path, { token }));
+      const now = (closing && current()) || (await api.json<Artifact>(path, { token, signal }));
+      const body = { ...contentOf(now), ...change };
       const { artifact, repairs } = await api.json<{ artifact: Artifact; repairs: string[] }>(path, {
         method: "PUT",
-        body: { ...contentOf(now), ...change },
+        body,
         token,
-        keepalive: closing,
+        // The browser refuses one that is too long. Without it, it may still get through.
+        keepalive: closing && outlivesPage(body),
+        signal,
       });
+      if (signal.aborted) return;
       saved.set(artifactId, artifact.document);
       if (login === owner) {
         data.update("artifacts", (all) => all.map((one) => (String(one.id) === artifactId ? artifact : one)));
         if (repairs.length > 0) showToast(text("artifact.repaired", { repairs: repairs.join(". ") }));
       }
     } catch (error) {
+      if (signal.aborted) return;
       failed = true;
       if (login === owner && !loginLost(error)) {
         const message = player && !change.steps ? "player.playlist_not_saved" : "artifact.not_saved";
@@ -759,6 +801,13 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
         if (player) go({ screen: "artifact", artifact_id: player.screen().artifact_id }, { replace: true });
       };
       window.addEventListener("pagehide", onPageHide);
+      // The browser asks whether to leave, and the change is saved meanwhile.
+      const onBeforeUnload = (event: BeforeUnloadEvent) => {
+        if (!losesChanges()) return;
+        saveChanges();
+        event.preventDefault();
+      };
+      window.addEventListener("beforeunload", onBeforeUnload);
       const stopTelemetry = telemetry.start();
       const stopData = data.subscribe(dataChanged);
       // The browser's back and forward buttons, and a URL typed over this one.
@@ -776,6 +825,7 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
         player = null;
         clearTimeout(saveTimer);
         window.removeEventListener("pagehide", onPageHide);
+        window.removeEventListener("beforeunload", onBeforeUnload);
         stopTelemetry();
         stopData();
         window.removeEventListener("popstate", onMove);

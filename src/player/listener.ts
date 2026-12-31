@@ -89,6 +89,8 @@ export function createListener(events: ListenerEvents): Listener {
   function giveUp(issue: PlayerIssue): void {
     failed = true;
     wanted = false;
+    // Nothing listens now, so nothing may take in sound either.
+    giveBack();
     events.onIssue(issue);
   }
 

@@ -8,6 +8,7 @@ import { wordsOf } from "./commands";
 const { answers } = config["content/player.json"];
 const ignored = new Set(answers.ignored_words);
 const changing = new Set(answers.changing_words);
+const valued = new Set(answers.value_words);
 const isNumber = (word: string) => /^\d+$/.test(word);
 
 /** Numbers in words, or half in words, as digits: "two hundred five" and "2 hundred 5" are both 205. */
@@ -73,7 +74,10 @@ export function isRight(heard: string, step: { text: string; answer: string }): 
   const same = (a: string[], b: string[]) => a.length > 0 && a.join("") === b.join("");
   // "Paris" answers "The capital of France is Paris": the question's words tell nothing.
   const asked = new Set(question.telling);
-  const news = (words: string[]) => words.filter((word) => !asked.has(word));
+  // But "minus five" is not "five", though the question has a minus too.
+  const isNew = (word: string | undefined) => word !== undefined && !asked.has(word);
+  const news = (words: string[]) =>
+    words.filter((word, at) => isNew(word) || (valued.has(word) && (isNew(words[at - 1]) || isNew(words[at + 1]))));
   if (same(right.all, said.all) || same(right.telling, said.telling) || same(news(right.telling), news(said.telling)))
     return true;
   if (right.all.length === 0) return null;

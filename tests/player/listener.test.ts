@@ -217,6 +217,28 @@ describe("listener where the recognizer takes sound from the page", () => {
     expect(microphone.close).toHaveBeenCalled();
   });
 
+  it("gives the microphone back when it gives up, and asks for it again", async () => {
+    const listener = createListener(events);
+    await listener.ask();
+    listener.start();
+    microphone.close.mockClear();
+    for (let i = 0; i < listening.max_failures; i++) {
+      expect(microphone.close).not.toHaveBeenCalled();
+      made.at(-1)!.fail("network");
+      await wait(listening.restart_seconds);
+    }
+    expect(events.onIssue).toHaveBeenCalledExactlyOnceWith("speech_recognition_failed");
+    expect(microphone.close).toHaveBeenCalledOnce();
+    expect(events.onOpen).toHaveBeenLastCalledWith(false);
+
+    const before = made.length;
+    await listener.ask();
+    listener.start();
+    expect(microphone.open).toHaveBeenCalledTimes(2);
+    expect(made).toHaveLength(before + 1);
+    expect(made.at(-1)!.start).toHaveBeenCalledWith(track);
+  });
+
   it("waits for the user's answer, and then listens if it is still wanted", async () => {
     let allow: (given: MediaStreamTrack) => void = () => {};
     microphone.open.mockReturnValue(new Promise((resolve) => (allow = resolve)));

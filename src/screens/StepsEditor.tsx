@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useApp } from "../app/AppContext";
 import { config } from "../core/config";
 import { stepAmount } from "../core/format";
@@ -6,14 +6,16 @@ import { text } from "../core/text";
 import type { ArtifactStep } from "../data/shapes";
 import {
   added,
-  keysOf,
+  idsAfter,
   kindOf,
   measured,
   moved,
+  newIds,
   rememberAmounts,
   stepped,
   type Amounts,
   type StepKind,
+  type StepsChange,
 } from "../data/steps";
 import { IconButton } from "../shell/Button";
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon, EditIcon } from "../shell/icons";
@@ -26,14 +28,7 @@ const MEASURES = ["counted", "timed"] as const;
 const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
 /** How the steps are measured: by count, by time, or not. */
-export function MeasurePicker({ artifactId, steps }: { artifactId: string; steps: ArtifactStep[] }) {
-  const { actions } = useApp();
-  const amounts = useRef<Amounts>(new Map());
-  const kind = kindOf(steps);
-  const measure = (next: StepKind) => {
-    rememberAmounts(amounts.current, steps);
-    actions.changeSteps(artifactId, measured(steps, next, amounts.current));
-  };
+function MeasurePicker({ kind, onChange }: { kind: StepKind; onChange: (kind: StepKind) => void }) {
   return (
     <div className="segments" role="group" aria-label={text("artifact.measure.label")}>
       {MEASURES.map((one) => (
@@ -42,7 +37,7 @@ export function MeasurePicker({ artifactId, steps }: { artifactId: string; steps
           type="button"
           className="segment"
           aria-pressed={kind === one}
-          onClick={() => measure(kind === one ? "unmeasured" : one)}
+          onClick={() => onChange(kind === one ? "unmeasured" : one)}
         >
           {text(`artifact.measure.${one}`)}
         </button>
@@ -51,134 +46,170 @@ export function MeasurePicker({ artifactId, steps }: { artifactId: string; steps
   );
 }
 
-/** The steps in their order, each to rename, measure, move and remove, and a line to add one. */
-export function StepsEditor({ artifactId, steps }: { artifactId: string; steps: ArtifactStep[] }) {
+/**
+ * How the steps are measured, what is said about that (children), and the steps in their order, each to rename, measure, move and remove, and a line to add one.
+ */
+export function StepsEditor(props: { artifactId: string; steps: ArtifactStep[]; children: ReactNode }) {
+  const { artifactId, steps, children } = props;
   const { actions } = useApp();
-  const [editing, setEditing] = useState<string | null>(null);
+  // Which step is which, as they are renamed and moved: the service gives them no ids.
+  const [known, setKnown] = useState(() => ({ steps, ids: newIds(steps.length) }));
+  let { ids } = known;
+  if (known.steps !== steps) {
+    ids = idsAfter(known, steps);
+    setKnown({ steps, ids });
+  }
+  const amounts = useRef<Amounts>(new Map());
+  const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   // Off each time the page opens, so a quiz is not given away before it is played.
   const [showAnswers, setShowAnswers] = useState(false);
-  const keys = keysOf(steps);
   const kind = kindOf(steps);
   const asks = steps.some((step) => step.answer);
   const full = steps.length >= limits.max_steps;
 
-  const save = (next: ArtifactStep[]) => actions.changeSteps(artifactId, { steps: next, step_kind: kind });
+  const change = (next: StepsChange, nextIds: number[] = ids) => {
+    setKnown({ steps: next.steps, ids: nextIds });
+    actions.changeSteps(artifactId, next);
+  };
+  const save = (next: ArtifactStep[], nextIds?: number[]) => change({ steps: next, step_kind: kind }, nextIds);
   const replace = (index: number, step: ArtifactStep) => save(steps.map((one, at) => (at === index ? step : one)));
+  const move = (from: number, to: number) => save(moved(steps, from, to), moved(ids, from, to));
+  const measure = (next: StepKind) => {
+    rememberAmounts(amounts.current, ids, steps);
+    change(
+      measured(
+        steps,
+        next,
+        ids.map((id) => amounts.current.get(id)),
+      ),
+    );
+  };
   const add = () => {
     const name = oneLine(draft);
     if (!name || full) return;
-    const change = added(steps, name);
-    actions.changeSteps(artifactId, change);
+    const [id] = newIds(1);
+    change(added(steps, name), [...ids, id]);
     setDraft("");
     // A question needs its answer next.
-    if (asks) setEditing(keysOf(change.steps).at(-1)!);
+    if (asks) setEditing(id);
   };
 
   return (
-    <div className="steps">
-      {asks && (
-        <div className="steps-answers">
-          <Switch
-            title={text("artifact.show_answers.title")}
-            description={text("artifact.show_answers.description")}
-            on={showAnswers}
-            onChange={setShowAnswers}
+    <>
+      <MeasurePicker kind={kind} onChange={measure} />
+      {children}
+      <div className="steps">
+        {asks && (
+          <div className="steps-answers">
+            <Switch
+              title={text("artifact.show_answers.title")}
+              description={text("artifact.show_answers.description")}
+              on={showAnswers}
+              onChange={setShowAnswers}
+            />
+          </div>
+        )}
+        <ol className="steps-list">
+          {steps.map((step, index) => {
+            const id = ids[index];
+            const named = { step: step.text };
+            return (
+              <li key={id} className="steps-item">
+                <div className="steps-top">
+                  <span className="artifact-step-number">{index + 1}</span>
+                  {editing === id ? (
+                    <StepFields
+                      step={step}
+                      // One without an answer yet gives nothing away.
+                      asks={asks && (showAnswers || !step.answer)}
+                      onDone={(next) => {
+                        setEditing(null);
+                        if (next.text !== step.text || next.answer !== step.answer) replace(index, next);
+                      }}
+                    />
+                  ) : (
+                    <>
+                      <span className="artifact-step-text">
+                        {step.text}
+                        {showAnswers && step.answer && (
+                          <span className="artifact-step-answer">
+                            {text("artifact.answer", { answer: step.answer })}
+                          </span>
+                        )}
+                      </span>
+                      <IconButton
+                        className="steps-button"
+                        label={text("artifact.edit.rename", named)}
+                        onClick={() => setEditing(id)}
+                      >
+                        <EditIcon />
+                      </IconButton>
+                    </>
+                  )}
+                  <IconButton
+                    className="steps-button"
+                    label={text("artifact.edit.remove", named)}
+                    // The service keeps no artifact without steps.
+                    disabled={steps.length === 1}
+                    onClick={() =>
+                      save(
+                        steps.filter((_, at) => at !== index),
+                        ids.filter((one) => one !== id),
+                      )
+                    }
+                  >
+                    <CloseIcon />
+                  </IconButton>
+                </div>
+                <div className="steps-controls">
+                  {kind !== "unmeasured" && (
+                    <Stepper step={step} onChange={(amount) => replace(index, { ...step, ...amount })} />
+                  )}
+                  <span className="steps-spacer" />
+                  <IconButton
+                    className="steps-button"
+                    label={text("artifact.edit.up", named)}
+                    disabled={index === 0}
+                    onClick={() => move(index, index - 1)}
+                  >
+                    <ChevronUpIcon />
+                  </IconButton>
+                  <IconButton
+                    className="steps-button"
+                    label={text("artifact.edit.down", named)}
+                    disabled={index === steps.length - 1}
+                    onClick={() => move(index, index + 1)}
+                  >
+                    <ChevronDownIcon />
+                  </IconButton>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <form
+          className="steps-add"
+          onSubmit={(event) => {
+            event.preventDefault();
+            add();
+          }}
+        >
+          <input
+            className="field"
+            aria-label={text("artifact.edit.add")}
+            placeholder={text(full ? "artifact.edit.full" : "artifact.edit.add")}
+            maxLength={limits.text_max_length}
+            disabled={full}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
           />
-        </div>
-      )}
-      <ol className="steps-list">
-        {steps.map((step, index) => {
-          const key = keys[index];
-          const named = { step: step.text };
-          return (
-            <li key={key} className="steps-item">
-              <div className="steps-top">
-                <span className="artifact-step-number">{index + 1}</span>
-                {editing === key ? (
-                  <StepFields
-                    step={step}
-                    // One without an answer yet gives nothing away.
-                    asks={asks && (showAnswers || !step.answer)}
-                    onDone={(next) => {
-                      setEditing(null);
-                      if (next.text !== step.text || next.answer !== step.answer) replace(index, next);
-                    }}
-                  />
-                ) : (
-                  <>
-                    <span className="artifact-step-text">
-                      {step.text}
-                      {showAnswers && step.answer && (
-                        <span className="artifact-step-answer">{text("artifact.answer", { answer: step.answer })}</span>
-                      )}
-                    </span>
-                    <IconButton
-                      className="steps-button"
-                      label={text("artifact.edit.rename", named)}
-                      onClick={() => setEditing(key)}
-                    >
-                      <EditIcon />
-                    </IconButton>
-                  </>
-                )}
-                <IconButton
-                  className="steps-button"
-                  label={text("artifact.edit.remove", named)}
-                  // The service keeps no artifact without steps.
-                  disabled={steps.length === 1}
-                  onClick={() => save(steps.filter((_, at) => at !== index))}
-                >
-                  <CloseIcon />
-                </IconButton>
-              </div>
-              <div className="steps-controls">
-                {kind !== "unmeasured" && (
-                  <Stepper step={step} onChange={(amount) => replace(index, { ...step, ...amount })} />
-                )}
-                <span className="steps-spacer" />
-                <IconButton
-                  className="steps-button"
-                  label={text("artifact.edit.up", named)}
-                  disabled={index === 0}
-                  onClick={() => actions.changeSteps(artifactId, moved(steps, index, index - 1))}
-                >
-                  <ChevronUpIcon />
-                </IconButton>
-                <IconButton
-                  className="steps-button"
-                  label={text("artifact.edit.down", named)}
-                  disabled={index === steps.length - 1}
-                  onClick={() => actions.changeSteps(artifactId, moved(steps, index, index + 1))}
-                >
-                  <ChevronDownIcon />
-                </IconButton>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      <form
-        className="steps-add"
-        onSubmit={(event) => {
-          event.preventDefault();
-          add();
-        }}
-      >
-        <input
-          className="field"
-          aria-label={text("artifact.edit.add")}
-          placeholder={text(full ? "artifact.edit.full" : "artifact.edit.add")}
-          maxLength={limits.text_max_length}
-          disabled={full}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <button type="submit" className="steps-add-button" aria-label={text("artifact.edit.add_now")} disabled={full}>
-          +
-        </button>
-      </form>
-    </div>
+          <button type="submit" className="steps-add-button" aria-label={text("artifact.edit.add_now")} disabled={full}>
+            +
+          </button>
+        </form>
+      </div>
+    </>
   );
 }
 

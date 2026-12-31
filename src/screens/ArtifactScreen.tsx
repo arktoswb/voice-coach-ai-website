@@ -11,7 +11,7 @@ import { BackIcon } from "../shell/icons";
 import { FlowSteps, Footer, Summary, Switch } from "./CoachParts";
 import { DataStatus } from "./DataStatus";
 import { PlaceholderScreen } from "./PlaceholderScreen";
-import { MeasurePicker, StepsEditor } from "./StepsEditor";
+import { StepsEditor } from "./StepsEditor";
 
 const PLAYLIST = ["shuffle", "random", "repeat"] as const;
 
@@ -92,9 +92,9 @@ export function ArtifactScreen({ screen }: { screen: ScreenState }) {
         <p className="card-text card-text--dim">{text("replay.artifact_changed")}</p>
       )}
       {description && <p className="card-text">{description}</p>}
-      <MeasurePicker key={`measure ${artifact.id}`} artifactId={String(artifact.id)} steps={steps} />
-      <p className="artifact-how">{howOf(steps)}</p>
-      <StepsEditor key={`steps ${artifact.id}`} artifactId={String(artifact.id)} steps={steps} />
+      <StepsEditor key={artifact.id} artifactId={String(artifact.id)} steps={steps}>
+        <p className="artifact-how">{howOf(steps)}</p>
+      </StepsEditor>
       <h3 className="artifact-label">{text("artifact.playback")}</h3>
       <div className="switches">
         {PLAYLIST.map((setting) => (

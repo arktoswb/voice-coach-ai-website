@@ -388,6 +388,30 @@ describe("editing steps", () => {
     expect(puts()[0].body).toMatchObject({ step_kind: "counted" });
   });
 
+  it("keeps each step's amounts when they are measured another way and back, renamed and moved meanwhile", async () => {
+    const steps = ["Same", "Same", "Other"].map((name, index) => ({ text: name, seconds: 7 + index }));
+    service.artifacts["1"][0].document.steps = steps;
+    await openYoga();
+    render(<LiveApp />);
+    const press = (name: string, nth = 0) => fireEvent.click(screen.getAllByRole("button", { name })[nth]);
+    const saved = (seconds: (number | undefined)[]) =>
+      vi.waitFor(() => expect(stored().steps.map((step) => step.seconds)).toEqual(seconds), { timeout: 3000 });
+    await screen.findByText("Other");
+
+    press(text("artifact.measure.counted"));
+    // Its answer replaces the steps on the page with the service's.
+    await saved([undefined, undefined, undefined]);
+    await settled();
+    press(text("artifact.edit.down", { step: "Same" }));
+    press(text("artifact.edit.rename", { step: "Other" }));
+    const field = screen.getByLabelText(text("artifact.edit.name"));
+    fireEvent.change(field, { target: { value: "Renamed" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    press(text("artifact.measure.timed"));
+    await saved([steps[1].seconds, steps[0].seconds, steps[2].seconds]);
+    expect(stored().steps[2].text).toBe("Renamed");
+  });
+
   it("hides the answers until asked, also while a question is edited, and keeps them", async () => {
     service.artifacts["1"][0].document.steps = [
       { text: "Two plus two?", answer: "Four" },
@@ -466,6 +490,36 @@ describe("editing steps", () => {
     expect(stepsOf(live)).toEqual(one("Mine").steps);
   });
 
+  it("goes back to what was saved last, not to a list asked for before that", async () => {
+    const live = await openYoga();
+    const old = structuredClone(service.artifacts["1"]);
+    let answerOld: (answer: Answer) => void = () => {};
+    let lists = 0;
+    let fails = false;
+    service.override = ({ method, path }) => {
+      if (method === "PUT" && fails) return "unreachable";
+      if (method !== "GET" || path !== "/artifacts") return undefined;
+      // The first is answered late, and the one made in its place not at all.
+      return new Promise((resolve) => {
+        if (++lists === 1) answerOld = resolve;
+      });
+    };
+    void live.data.load("artifacts");
+    await vi.waitFor(() => expect(lists).toBe(1));
+    live.actions.changeSteps("7", one("Saved"));
+    live.actions.navigate({ screen: "artifact_list" });
+    await vi.waitFor(() => expect(stored().steps).toEqual(one("Saved").steps));
+    await settled();
+
+    fails = true;
+    live.actions.changeSteps("7", one("Lost"));
+    answerOld({ status: 200, body: { artifacts: old } });
+    await vi.waitFor(() => expect(lists).toBe(2));
+    live.actions.navigate({ screen: "session_log" });
+    await vi.waitFor(() => expect(live.getState().toast?.kind).toBe("error"));
+    expect(stepsOf(live)).toEqual(one("Saved").steps);
+  });
+
   it("shows the stored steps again when a change was not saved", async () => {
     const live = await openYoga();
     const before = stepsOf(live);
@@ -486,6 +540,69 @@ describe("editing steps", () => {
     expect(service.called("GET", "/artifacts/7")).toHaveLength(0);
     expect(stored().steps).toEqual(one("Last").steps);
   });
+
+  it("asks before the page closes only while a change too long to send then is not saved", async () => {
+    const live = await openYoga();
+    const asks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    const { keepalive_max_bytes } = config["telemetry/sending.json"];
+    // Three bytes a character, so the limit is met in bytes and not in characters.
+    const steps = [{ text: "語".repeat(Math.ceil(keepalive_max_bytes / 3)) }];
+    expect(asks()).toBe(false);
+    live.actions.changeSteps("7", one("Short"));
+    expect(asks()).toBe(false);
+    live.actions.changeSteps("7", { ...one("Long"), steps });
+    expect(asks()).toBe(true);
+    // Saved while the browser asks, with no other action.
+    await vi.waitFor(() => expect(stored().steps).toEqual(steps));
+    await settled();
+    expect(asks()).toBe(false);
+
+    const sent = vi.fn(fetch);
+    vi.stubGlobal("fetch", sent);
+    const kept = () => sent.mock.calls.find(([, init]) => init?.method === "PUT")![1]!.keepalive;
+    live.actions.changeSteps("7", { ...one("Long"), steps: [...steps, { text: "More" }] });
+    window.dispatchEvent(new Event("pagehide"));
+    expect(kept()).toBe(false);
+    await settled();
+    sent.mockClear();
+    live.actions.changeSteps("7", one("Short"));
+    window.dispatchEvent(new Event("pagehide"));
+    expect(kept()).toBe(true);
+  });
+
+  it.each([["GET"], ["PUT"]])(
+    "sends the last changes when the page closes during a %s that never ends",
+    async (method) => {
+      const live = await openYoga();
+      // The one under way ends with the page. Those after it are answered.
+      const real = fetch;
+      let stuck: RequestInit | undefined;
+      vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => {
+        if (stuck || !url.endsWith("/artifacts/7") || (init.method ?? "GET") !== method) return real(url, init);
+        stuck = init;
+        return new Promise((_resolve, reject) =>
+          init.signal!.addEventListener("abort", () => reject(new DOMException("", "AbortError"))),
+        );
+      });
+      live.actions.changeSteps("7", one("First"));
+      live.actions.navigate({ screen: "artifact_list" });
+      await vi.waitFor(() => expect(stuck).toBeTruthy());
+      if (method === "PUT") live.actions.changeSteps("7", one("Second"));
+      service.calls.length = 0;
+      window.dispatchEvent(new Event("pagehide"));
+      // Before any answer: nothing after this turn is sure to run.
+      await Promise.resolve();
+      expect(service.called("PUT", "/artifacts/7")).toHaveLength(1);
+      await settled();
+      expect(stored().steps).toEqual(one(method === "PUT" ? "Second" : "First").steps);
+      expect(service.called("PUT", "/artifacts/7")).toHaveLength(1);
+      expect(live.getState().toast?.kind).not.toBe("error");
+      // A page that comes back saves on.
+      live.actions.changeSteps("7", one("Back"));
+      live.actions.navigate({ screen: "session_log" });
+      await vi.waitFor(() => expect(stored().steps).toEqual(one("Back").steps));
+    },
+  );
 });
 
 describe("a refresh", () => {

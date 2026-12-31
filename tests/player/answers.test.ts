@@ -54,6 +54,20 @@ describe("an answer said aloud", () => {
     for (const word of answers.changing_words) expect(judge(`${word} 9`, "Nine")).not.toBe(true);
   });
 
+  it("needs a word that changes its number, also when the question has it", () => {
+    for (const word of answers.value_words) {
+      const question = `What is four ${word} nine?`;
+      expect(judge("five", `${word} five`, question), word).toBe(false);
+      expect(judge(`${word} five`, `${word} five`, question), word).toBe(true);
+      expect(judge(`four ${word} nine is ${word} five`, `${word} five`, question), word).toBe(true);
+      expect(judge(`${word} five`, "Five", question), word).not.toBe(true);
+      expect(judge(`four ${word} nine is five`, "Five", question), word).toBe(true);
+    }
+    // One that only names what is counted is not needed.
+    expect(judge("four", "Four quarters", "How many quarters make a dollar?")).toBe(true);
+    expect(judge("fifty", "50%", "What percent is one half?")).toBe(true);
+  });
+
   it("can be one of the question's choices, right or not", () => {
     const question = "Which number is bigger, nine or six?";
     expect(judge("nine", "Nine.", question)).toBe(true);

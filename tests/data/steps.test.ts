@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { config } from "../../src/core/config";
-import { added, keysOf, measured, moved, rememberAmounts, stepped, type Amounts } from "../../src/data/steps";
+import { added, idsAfter, measured, moved, newIds, stepped } from "../../src/data/steps";
 
 const { defaults, limits, reps_by, seconds_by } = config["content/artifact_editing.json"];
 const names = (steps: { text: string }[]) => steps.map(({ text }) => text);
@@ -8,8 +8,8 @@ const names = (steps: { text: string }[]) => steps.map(({ text }) => text);
 describe("changes of steps", () => {
   it("move one step, and leave the others in order", () => {
     const steps = ["a", "b", "c"].map((text) => ({ text }));
-    expect(names(moved(steps, 0, 1).steps)).toEqual(["b", "a", "c"]);
-    expect(names(moved(steps, 2, 1).steps)).toEqual(["a", "c", "b"]);
+    expect(names(moved(steps, 0, 1))).toEqual(["b", "a", "c"]);
+    expect(names(moved(steps, 2, 1))).toEqual(["a", "c", "b"]);
   });
 
   it("add a step measured as the others are", () => {
@@ -23,24 +23,19 @@ describe("changes of steps", () => {
     expect(added([{ text: "a", answer: "x" }], "b").steps[1]).toEqual({ text: "b" });
   });
 
-  it("measure steps another way and back with the amounts they had, also with the same text twice", () => {
+  it("measure steps another way, with the amounts they had", () => {
     const steps = [
       { text: "a", seconds: 9, answer: "x" },
-      { text: "a", seconds: 8 },
+      { text: "b", seconds: 8 },
     ];
-    const amounts: Amounts = new Map();
-    rememberAmounts(amounts, steps);
-    const counted = measured(steps, "counted", amounts);
-    expect(counted).toEqual({
+    expect(measured(steps, "counted", [{ reps: 4 }])).toEqual({
       step_kind: "counted",
       steps: [
-        { text: "a", reps: defaults.reps, answer: "x" },
-        { text: "a", reps: defaults.reps },
+        { text: "a", reps: 4, answer: "x" },
+        { text: "b", reps: defaults.reps },
       ],
     });
-    rememberAmounts(amounts, counted.steps);
-    expect(measured(counted.steps, "timed", amounts).steps).toEqual(steps);
-    expect(measured(steps, "unmeasured", amounts).steps).toEqual([{ text: "a", answer: "x" }, { text: "a" }]);
+    expect(measured(steps, "unmeasured").steps).toEqual([{ text: "a", answer: "x" }, { text: "b" }]);
   });
 
   it("change an amount by one press, within the limits", () => {
@@ -50,9 +45,31 @@ describe("changes of steps", () => {
     for (const { from, by } of seconds_by.slice(1))
       expect(stepped({ text: "a", seconds: from }, 1)).toEqual({ seconds: from + by });
   });
+});
 
-  it("name each step apart", () => {
-    const keys = keysOf([{ text: "a" }, { text: "a" }, { text: "b" }]);
-    expect(new Set(keys).size).toBe(3);
+describe("ids of steps changed outside the editor", () => {
+  const steps = [
+    { text: "a", reps: 1 },
+    { text: "a", reps: 2 },
+    { text: "b", reps: 3 },
+  ];
+  const ids = newIds(steps.length);
+  const after = (next: typeof steps) => idsAfter({ ids, steps }, next);
+
+  it("stay with the same steps, read again or in another order", () => {
+    expect(after(structuredClone(steps))).toEqual(ids);
+    expect(after([steps[2], steps[1], steps[0]])).toEqual([ids[2], ids[1], ids[0]]);
+  });
+
+  it("stay with a step whose amount or name changed", () => {
+    expect(after([steps[0], steps[1], { text: "b", reps: 9 }])).toEqual(ids);
+    expect(after([steps[0], { text: "c", reps: 2 }, steps[2]])).toEqual(ids);
+  });
+
+  it("are new for new steps, and never given twice", () => {
+    const next = after([...steps, { text: "a", reps: 1 }]);
+    expect(next.slice(0, 3)).toEqual(ids);
+    expect(new Set([...next, ...newIds(1)]).size).toBe(5);
+    expect(after([steps[2]])).toEqual([ids[2]]);
   });
 });
