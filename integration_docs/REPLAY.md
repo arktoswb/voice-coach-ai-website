@@ -6,6 +6,8 @@ The replay page calls no service, analytics included. The dashboard passes it th
 
 Settings are in `configs/web_tools/replay.json` of this repo. This doc and that file change together.
 
+The website's side is built: the page, its messages and its input, as described here. The service's and the analytics repo's sides are not built yet: "Where the data comes from" lists that work.
+
 ## Where it runs
 
 - The replay page is a web tool of this repo, apart from the website: `npm run tools`, then `http://127.0.0.1:3001/replay/`. Host and port are in `configs/web_tools/web_tools.json`.
@@ -17,7 +19,7 @@ A play button on each telemetry session. It opens the replay page, in a new wind
 
 1. The page loads and posts `replay_ready` to the window that opened or embeds it.
 2. The dashboard posts `replay_load` with the input: the session's records, and the data they need if it already knows it.
-3. The page plays the input, and answers `replay_needs` with the data those records need.
+3. The page shows the session, paused at its start until the viewer presses Play, and answers `replay_needs` with the data those records need.
 4. If the input lacked some of it, the dashboard posts `replay_load` again with the records and that data. With the same records, the page keeps its place in the session and shows it with the new data.
 
 A dashboard can always send the records alone first, then again with the data the page asks for. One that already sends everything the page can ask for, sends once.
@@ -32,7 +34,7 @@ Each message is an object with a `type`. The names are `messages` in `configs/we
 { "type": "replay_ready" }
 ```
 
-- Posted once, when the page loads, to `window.opener`, else `window.parent` when the page is in an iframe. A page opened with `noopener` has no opener and posts nothing.
+- Posted once each time the page loads, so again when the viewer reloads it: answer each one from the start, with `replay_load`. Posted to `window.opener`, else `window.parent` when the page is in an iframe. A page opened with `noopener` has no opener and posts nothing.
 - Posted to each allowed origin in turn; the browser delivers it only to the one the dashboard is on.
 
 `replay_load`, from the dashboard:
@@ -43,7 +45,7 @@ Each message is an object with a `type`. The names are `messages` in `configs/we
 
 - Post it to the page's window with the page's origin as the target origin.
 - The page ignores it from an origin not in `message_origins`.
-- An input that does not parse, or has no record with a readable time, such as an empty list, shows its error on the page, and no answer is sent.
+- An input that does not parse, or has no record with a readable time, such as an empty list, shows its error on the page, and no answer is sent. Data that does not have the shapes below fails the whole input, so leave out what you do not have: a `null` in its place fails too.
 
 `replay_needs`, from the page, after each `replay_load` the page accepts:
 
@@ -138,28 +140,35 @@ Analytics stores only the fields its views use, so its DB does not hold all of t
 `GET /analytics/snapshot/{entity}` takes `after_id` and `limit` only, so one user's artifacts can be found only by reading everyone's. Add an optional query parameter `user_id`:
 
 1. In `snapshot_page` of `app/services/analytics_change_feed/service.py`, filter the rows by the entity's `user_id` column when it is given. Paging stays the same. Without it, the answer is as before.
-2. For an entity with no `user_id` field, such as `users`, answer `422` with a new code in `answers` of `configs/system/analytics_change_feed.json`.
-3. API 0.1.1 is released, so this goes into a new version in development in `configs/versions.json`. Document it in `integration_docs/API_ANALYTICS.md`.
+2. Take it as an optional integer in `snapshot_rows` of `app/routers/analytics.py`, and pass it on.
+3. For an entity with no `user_id` in its `fields`, such as `users`, answer `422` with a new code, such as `change_feed_entity_has_no_user`, in `answers` of `configs/system/analytics_change_feed.json` and in their model, `AnalyticsChangeFeedAnswers` in `app/core/config.py`. A user with no rows, or a deleted one, gets an empty page, not an error.
+4. API 0.1.1 is released, so this goes into a new version in development in `configs/versions.json`. Document it in `integration_docs/API_ANALYTICS.md`.
 
 ### In the analytics repo
 
 Backend:
 
-1. Move `source_service.api_version` in `configs/system/change_feed.json` to the service version with `user_id`, and add the two content paths to `paths`.
-2. In `app/services/source_service/client.py`, let `snapshot_page` take a `user_id`, and add the two content calls.
-3. Add an endpoint that gives a session's records, such as `GET /replay/sessions/{session_id}`, as `{"records": [...]}` in the stored record shape.
+1. Move `source_service.api_version` in `configs/system/change_feed.json` to the service version with `user_id`, and add the two content paths to `paths` and to its model in `app/core/config.py`.
+2. In `app/services/source_service/client.py`, let `snapshot_page` take a `user_id`, and add the two content calls. They need no key, only the version headers the client sends already.
+3. Add an endpoint that gives a session's records, such as `GET /replay/sessions/{session_id}`, as `{"records": [...]}` in the stored record shape:
+   - Every event with that `session_id`, whatever the dashboard's filters are.
+   - `time_server` with its UTC offset, and `time_user` as it is stored, with the user's. A time with no offset is read as the viewer's local time, and the events play out of order.
+   - `404` when there are none.
 4. Add an endpoint that takes the page's `needs` as they are and answers the `data` of the input, such as `POST /replay/data`. Store and log none of the content. For each kind:
    - `users`: the listed ids from the DB, as `{"theme", "voice_id"}` by id.
    - `artifacts` and `session_log`: for each id, read every page of the snapshot while `has_more`. Make each row `{"id": entity_id, ...payload}`. Pages come by id, oldest first, so sort them: both by `created_at`, newest first.
-   - `content`: only the listed names.
+   - `content`: only the listed names. `login_users` is every user in the DB, oldest first, each as `{"id": entity_id, "name"}`.
    - Skip a kind it does not know.
 5. When the service cannot be reached, or does not have something, leave that part out and answer the rest. A user with no rows gets an empty list, which is not the same as left out.
 
+A deleted user's events are deleted in analytics too, so little of their sessions is left to play: the events with no user, such as those before the login, and any the service sent after the delete.
+
 Dashboard:
 
-1. Put a play button on each session in `dashboard/src/components/logs/SessionTimeline.tsx`, and the replay page's URL in a config.
-2. Open the page in the click itself, or the browser blocks the window, and without `noopener`.
-3. On `replay_ready`, post the records alone. On the first `replay_needs`, call the data endpoint with its `needs`, and post the records again with the answer. The page plays meanwhile. The example below does this.
+1. Put a play button on each session in `dashboard/src/components/logs/SessionTimeline.tsx`, next to the header's own button, not inside it, and the replay page's URL in a config. A group with no `session_id` gets none.
+2. Open the page in the click itself, or the browser blocks the window, and without `noopener`. Ask for the records in the same click: the page waits for them.
+3. Take the records from the endpoint, not from the group on the screen, whose entries are in the metrics shape and may be filtered.
+4. On `replay_ready`, post the records alone. On the first `replay_needs` after it, call the data endpoint with its `needs`, and post the records again with the answer. The viewer can play meanwhile. The example below does this.
 
 The content is as it is now, not as it was in the session. Events hold the small part that must be as it was: an open artifact's `artifact_title` and `artifact_updated_at`.
 
@@ -181,25 +190,40 @@ From the dashboard, with a new window:
 const replayUrl = "http://127.0.0.1:3001/replay/";
 const replayOrigin = new URL(replayUrl).origin;
 
-// fetchData asks the analytics backend for what the page needs, and answers the input's data.
-function playSession(records, fetchData) {
+// Called in the click. fetchRecords asks the analytics backend for the session's records,
+// and fetchData for the input's data by what the page needs.
+function playSession(sessionId, fetchRecords, fetchData) {
   const page = window.open(replayUrl);
+  if (!page) return; // The browser blocked the window.
+  const loading = fetchRecords(sessionId);
+  loading.catch(() => {}); // It can fail before the page is ready. onMessage reports it.
   let sentData = false;
+  const load = (input) => page.postMessage({ type: "replay_load", input }, replayOrigin);
   const onMessage = async (event) => {
     if (event.source !== page || event.origin !== replayOrigin) return;
-    if (event.data?.type === "replay_ready") {
-      page.postMessage({ type: "replay_load", input: { records } }, replayOrigin);
-    } else if (event.data?.type === "replay_needs" && !sentData) {
-      sentData = true;
-      const data = await fetchData(event.data.needs);
-      page.postMessage({ type: "replay_load", input: { records, data } }, replayOrigin);
+    try {
+      if (event.data?.type === "replay_ready") {
+        // Again after a reload of the page, which starts over.
+        sentData = false;
+        load({ records: await loading });
+      } else if (event.data?.type === "replay_needs" && !sentData) {
+        sentData = true;
+        load({ records: await loading, data: await fetchData(event.data.needs) });
+      }
+    } catch (error) {
+      console.error("replay", error); // Without the data, the session plays from its records.
     }
   };
   window.addEventListener("message", onMessage);
+  const closed = setInterval(() => {
+    if (!page.closed) return;
+    clearInterval(closed);
+    window.removeEventListener("message", onMessage);
+  }, 1000);
 }
 ```
 
-With an iframe, `page` is `iframe.contentWindow`.
+With an iframe, `page` is `iframe.contentWindow`, and the listener is removed with the iframe.
 
 ## Without the dashboard
 

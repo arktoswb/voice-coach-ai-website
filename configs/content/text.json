@@ -318,7 +318,7 @@
     "events": "Events",
     "not_replayed": "Typing, scrolling and audio are not replayed. The player's countdown moves only with its events.",
     "screen_change": "{before} to {after}",
-    "missing_data": "Not in the session file, so shown in defaults or left out: {missing}.",
+    "missing_data": "Not passed in with the session, so shown in defaults or left out: {missing}.",
     "missing_user": "settings of user {user_id}",
     "missing_artifacts": "artifacts of user {user_id}",
     "missing_session_log": "Session Log of user {user_id}",

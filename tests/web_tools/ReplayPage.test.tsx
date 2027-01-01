@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { config } from "../../src/core/config";
@@ -118,6 +119,16 @@ describe("replay page", () => {
 
     post({ records, data: { artifacts: { "1": [] } } });
     expect(screen.getByText(text("replay.artifact_not_passed", { title: "Old title" }))).toBeTruthy();
+  });
+
+  it("says it is ready once per allowed origin, to the window that opened it", () => {
+    const opener = { postMessage: vi.fn() };
+    vi.stubGlobal("opener", opener);
+    // The page runs in StrictMode, which runs each effect twice.
+    render(<ReplayPage />, { wrapper: StrictMode });
+    expect(opener.postMessage.mock.calls).toEqual(
+      replay.message_origins.map((origin) => [{ type: replay.messages.ready }, origin]),
+    );
   });
 
   it("ignores messages from other origins", () => {

@@ -18,6 +18,7 @@ function host(): Window | null {
 
 export function useReplayMessages(onLoad: (input: ReplayInput) => void, onError: (reason: string) => void) {
   const handlers = useRef({ onLoad, onError });
+  const announced = useRef(false);
   useEffect(() => {
     handlers.current = { onLoad, onError };
   });
@@ -41,8 +42,10 @@ export function useReplayMessages(onLoad: (input: ReplayInput) => void, onError:
     window.addEventListener("message", onMessage);
     // Only the allowed origins can receive it; the browser drops it for any other.
     const target = host();
-    if (target)
+    // Once per page load, also under StrictMode's second effect run.
+    if (target && !announced.current)
       for (const origin of replay.message_origins) target.postMessage({ type: replay.messages.ready }, origin);
+    announced.current = true;
     return () => window.removeEventListener("message", onMessage);
   }, []);
 }

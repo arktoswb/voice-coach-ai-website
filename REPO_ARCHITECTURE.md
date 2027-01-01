@@ -9,6 +9,7 @@ This repo is the website: the web client of the service, a single page app with 
 ## Layout
 
 - `README.md`. Concise. What is included, what is not, how the repo can be useful.
+- `screenshots/`. Screenshots the README shows, named by screen and theme.
 - `LICENSE`. MIT.
 - `.github/workflows/ci.yml`. Spellcheck, lint, format, type check, tests, build.
 - `CLAUDE.md`. Commands, session start and end routine, rules.
