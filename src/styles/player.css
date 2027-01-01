@@ -194,6 +194,7 @@
 }
 
 .player-microphone {
+  box-shadow: inset 0 0 0 1px var(--theme-border, transparent);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -314,7 +315,7 @@
 
 .player-toggle {
   padding: var(--theme-control-padding);
-  border: 1px solid var(--theme-component-10);
+  border: 1px solid var(--theme-border, var(--theme-component-10));
   border-radius: var(--theme-control-radius);
   background: transparent;
   color: var(--theme-text-60);

@@ -54,12 +54,17 @@ button {
   }
 }
 
+/* A theme without its own color for selected text keeps the browser's. */
+.app-frame ::selection {
+  background: var(--theme-selection, Highlight);
+}
+
 /* Shared field surface. */
 .field {
   width: 100%;
   padding: 10px 12px;
   background: var(--theme-component-05);
-  border: 1px solid var(--theme-component-10);
+  border: 1px solid var(--theme-border, var(--theme-component-10));
   border-radius: var(--theme-control-radius);
   color: var(--theme-text);
   outline: none;

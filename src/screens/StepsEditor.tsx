@@ -53,11 +53,11 @@ export function StepsEditor(props: {
   kind?: StepKind;
   /** How many must stay. */
   minSteps: number;
-  /** Whether answers show at first. */
-  answersShown?: boolean;
+  /** For a new artifact: whether it is a quiz, which the user says first. Without it, the steps tell, and answers are hidden until asked for. */
+  quiz?: { on: boolean; onChange: (on: boolean) => void };
   children: ReactNode;
 }) {
-  const { steps, onChange, kind = kindOf(steps), minSteps, answersShown = false, children } = props;
+  const { steps, onChange, kind = kindOf(steps), minSteps, quiz, children } = props;
   // Which step is which, as they are renamed and moved: the service gives them no ids.
   const [known, setKnown] = useState(() => ({ steps, ids: newIds(steps.length) }));
   let { ids } = known;
@@ -67,10 +67,15 @@ export function StepsEditor(props: {
   }
   const amounts = useRef<Amounts>(new Map());
   const [editing, setEditing] = useState<number | null>(null);
+  /** The question just added, which waits for its answer. */
+  const [asked, setAsked] = useState<number | null>(null);
+  const addField = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState("");
-  const [showAnswers, setShowAnswers] = useState(answersShown);
-  const asks = steps.some((step) => step.answer);
+  const [revealed, setRevealed] = useState(false);
+  const showAnswers = quiz?.on ?? revealed;
+  const asks = quiz?.on ?? steps.some((step) => step.answer);
   const full = steps.length >= limits.max_steps;
+  const addLabel = text(quiz?.on ? "artifact.edit.add_question" : "artifact.edit.add");
 
   const change = (next: StepsChange, nextIds: number[] = ids) => {
     setKnown({ steps: next.steps, ids: nextIds });
@@ -96,7 +101,10 @@ export function StepsEditor(props: {
     change(added(steps, name, kind), [...ids, id]);
     setDraft("");
     // A question needs its answer next.
-    if (asks) setEditing(id);
+    if (asks) {
+      setEditing(id);
+      setAsked(id);
+    }
   };
 
   return (
@@ -104,14 +112,22 @@ export function StepsEditor(props: {
       <MeasurePicker kind={kind} onChange={measure} />
       {children}
       <div className="steps">
-        {asks && (
+        {(quiz || asks) && (
           <div className="steps-answers">
-            <Switch
-              title={text("artifact.show_answers.title")}
-              description={text("artifact.show_answers.description")}
-              on={showAnswers}
-              onChange={setShowAnswers}
-            />
+            {quiz ? (
+              <Switch
+                title={text("create_manual.quiz.title")}
+                description={text("create_manual.quiz.description")}
+                {...quiz}
+              />
+            ) : (
+              <Switch
+                title={text("artifact.show_answers.title")}
+                description={text("artifact.show_answers.description")}
+                on={revealed}
+                onChange={setRevealed}
+              />
+            )}
           </div>
         )}
         <ol className="steps-list">
@@ -126,9 +142,13 @@ export function StepsEditor(props: {
                     <StepFields
                       step={step}
                       // One without an answer gives nothing away, and gets one here.
-                      asks={showAnswers || !step.answer}
-                      onDone={(next) => {
+                      asks={quiz?.on ?? (revealed || !step.answer)}
+                      atAnswer={asked === id}
+                      onDone={(next, byKey) => {
                         setEditing(null);
+                        setAsked(null);
+                        // On to the next question, with no mouse.
+                        if (asked === id && byKey) addField.current?.focus();
                         if (next.text !== step.text || next.answer !== step.answer) replace(index, next);
                       }}
                     />
@@ -199,9 +219,10 @@ export function StepsEditor(props: {
           }}
         >
           <input
+            ref={addField}
             className="field"
-            aria-label={text("artifact.edit.add")}
-            placeholder={text(full ? "artifact.edit.full" : "artifact.edit.add")}
+            aria-label={addLabel}
+            placeholder={full ? text("artifact.edit.full") : addLabel}
             maxLength={limits.text_max_length}
             disabled={full}
             value={draft}
@@ -217,42 +238,49 @@ export function StepsEditor(props: {
 }
 
 /** A step's words, changed in place: kept by Enter or by leaving them, left as they were by Escape. */
-function StepFields(props: { step: ArtifactStep; asks: boolean; onDone: (step: ArtifactStep) => void }) {
-  const { step, asks, onDone } = props;
+function StepFields(props: {
+  step: ArtifactStep;
+  asks: boolean;
+  /** Whether to start at the answer, as for a question just typed. */
+  atAnswer: boolean;
+  /** byKey: by Enter or Escape, not by leaving the fields. */
+  onDone: (step: ArtifactStep, byKey: boolean) => void;
+}) {
+  const { step, asks, atAnswer, onDone } = props;
   const [name, setName] = useState(step.text);
   const [answer, setAnswer] = useState(step.answer ?? "");
   // Escape and Enter take the fields away, which some browsers tell as leaving them.
   const done = useRef(false);
-  const finish = (next: ArtifactStep) => {
+  const finish = (next: ArtifactStep, byKey: boolean) => {
     if (done.current) return;
     done.current = true;
-    onDone(next);
+    onDone(next, byKey);
   };
-  const keep = () => {
+  const keep = (byKey: boolean) => {
     const next: ArtifactStep = { ...step, text: oneLine(name) || step.text };
     // A hidden answer stays as it is.
     if (asks) {
       delete next.answer;
       if (oneLine(answer)) next.answer = oneLine(answer);
     }
-    finish(next);
+    finish(next, byKey);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
-    if (event.key === "Enter") keep();
-    if (event.key === "Escape") finish(step);
+    if (event.key === "Enter") keep(true);
+    if (event.key === "Escape") finish(step, true);
   };
   return (
     <div
       className="steps-fields"
       onKeyDown={onKeyDown}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) keep();
+        if (!event.currentTarget.contains(event.relatedTarget)) keep(false);
       }}
     >
       <input
         className="field"
-        autoFocus
+        autoFocus={!atAnswer}
         aria-label={text("artifact.edit.name")}
         maxLength={limits.text_max_length}
         value={name}
@@ -261,6 +289,7 @@ function StepFields(props: { step: ArtifactStep; asks: boolean; onDone: (step: A
       {asks && (
         <input
           className="field"
+          autoFocus={atAnswer}
           aria-label={text("artifact.edit.answer")}
           placeholder={text("artifact.edit.answer_placeholder")}
           maxLength={limits.answer_max_length}

@@ -25,10 +25,7 @@
     "preview": "Play a sample of {voice}",
     "stop_preview": "Stop the sample of {voice}",
     "voice_sample": "Hi, I am your coach. Ready? Let's begin.",
-    "done": "Done",
-    "user": "User",
-    "delete_user": "Delete user {name}",
-    "delete_user_busy": "Deleting..."
+    "done": "Done"
   },
   "licenses": {
     "title": "Licenses",
@@ -52,6 +49,9 @@
     "create_manual": "Create by hand",
     "open": "Open {title}",
     "delete": "Delete {title}",
+    "ai_access": "AI can read",
+    "ai_access_of": "AI can read {title}",
+    "ai_access_description": "AI may look at these while it creates or remakes your other artifacts.",
     "empty_title": "Nothing here yet"
   },
   "artifact": {
@@ -74,13 +74,14 @@
       },
       "random": {
         "title": "Random",
-        "description": "Each step picked by chance; one can repeat"
+        "description": "Each step picked by chance, until you finish"
       },
       "repeat": {
         "title": "Repeat",
         "description": "Start again after the last step, until you finish"
       }
     },
+    "repeat_implied": "Always on with Random, which has no last step",
     "total_reps": "total reps",
     "planned": "planned",
     "rounds": "rounds",
@@ -106,6 +107,7 @@
       "less": "Less of {step}",
       "more": "More of {step}",
       "add": "Add a step",
+      "add_question": "Add a question",
       "add_now": "Add",
       "full": "No more steps fit"
     },
@@ -114,6 +116,11 @@
     "title": {
       "label": "Title",
       "edit": "Edit the title"
+    },
+    "description": {
+      "label": "Description",
+      "edit": "Edit the description",
+      "add": "Add a description"
     },
     "ai_access": {
       "label": "AI access",
@@ -232,6 +239,10 @@
     "name": "Title",
     "name_placeholder": "Morning yoga",
     "steps": "Steps",
+    "quiz": {
+      "title": "Quiz",
+      "description": "Each question has an answer, which the coach checks and says"
+    },
     "hint": "Add the steps in order. Count or Time gives each step an amount. Shuffle, random and repeat are set on the next page.",
     "submit": "Create",
     "failed": "The artifact was not created: {reason}"
@@ -344,6 +355,8 @@
     "font": "Font",
     "font_sizes": "Font sizes, px",
     "shape": "Corners and button padding, px",
+    "lines": "Lines and selected text",
+    "lines_hint": "border: one color for every line, such as component_100. selection: a hex color behind selected text. Empty for the usual ones.",
     "action_card": "Action card",
     "shared": "Shared by all themes",
     "alphas": "Opacities, %",
@@ -386,12 +399,13 @@
   "session_done": {
     "title": "Nice work!",
     "saving": "Adding it to your Session Log.",
-    "logged": "Added to your Session Log.",
+    "logged": "Added to your {log}.",
+    "log": "Session Log",
     "not_logged": "It could not be added to your Session Log.",
     "step": "step done",
     "steps": "steps done",
     "active_time": "active time",
-    "to_log": "Session Log",
+    "again": "Do again",
     "close": "Close"
   },
   "ai_request": {

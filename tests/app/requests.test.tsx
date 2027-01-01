@@ -325,6 +325,35 @@ describe("editing the title and AI access", () => {
     expect(service.called("PUT", "/artifacts/7")).toHaveLength(1);
   });
 
+  it("changes the description in place, takes it away, and adds one again", async () => {
+    await openPage();
+    render(<LiveApp />);
+    const stored = () => service.artifacts["1"][0].document.description;
+    const before = stored();
+    const write = (value: string, key: string) => {
+      const field = screen.getByLabelText(text("artifact.description.label"));
+      fireEvent.change(field, { target: { value } });
+      fireEvent.keyDown(field, { key });
+    };
+    const edit = text("artifact.description.edit");
+    fireEvent.click(await screen.findByRole("button", { name: edit }));
+    write("Dropped", "Escape");
+    expect(screen.getByText(before)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: edit }));
+    write("  Slow \n and calm ", "Enter");
+    expect(screen.getByText("Slow and calm")).toBeTruthy();
+    await waitFor(() => expect(stored()).toBe("Slow and calm"), { timeout: 3000 });
+    expect(service.artifacts["1"][0].document.title).toBe("Yoga");
+
+    fireEvent.click(screen.getByRole("button", { name: edit }));
+    write("", "Enter");
+    fireEvent.click(screen.getByRole("button", { name: text("artifact.description.add") }));
+    write("New", "Enter");
+    expect(screen.getByText("New")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: text("artifact.to_list") }));
+    await waitFor(() => expect(stored()).toBe("New"));
+  });
+
   it("turns AI access off with its own call, and leaves the content alone", async () => {
     const live = await openPage();
     live.actions.setAiAccess("7", false);
@@ -332,6 +361,23 @@ describe("editing the title and AI access", () => {
     await waitFor(() => expect(service.artifacts["1"][0].document.ai_can_read).toBe(false));
     expect(service.called("PUT", "/artifacts/7/ai-access")[0].body).toEqual({ ai_can_read: false });
     expect(service.called("PUT", "/artifacts/7")).toHaveLength(0);
+  });
+
+  it("turns it in the list too, and back when it was not saved", async () => {
+    await openPage("#/artifacts");
+    render(<LiveApp />);
+    const ofYoga = () => screen.getByRole("switch", { name: text("artifact_list.ai_access_of", { title: "Yoga" }) });
+    await screen.findByRole("button", { name: text("artifact_list.open", { title: "Yoga" }) });
+    expect(ofYoga().getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(ofYoga());
+    expect(ofYoga().getAttribute("aria-checked")).toBe("false");
+    await waitFor(() => expect(service.artifacts["1"][0].document.ai_can_read).toBe(false));
+    expect(service.artifacts["1"][1].document.ai_can_read).toBe(true);
+    expect(location.hash).toBe("#/artifacts");
+    service.override = ({ method }) => (method === "PUT" ? "unreachable" : undefined);
+    fireEvent.click(ofYoga());
+    expect(ofYoga().getAttribute("aria-checked")).toBe("true");
+    await waitFor(() => expect(ofYoga().getAttribute("aria-checked")).toBe("false"));
   });
 
   it("saves it together with an edit that was waiting, also when the page closes", async () => {
@@ -369,8 +415,9 @@ describe("editing the title and AI access", () => {
 });
 
 describe("creating by hand", () => {
-  const addStep = (words: string) => {
-    fireEvent.change(screen.getByLabelText(text("artifact.edit.add")), { target: { value: words } });
+  const quizSwitch = () => screen.getByRole("switch", { name: new RegExp(text("create_manual.quiz.title")) });
+  const addStep = (words: string, label = text("artifact.edit.add")) => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value: words } });
     fireEvent.click(screen.getByRole("button", { name: text("artifact.edit.add_now") }));
   };
 
@@ -382,12 +429,8 @@ describe("creating by hand", () => {
     fireEvent.change(screen.getByLabelText(text("create_manual.name")), { target: { value: " Drill " } });
     expect(submit().disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: text("artifact.measure.timed") }));
-    addStep("Two plus two?");
+    addStep("Squats");
     addStep("Rest");
-    fireEvent.click(screen.getByRole("button", { name: text("artifact.edit.rename", { step: "Two plus two?" }) }));
-    const answer = screen.getByLabelText(text("artifact.edit.answer"));
-    fireEvent.change(answer, { target: { value: "4" } });
-    fireEvent.keyDown(answer, { key: "Enter" });
     fireEvent.click(submit());
     expect(await screen.findByRole("heading", { name: "Drill" })).toBeTruthy();
     const { seconds } = config["content/artifact_editing.json"].defaults;
@@ -395,11 +438,65 @@ describe("creating by hand", () => {
       title: "Drill",
       step_kind: "timed",
       steps: [
-        { text: "Two plus two?", answer: "4", seconds },
+        { text: "Squats", seconds },
         { text: "Rest", seconds },
       ],
     });
     expect(location.hash).toBe("#/artifacts/30");
+  });
+
+  it("takes a quiz with no mouse from its first question, and sends the answers", async () => {
+    await openPage("#/create/by-hand");
+    render(<LiveApp />);
+    const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+    const add = text("artifact.edit.add_question");
+    const answer = text("artifact.edit.answer");
+    fireEvent.click(quizSwitch());
+    const quiz = [
+      { text: "Two plus two?", answer: "4" },
+      { text: "Three plus three?", answer: "6" },
+    ];
+    for (const question of quiz) {
+      fireEvent.change(field(add), { target: { value: question.text } });
+      fireEvent.submit(field(add).form!);
+      expect(document.activeElement).toBe(field(answer));
+      fireEvent.change(field(answer), { target: { value: question.answer } });
+      fireEvent.keyDown(field(answer), { key: "Enter" });
+      expect(document.activeElement).toBe(field(add));
+      expect(screen.getByText(text("artifact.answer", { answer: question.answer }))).toBeTruthy();
+    }
+    fireEvent.change(field(text("create_manual.name")), { target: { value: "Sums" } });
+    fireEvent.click(screen.getByRole("button", { name: text("create_manual.submit") }));
+    await waitFor(() => expect(service.called("POST", "/artifacts")).toHaveLength(1));
+    expect(service.called("POST", "/artifacts")[0].body).toMatchObject({ steps: quiz });
+  });
+
+  it("asks for no answers when it is no quiz, sends none, and has them again when it is one after all", async () => {
+    const live = await openPage("#/create/by-hand");
+    live.actions.editManual({ title: "Sums", quiz: true, steps: [{ text: "One plus one?", answer: "2" }] });
+    live.actions.editManual({ quiz: false });
+    expect(live.getState().manual.steps[0].answer).toBe("2");
+    live.actions.submitManual();
+    await waitFor(() => expect(service.called("POST", "/artifacts")).toHaveLength(1));
+    expect(service.called("POST", "/artifacts")[0].body).toMatchObject({ steps: [{ text: "One plus one?" }] });
+    expect(JSON.stringify(service.called("POST", "/artifacts")[0].body)).not.toContain("answer");
+
+    history.replaceState(null, "", "#/create/by-hand");
+    render(<LiveApp />);
+    addStep("Squats");
+    fireEvent.click(screen.getByRole("button", { name: text("artifact.edit.rename", { step: "Squats" }) }));
+    expect(screen.queryByLabelText(text("artifact.edit.answer"))).toBeNull();
+  });
+
+  it("leaves the focus where the user puts it when they leave an answer", async () => {
+    await openPage("#/create/by-hand");
+    render(<LiveApp />);
+    fireEvent.click(quizSwitch());
+    addStep("Two plus two?", text("artifact.edit.add_question"));
+    const title = screen.getByLabelText(text("create_manual.name"));
+    act(() => title.focus());
+    expect(screen.queryByLabelText(text("artifact.edit.answer"))).toBeNull();
+    expect(document.activeElement).toBe(title);
   });
 
   it("keeps what was written when it was not created, and for the next visit", async () => {
@@ -502,8 +599,7 @@ describe("deleting the user", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Anna" }));
     await screen.findByText("Yoga");
     fireEvent.click(screen.getByRole("button", { name: text("header.open_menu") }));
-    fireEvent.click(screen.getByRole("button", { name: menuItem("settings") }));
-    fireEvent.click(await screen.findByRole("button", { name: text("settings.delete_user", { name: "Anna" }) }));
+    fireEvent.click(screen.getByRole("button", { name: menuItem("delete_user") }));
     expect(screen.getByText(text("delete_dialog.user_message", { name: "Anna" }))).toBeTruthy();
     expect(service.called("DELETE", "/users/me")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: text("common.delete") }));

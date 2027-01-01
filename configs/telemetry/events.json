@@ -30,11 +30,11 @@
         },
         "random": {
           "type": "boolean",
-          "description": "Playlist setting: pick each next step at random."
+          "description": "Playlist setting: pick each next step at random, with no end."
         },
         "repeat": {
           "type": "boolean",
-          "description": "Playlist setting: start again after the last step."
+          "description": "Playlist setting: start again after the last step. Changes nothing while random is on."
         },
         "remake_task_id": {
           "type": "string",
@@ -102,11 +102,11 @@
         },
         "random": {
           "type": "boolean",
-          "description": "Playlist setting: pick each next step at random."
+          "description": "Playlist setting: pick each next step at random, with no end."
         },
         "repeat": {
           "type": "boolean",
-          "description": "Playlist setting: start again after the last step."
+          "description": "Playlist setting: start again after the last step. Changes nothing while random is on."
         },
         "artifact_title": {
           "type": "string",
@@ -214,7 +214,7 @@
       }
     },
     "settings": {
-      "description": "Theme picker and coach voice picker.",
+      "description": "Theme picker and coach voice picker, as a window over another screen. A wide app has them in a panel next to every screen instead, which is no screen of its own.",
       "fields": {
         "theme": {
           "type": "string",
@@ -320,14 +320,19 @@
     },
     {
       "name": "voice_previewed",
-      "description": "The user played a sample of a coach voice. state_before holds the voice in use, event_data the one previewed.",
+      "description": "The user played a sample of a coach voice. The sample can be played from the settings screen, or from the settings panel next to any screen.",
       "requires_user": true,
       "state_before": {
-        "screens": ["settings"],
-        "required": ["voice_id"]
+        "screens": "any",
+        "required": []
       },
       "state_after": null,
       "fields": {
+        "current_voice_id": {
+          "type": "string",
+          "description": "The coach voice in use, from the voice catalog.",
+          "required": false
+        },
         "voice_id": {
           "type": "string",
           "description": "A coach voice's id from the voice catalog.",
@@ -388,15 +393,15 @@
     },
     {
       "name": "player_started",
-      "description": "The user started the coach player on an artifact. state_after holds the playlist settings it starts with, which differ from those of state_before while a change to them is being saved.",
+      "description": "The user started the coach player on an artifact, from its page or again from the end of a session. state_after holds the playlist settings it starts with, which differ from those of the artifact's page while a change to them is being saved.",
       "requires_user": true,
       "state_before": {
-        "screens": ["artifact"],
-        "required": ["shuffle", "random", "repeat"]
+        "screens": ["artifact", "session_done"],
+        "required": []
       },
       "state_after": {
         "screens": ["player"],
-        "required": []
+        "required": ["shuffle", "random", "repeat"]
       },
       "fields": {
         "artifact_id": {

@@ -59,7 +59,7 @@
     width: 440px;
     max-height: calc(100% - 64px);
     padding: 0;
-    border: 1px solid var(--theme-component-12);
+    border: 1px solid var(--theme-border, var(--theme-component-12));
     border-radius: var(--theme-panel-radius);
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
     scale: 0.96;

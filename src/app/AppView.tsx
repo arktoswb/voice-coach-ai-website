@@ -2,7 +2,7 @@
 // frame: the browser window live, a recorded device's size in replay. The layout
 // follows the frame's width (see src/styles/app.css).
 
-import type { JSX } from "react";
+import { useRef, type JSX } from "react";
 import { ArtifactListScreen } from "../screens/ArtifactListScreen";
 import { ArtifactScreen } from "../screens/ArtifactScreen";
 import { CreateManualScreen } from "../screens/CreateManualScreen";
@@ -16,10 +16,12 @@ import { PlaceholderScreen } from "../screens/PlaceholderScreen";
 import { PlayerScreen } from "../screens/PlayerScreen";
 import { SessionDoneScreen } from "../screens/SessionDoneScreen";
 import { SessionLogScreen } from "../screens/SessionLogScreen";
-import { SettingsWindow } from "../screens/SettingsWindow";
+import { SettingsPanel, SettingsWindow } from "../screens/SettingsWindow";
 import { Header } from "../shell/Header";
 import { Toast } from "../shell/Toast";
 import { UserMenu } from "../shell/UserMenu";
+import { useIsWide } from "../shell/useIsWide";
+import { config } from "../core/config";
 import { themeClass } from "../theme/themeCss";
 import { themeById } from "../theme/themes";
 import { useApp } from "./AppContext";
@@ -44,22 +46,27 @@ const SCREENS: Record<string, (props: { screen: ScreenState }) => JSX.Element> =
 
 export function AppView() {
   const { state, mode } = useApp();
+  const frame = useRef<HTMLDivElement>(null);
+  const hasPanel = useIsWide(frame, config["system/shell.json"].settings_panel_min_width);
   // A screen over another, such as settings, keeps the one it was opened from under it.
   const base = baseScreen(state);
   const Screen = Object.hasOwn(SCREENS, base.screen) ? SCREENS[base.screen] : PlaceholderScreen;
   return (
-    <div className="app-frame">
+    <div ref={frame} className="app-frame">
       <div className={`app ${themeClass(themeById(state.themeId))}`} inert={mode === "replay"}>
-        <Header />
-        <main className="screen" key={base.screen}>
-          <div className="screen-content">
-            <Screen screen={base} />
-          </div>
-        </main>
+        {!hasPanel && <Header />}
+        <div className={`app-body${hasPanel ? " app-body--panel" : ""}`}>
+          {hasPanel && <SettingsPanel />}
+          <main className="screen" key={base.screen}>
+            <div className="screen-content">
+              <Screen screen={base} />
+            </div>
+          </main>
+        </div>
         <SettingsWindow />
         <FeedbackWindow kind="feature_request" />
         <FeedbackWindow kind="contact_message" />
-        <UserMenu />
+        <UserMenu hasPanel={hasPanel} />
         <LicensesWindow />
         <LogEntryWindow />
         <DeleteDialog />

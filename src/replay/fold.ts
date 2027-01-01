@@ -138,9 +138,10 @@ export function applyRecord(
   if (record.event === "remake_shown" && artifactId !== null)
     next = reduce(next, { type: "remake", artifactId, remake: null });
 
-  // The switch on the open artifact's page. Its screen has the new value only with the next event.
-  if (record.event === "artifact_ai_access_changed" && typeof data.ai_can_read === "boolean") {
+  // The switch in the list and on the open artifact's page. That screen has the new value only with the next event.
+  if (record.event === "artifact_ai_access_changed" && artifactId !== null && typeof data.ai_can_read === "boolean") {
     const { ai_can_read } = data;
+    next = reduce(next, { type: "ai_access", aiAccess: new Map(next.aiAccess).set(artifactId, ai_can_read) });
     const changed = <S extends ScreenState | null>(screen: S): S =>
       screen?.screen === "artifact" && String(screen.artifact_id) === artifactId ? { ...screen, ai_can_read } : screen;
     const { screen, previousScreen } = next;
@@ -207,9 +208,29 @@ export function applyRecord(
   return next;
 }
 
+/**
+ * Whether AI could read each artifact when the session began, where its events tell: the
+ * opposite of its first change, which is sent for a new value only, else what its page
+ * recorded.
+ */
+function firstAiAccess(records: EventRecord[]): ReadonlyMap<string, boolean> {
+  const access = new Map<string, boolean>();
+  const learn = (id: unknown, canRead: unknown) => {
+    if (id !== undefined && id !== null && typeof canRead === "boolean" && !access.has(String(id)))
+      access.set(String(id), canRead);
+  };
+  for (const { event, event_data: data } of records)
+    if (event === "artifact_ai_access_changed" && typeof data?.ai_can_read === "boolean")
+      learn(data.artifact_id, !data.ai_can_read);
+  for (const { state_before, state_after } of records)
+    for (const screen of [state_before, state_after]) learn(screen?.artifact_id, screen?.ai_can_read);
+  return access;
+}
+
 /** The state before the first record: in the session's first user's settings. */
 export function startOf(records: EventRecord[], initial: AppState, settings: SettingsByUser = {}): AppState {
-  return withSettings(initial, usersOf(records)[0], settings);
+  const first = reduce(initial, { type: "ai_access", aiAccess: firstAiAccess(records) });
+  return withSettings(first, usersOf(records)[0], settings);
 }
 
 /**

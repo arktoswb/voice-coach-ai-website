@@ -43,7 +43,10 @@ export function themeVariables(theme: Theme, themes: ThemesConfig, fonts: FontsC
 
   vars["--theme-error"] = themes.error.color;
   vars["--theme-error-bg"] = withAlpha(themes.error.color, themes.error.bg_alpha);
-  vars["--theme-error-border"] = withAlpha(themes.error.color, themes.error.border_alpha);
+  // A theme with its own line color has full lines, around an error too.
+  vars["--theme-error-border"] = theme.border
+    ? themes.error.color
+    : withAlpha(themes.error.color, themes.error.border_alpha);
 
   vars["--theme-font"] = fonts.fonts[theme.font].stack;
   vars["--theme-font-size-small"] = `${theme.font_sizes.small}px`;
@@ -54,6 +57,12 @@ export function themeVariables(theme: Theme, themes: ThemesConfig, fonts: FontsC
   vars["--theme-control-radius"] = `${shape.control_radius}px`;
   vars["--theme-panel-radius"] = `${shape.panel_radius}px`;
   vars["--theme-control-padding"] = `${shape.control_padding_y}px ${shape.control_padding_x}px`;
+
+  vars["--theme-round-radius"] = `${shape.round_radius_percent}%`;
+
+  // "initial" leaves a variable unset, so a stylesheet's fallback applies, also inside an element of a theme that sets it.
+  vars["--theme-border"] = theme.border ? resolveColor(theme, theme.border) : "initial";
+  vars["--theme-selection"] = theme.selection ?? "initial";
 
   const card = theme.action_card;
   vars["--theme-action-card-radius"] = `${card.radius}px`;

@@ -7,7 +7,7 @@
   gap: 12px;
   height: 64px;
   padding: 0 16px;
-  border-bottom: 1px solid var(--theme-component-10);
+  border-bottom: 1px solid var(--theme-border, var(--theme-component-10));
 }
 
 .header-title {

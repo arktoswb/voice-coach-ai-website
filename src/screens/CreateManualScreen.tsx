@@ -9,7 +9,7 @@ import { StepsEditor } from "./StepsEditor";
 /** Writes a new artifact by hand, without AI: its title and steps. The rest is set on its page, which opens next. */
 export function CreateManualScreen() {
   const { state, actions } = useApp();
-  const { title, steps, step_kind, saving, error } = state.manual;
+  const { title, quiz, steps, step_kind, saving, error } = state.manual;
   return (
     <div className="screen-body coach-page">
       <div className="screen-head">
@@ -32,12 +32,11 @@ export function CreateManualScreen() {
           onChange={(event) => actions.editManual({ title: event.target.value })}
         />
         <h3 className="artifact-label">{text("create_manual.steps")}</h3>
-        {/* The user writes the answers here, so they show. */}
         <StepsEditor
           steps={steps}
           kind={step_kind}
           minSteps={0}
-          answersShown
+          quiz={{ on: quiz, onChange: (on) => actions.editManual({ quiz: on }) }}
           onChange={(change) => actions.editManual(change)}
         >
           <p className="artifact-how">{text("create_manual.hint")}</p>

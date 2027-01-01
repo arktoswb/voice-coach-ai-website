@@ -6,12 +6,13 @@ import { useData } from "../data/data";
 import { artifactById, type Artifact } from "../data/shapes";
 import { kindOf } from "../data/steps";
 import { wordFor } from "../player/commands";
+import { isEndless } from "../player/playlist";
 import { Button, IconButton } from "../shell/Button";
 import { BackIcon } from "../shell/icons";
 import { AiRequestBox } from "./AiRequestBox";
-import { ArtifactTitle } from "./ArtifactTitle";
 import { FlowSteps, Footer, Summary, Switch } from "./CoachParts";
 import { DataStatus } from "./DataStatus";
+import { ArtifactDescription, ArtifactTitle } from "./EditInPlace";
 import { PlaceholderScreen } from "./PlaceholderScreen";
 import { StepsEditor } from "./StepsEditor";
 
@@ -34,17 +35,17 @@ function howOf(steps: Steps): string {
 }
 
 /** One round in numbers, and how many there are. */
-function numbersOf(steps: Steps, repeat: boolean): [string, string][] {
+function numbersOf(steps: Steps, endless: boolean): [string, string][] {
   const sum = (of: "seconds" | "reps") => steps.reduce((total, step) => total + (step[of] ?? 0), 0);
   const [seconds, reps] = [sum("seconds"), sum("reps")];
   const items: [string, string][] = [[String(steps.length), text("artifact.steps").toLowerCase()]];
   if (seconds > 0) items.push([clock(seconds), text("artifact.planned")]);
   if (reps > 0) items.push([String(reps), text("artifact.total_reps")]);
-  items.push(repeat ? [text("artifact.endless"), text("artifact.rounds")] : ["1", text("artifact.round")]);
+  items.push(endless ? [text("artifact.endless"), text("artifact.rounds")] : ["1", text("artifact.round")]);
   return items;
 }
 
-/** One open artifact, ready to play: its title and steps to edit, by hand or by asking AI, how they are played, whether AI can read it, and the start. */
+/** One open artifact, ready to play: its title, description and steps to edit, by hand or by asking AI, how they are played, whether AI can read it, and the start. */
 export function ArtifactScreen({ screen }: { screen: ScreenState }) {
   const { mode, state, actions } = useApp();
   const artifacts = useData("artifacts");
@@ -92,12 +93,17 @@ export function ArtifactScreen({ screen }: { screen: ScreenState }) {
         <IconButton label={text("artifact.to_list")} onClick={toList}>
           <BackIcon />
         </IconButton>
-        <ArtifactTitle key={id} title={title} disabled={locked} onChange={(next) => actions.changeTitle(id, next)} />
+        <ArtifactTitle key={id} value={title} disabled={locked} onChange={(next) => actions.changeTitle(id, next)} />
       </div>
       {mode === "replay" && changedSince(screen, artifact) && (
         <p className="card-text card-text--dim">{text("replay.artifact_changed")}</p>
       )}
-      {description && <p className="card-text">{description}</p>}
+      <ArtifactDescription
+        key={`description-${id}`}
+        value={description}
+        disabled={locked}
+        onChange={(next) => actions.changeDescription(id, next)}
+      />
       <AiRequestBox
         key={`remake-${id}`}
         id="remake-prompt"
@@ -121,15 +127,20 @@ export function ArtifactScreen({ screen }: { screen: ScreenState }) {
         </StepsEditor>
         <h3 className="artifact-label">{text("artifact.playback")}</h3>
         <div className="switches">
-          {PLAYLIST.map((setting) => (
-            <Switch
-              key={setting}
-              title={text(`artifact.settings.${setting}.title`)}
-              description={text(`artifact.settings.${setting}.description`)}
-              on={isOn(setting)}
-              onChange={(on) => actions.changePlaylist({ [setting]: on })}
-            />
-          ))}
+          {PLAYLIST.map((setting) => {
+            // Random has no end, whatever repeat is set to.
+            const implied = setting === "repeat" && isOn("random");
+            return (
+              <Switch
+                key={setting}
+                title={text(`artifact.settings.${setting}.title`)}
+                description={text(implied ? "artifact.repeat_implied" : `artifact.settings.${setting}.description`)}
+                on={implied || isOn(setting)}
+                disabled={implied}
+                onChange={(on) => actions.changePlaylist({ [setting]: on })}
+              />
+            );
+          })}
         </div>
       </fieldset>
       <h3 className="artifact-label">{text("artifact.ai_access.label")}</h3>
@@ -141,7 +152,7 @@ export function ArtifactScreen({ screen }: { screen: ScreenState }) {
           onChange={(on) => actions.setAiAccess(id, on)}
         />
       </div>
-      <Summary items={numbersOf(steps, isOn("repeat"))} />
+      <Summary items={numbersOf(steps, isEndless({ random: isOn("random"), repeat: isOn("repeat") }))} />
       <Footer>
         <Button onClick={() => actions.startPlayer(id)}>{text("artifact.start")}</Button>
       </Footer>

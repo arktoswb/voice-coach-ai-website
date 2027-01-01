@@ -8,6 +8,7 @@
 // need in dataNeeded.
 
 import { z } from "zod";
+import { config } from "../core/config";
 import { CONTENT_KINDS, PassedDataSchema, USER_KINDS, type DataKind, type PassedData } from "../data/shapes";
 import { parseRecords, recordTime, type EventRecord } from "./records";
 import { userIdOf, usersNeedingSettings } from "./settings";
@@ -68,11 +69,16 @@ export function dataNeeded(records: EventRecord[]): DataNeeds {
         .filter((id): id is string => id !== null),
     ),
   ];
+  // The settings panel, next to every screen of an app this wide, lists the voices to a logged-in user.
+  const { settings_panel_min_width } = config["system/shell.json"];
+  const hasPanel = records.some(
+    (record) => userIdOf(record) !== null && Number(record.client_system?.screen_width) >= settings_panel_min_width,
+  );
   return {
     users: usersNeedingSettings(records),
     artifacts: usersShown("artifacts"),
     session_log: usersShown("session_log"),
-    content: CONTENT_KINDS.filter((kind) => showing(kind).length > 0),
+    content: CONTENT_KINDS.filter((kind) => showing(kind).length > 0 || (kind === "voices" && hasPanel)),
   };
 }
 

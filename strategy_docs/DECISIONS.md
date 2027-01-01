@@ -14,15 +14,16 @@ The website is a single page app that Vite builds into static files.
 
 `configs/content/themes.json` holds the mobile app's slots and values. `src/theme/themeCss.ts` writes one `.theme-<id>` class per theme into a style tag before the first render: a variable per slot, and one per opacity the config lists, such as `--theme-text-60`. Variable names match the mobile app's.
 
-- One class per theme lets any element preview any theme by wearing its class, which is how the theme picker's rows show their own colors with no inline painting.
+- One class per theme lets any element preview any theme by wearing its class, which is how the theme picker's rows show their own colors and font with no inline painting. The rows' borders are the current theme's, so the list looks like part of the page.
 - Opacities are listed, not computed in CSS with `color-mix()`, so the values are the mobile app's exactly and a test can check them.
+- Cyan's colors are those of an iTerm profile, turned from the profile's calibrated RGB into sRGB. It looks like that terminal too: Monaco, no round corners, every line at full strength (`border`), and the terminal's color behind selected text (`selection`). Small text is still dimmed, as in the other themes: dimming none was tried and dropped. Themes without `border` and `selection` get them as `initial`, so each rule's own fallback applies.
 - The theme class is on the app, not the page, so the replay and themes tools keep their own neutral look around an app in a theme.
 - `shape` in each theme is the website's own, not the mobile app's: the corners of controls and panels, and the space inside buttons. Components had drifted to five corner sizes and seven font sizes in all; now all use the theme's three font sizes and two corners, apart from action cards, which have their own shape. A page uses as few of the sizes as it can, with weight and dimmed text before another size.
 - A theme is variables only, the card frame included (`--theme-action-card-frame-on`), so swapping the stylesheet redraws every element: the themes tool shows an edit at once by replacing it.
 
-## Fonts: Chakra Petch only
+## Fonts: only Chakra Petch is bundled
 
-The Cyberpunk theme uses Chakra Petch, bundled with its OFL notice. The other four themes use the system font, where the mobile app uses Poppins: the project bundles only the fonts it lists notices for. Adding Poppins (also OFL) is a file in `public/fonts/`, an entry in `configs/content/fonts.json` and a font name in each theme.
+The Cyberpunk theme uses Chakra Petch, bundled with its OFL notice. Cyan names Monaco, which comes with macOS and is not ours to bundle; elsewhere its stack falls to the system's own monospace font. The other three themes use the system font, where the mobile app uses Poppins: the project bundles only the fonts it lists notices for. Adding Poppins (also OFL) is a file in `public/fonts/`, an entry in `configs/content/fonts.json` and a font name in each theme.
 
 ## Layout: a desktop web app that also fits a phone
 
@@ -30,7 +31,12 @@ The website is for desktop browsers first. It fills the window: a top bar with t
 
 When the app is narrower than 720px, as in a narrow window or a phone's browser, it takes the mobile app's layout: the menu and every window as a full screen.
 
-- The layout follows the app's own width, through a CSS container, not the window's. Replay draws the app in a frame of the recorded device's size inside its own page, so a desktop session shows the desktop layout and a phone session the narrow one.
+An app at least `settings_panel_min_width` wide (`configs/system/shell.json`) shows the settings in a panel on the left of every screen, and the user menu has no Settings row. The menu button is at the top of the panel, and there is no header: it would hold only the app's name, which the login page and the browser's tab show. Below that width the panel would squeeze the page, so the menu has the row and Settings is a window. A URL of the window still opens it in a wide app.
+
+- The right side keeps as much room as the panel takes, so the page is in the middle of the window on every screen. Next to the artifact list, that room is a panel too: which artifacts AI can read, as switches with no names, each in line with its artifact. The panel is quieter than the page: its background, no frame, small text.
+- The settings panel is no screen in telemetry: `settings_changed` of the service says what was picked there. So a theme picked in it before login is not in a replay, and a replay of a wide session needs the list of voices.
+- A voice sample played next to the coach player pauses the session, as the Settings window does, so the coach and the sample never talk over each other. The next press of a player button ends the sample.
+- The layout follows the app's own width, through a CSS container, or `src/shell/useIsWide.ts` where a stylesheet cannot decide, not the window's. Replay draws the app in a frame of the recorded device's size inside its own page, so a desktop session shows the desktop layout and a phone session the narrow one.
 - Windows, dialogs and the toast are positioned inside the app, never against the window, for the same reason.
 
 ## Two modes: live and replay
@@ -74,7 +80,7 @@ Settings follow the rule this way, and are built already (`src/replay/settings.t
 - Otherwise the user's settings passed in. Otherwise the defaults.
 - A user's settings apply at their login, and a user whose settings are unknown shows in the defaults, never in those of a user before them on the same browser. Before anyone logs in, the session shows in its first user's settings, the ones the browser most likely kept. A change during the session applies from then on, and again at that user's next login.
 
-Lists follow it in `src/data/replay.ts`: a list recorded as empty shows empty whatever was added since, one recorded with rows never shows as empty, and an open artifact shows the playlist and AI permission recorded with it. The create box shows the example from `example_prompt_picked`, then the request from `create_requested`; text the user types is not recorded before it is sent. `create_finished` is not used, since it carries the time its request was sent: the move to the artifact, or the `client_error`, shows how it ended.
+Lists follow it in `src/data/replay.ts`: a list recorded as empty shows empty whatever was added since, one recorded with rows never shows as empty, and an open artifact shows the playlist and AI permission recorded with it. The AI permission in the list comes from the changes and artifact pages the session recorded, and is the passed-in one only where they say nothing. The create box shows the example from `example_prompt_picked`, then the request from `create_requested`; text the user types is not recorded before it is sent. `create_finished` is not used, since it carries the time its request was sent: the move to the artifact, or the `client_error`, shows how it ended.
 
 ### What the analytics dashboard needs to add
 
@@ -116,15 +122,16 @@ Analytics stores only the fields its views use (`stored` in its `configs/entitie
 
 - Create and remake share one box and one way of waiting (`src/screens/AiRequestBox.tsx`, `src/app/aiTask.ts`). The waiting state is pulsing text, not a spinner: it says that work goes on, without pretending to know how far it is.
 - A remake task is in the artifact's route (`remake_task_id`), as a create task is in the create page's, so a refresh goes on waiting for it. The browser's back button does too, but only for a remake that still runs: its history also holds those that ended, which the user was told of. Each artifact has its own request, so two can be remade at once.
-- While AI remakes an artifact, its title, steps and playback cannot be edited, on its page or in the player: the service drops a remake whose artifact changed meanwhile. Edits made before are saved first. It can still be played, with shuffle, random and repeat as they are.
+- While AI remakes an artifact, its title, description, steps and playback cannot be edited, on its page or in the player: the service drops a remake whose artifact changed meanwhile. Edits made before are saved first. It can still be played, with shuffle, random and repeat as they are.
 - The placeholder of the remake box types out the artifact's own suggestions in turn. It is only a hint: a user who wants one writes it. With reduced motion they change whole, and a replay shows the first, since which one showed is not recorded.
 - When a remake is done, the page shows it, or opens the new artifact when the request did not fit. A user who went elsewhere stays there and gets a toast. `remake_shown` records it, since `remake_finished` of the service carries the time of the request, not of its end. A request that failed is a `client_error` that names it, wherever the user was, so a replay shows it in its box when they come back to it.
-- Whether AI can read an artifact is saved by its own call, since the service keeps it apart from the content. It shares the queue of the artifact's other edits, so the two never overwrite each other's answer.
+- Whether AI can read an artifact is saved by its own call, since the service keeps it apart from the content. It shares the queue of the artifact's other edits, so the two never overwrite each other's answer. On a desktop a column right of the artifact list has it for all of them, to see and set at once; a narrow app has no room for it, and sets it on the artifact's page.
 - Creating by hand is a form with a Create button, unlike editing, which saves by itself: the service keeps no artifact without a title and steps. What was written stays until it is created or the user logs out. Playback is set on the artifact's page, which opens next.
+- The form has a Quiz switch, off at first: no step tells yet whether answers are wanted. On, each question added asks for its answer next, by keyboard alone. Turned off, it keeps the answers written so far but creates the artifact without them. An artifact's page needs no such switch, since its steps tell.
 - The forms are off unless whoever runs the website turns them on, with an environment value: this is free software that people run on their own computers, and a user of a copy could think that a message reaches its creator. It is an environment value, not a config value, so turning them on changes no file of the repo. Off, they have no menu rows and their URLs open the first page. A replay still shows a form that a session opened.
 - The forms are windows over the page, like Settings, so asking for something does not lose the user's place. Contact works without a login. A replay shows that a form was sent, or why it was not, but not what was being typed.
 - Text is typed: no field has a microphone button. Speech is for the player.
-- Deleting the user is in Settings, not in the user menu next to "Log out", and asks first, since it cannot be undone. Waiting telemetry is sent before the call. Events that could not be sent, unsaved edits and a running session are dropped after it, so nothing of the user is sent once they are gone. The website then does what it does at logout. It records no event of its own: the service's `user_deleted` ends the login in a replay, as `user_logged_out` does.
+- Deleting the user is the last row of the user menu, in red, and asks first, since it cannot be undone. Waiting telemetry is sent before the call. Events that could not be sent, unsaved edits and a running session are dropped after it, so nothing of the user is sent once they are gone. The website then does what it does at logout. It records no event of its own: the service's `user_deleted` ends the login in a replay, as `user_logged_out` does.
 
 ## Web tools
 
@@ -149,7 +156,7 @@ A phone or another computer that opens the dev server by the computer's LAN addr
 
 ## The coach player
 
-- A session goes through three pages: the artifact, where shuffle, random and repeat are set and Start is; the live coach; and the end, which says what was done and that it is in the Session Log, with a button to open it. "Finish" and the last step lead to the end page. The back button and any other way out skip it, and a toast says the session was logged.
+- A session goes through three pages: the artifact, where shuffle, random and repeat are set and Start is; the live coach; and the end, which says what was done and that it is in the Session Log, with a link to it, and has a button to do it again. A session done again takes the place of the end page in the browser's history, so the back button leads to the artifact. "Finish" and the last step lead to the end page. The back button and any other way out skip it, and a toast says the session was logged.
 - The end page is a screen of its own in telemetry, `session_done`, with the numbers it shows. A URL cannot open it, since they are not kept: it opens the artifact.
 - An artifact's steps are edited on its page, with no edit mode and no Save button. A change of steps, shuffle, random or repeat shows at once, is played by a session started right after, and goes back to what the service holds when the save fails.
 - Changes of steps are saved together after a short pause, or when the user leaves the page or starts the coach, since each save takes one of the changes the service can undo. A closing page sends all of them at once, in place of a save under way, which may end with the page. Browsers send only about 64 KB then, so for a longer artifact with a change not saved yet the browser asks before the page closes, and the change is saved meanwhile. A save replaces the steps as a whole, so an edit of steps in another tab at the same time is lost; other parts of the artifact are kept.
@@ -170,6 +177,7 @@ A phone or another computer that opens the dev server by the computer's LAN addr
 - The Session Log entry of a session is a text the user can change: the artifact, the playing time, and a line for each step with the time really spent on it, without pauses and the coach's line. A timed step cut short, by "next", "done" or the end of the session, says how much of its time was done. One left before its clock started is not listed.
 - "Next" skips the rest of a timed step, its answer included, and "done" finishes it early. In the other steps both finish it.
 - An artifact has no voice commands of its own: the service took them out of the artifact's format, so the player has only those in `player.json`.
+- Random has no end: steps drawn by chance have no last one, so it goes on until the user finishes. Repeat then shows as on and cannot be changed, but the artifact keeps the value the user gave it for when random is off.
 - Shuffle, random and repeat in the player are the artifact's own settings: a change plays at once and is saved to the artifact, as an edit that can be undone. The service replaces an artifact's whole content, so the save reads it first and changes only the playlist. A session started before the save is over starts with the change too. When the save fails, the user is told, and the change stays for the session.
 - Leaving the player in any way ends and saves the session, closing the page included. Settings over it only pause it. A URL cannot start a session, since the browser wants a click for sound: it opens the artifact.
 - A clock that stood still for long, as on a locked phone, pauses the session rather than count the time. The screen is kept on while a session runs, where the browser can.

@@ -51,14 +51,14 @@
   flex-direction: column;
   margin: 8px 16px 0;
   padding: 6px 0;
-  border: 1px solid var(--theme-component-12);
+  border: 1px solid var(--theme-border, var(--theme-component-12));
   border-radius: var(--theme-panel-radius);
   background: var(--theme-window);
 }
 
 .user-menu-user {
   padding: 8px 16px 10px;
-  border-bottom: 1px solid var(--theme-component-10);
+  border-bottom: 1px solid var(--theme-border, var(--theme-component-10));
   font-size: var(--theme-font-size-small);
   color: var(--theme-window-text);
   overflow-wrap: anywhere;
@@ -80,8 +80,15 @@
   background: var(--theme-component-08);
 }
 
-.user-menu-row-icon,
-.user-menu-row-chevron {
+.user-menu-row--danger {
+  color: var(--theme-error);
+}
+
+.user-menu-row:disabled {
+  opacity: 0.5;
+}
+
+.user-menu-row-icon {
   display: inline-flex;
   flex-shrink: 0;
 }
@@ -95,15 +102,6 @@
   flex: 1;
   margin-left: 12px;
   font-weight: 600;
-}
-
-.user-menu-row-chevron {
-  color: var(--theme-text-50);
-}
-
-.user-menu-row-chevron svg {
-  width: 16px;
-  height: 16px;
 }
 
 @container app (min-width: 720px) {

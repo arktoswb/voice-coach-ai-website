@@ -46,12 +46,21 @@ export const isBusy = ({ status }: AiRequest): boolean => status === "starting" 
 /** The artifact being written by hand. */
 export interface ManualDraft extends StepsChange {
   title: string;
+  /** Whether the steps are questions with answers. Answers written before it was turned off are kept, but not sent. */
+  quiz: boolean;
   saving: boolean;
   /** For the user, when it was not created. */
   error: string | null;
 }
 
-export const EMPTY_MANUAL: ManualDraft = { title: "", steps: [], step_kind: "unmeasured", saving: false, error: null };
+export const EMPTY_MANUAL: ManualDraft = {
+  title: "",
+  quiz: false,
+  steps: [],
+  step_kind: "unmeasured",
+  saving: false,
+  error: null,
+};
 
 /** The forms that send a text to the people behind the service, each by its screen's name. */
 export type FeedbackKind = "feature_request" | "contact_message";
@@ -115,6 +124,11 @@ export interface AppState {
   remakes: ReadonlyMap<string, AiRequest>;
   manual: ManualDraft;
   feedback: Record<FeedbackKind, FeedbackDraft>;
+  /**
+   * In replay, whether AI could read each artifact at this moment, by its id, where the
+   * events tell. Empty in the live app, where the artifact itself says it.
+   */
+  aiAccess: ReadonlyMap<string, boolean>;
   /** The user is being deleted. */
   deletingUser: boolean;
   logEntry: LogEntryDraft;
@@ -138,6 +152,7 @@ export type AppAction =
   | { type: "remake"; artifactId: string; remake: AiRequest | null }
   | { type: "manual"; manual: ManualDraft }
   | { type: "feedback"; kind: FeedbackKind; feedback: FeedbackDraft }
+  | { type: "ai_access"; aiAccess: ReadonlyMap<string, boolean> }
   | { type: "deleting_user"; deleting: boolean }
   /** Empties every box and form, so the next user finds nothing of this one's. */
   | { type: "forget_drafts" }
@@ -184,6 +199,7 @@ export function initialState(themeId: string): AppState {
     voiceId: null,
     userId: null,
     userName: null,
+    aiAccess: new Map(),
     deletingUser: false,
     player: EMPTY_PLAYER,
     toast: null,
@@ -230,6 +246,8 @@ export function reduce(state: AppState, action: AppAction): AppState {
       return { ...state, manual: action.manual };
     case "feedback":
       return { ...state, feedback: { ...state.feedback, [action.kind]: action.feedback } };
+    case "ai_access":
+      return { ...state, aiAccess: action.aiAccess };
     case "deleting_user":
       return { ...state, deletingUser: action.deleting };
     case "forget_drafts":

@@ -202,6 +202,28 @@ describe("replay of a remake, the AI switch and the forms", () => {
     expect(state.screen.ai_can_read).toBe(false);
   });
 
+  it("shows the AI access in the list as it was at each moment, not as it is now", () => {
+    const list = { screen: "artifact_list", artifact_count: 2 };
+    const states = played(
+      record("screen_viewed", { state_before: list, state_after: list }),
+      record("artifact_ai_access_changed", { event_data: { artifact_id: 7, ai_can_read: false } }),
+      record("artifact_ai_access_changed", { event_data: { artifact_id: 7, ai_can_read: true } }),
+      record("screen_viewed", { state_before: list, state_after: page({ artifact_id: "5", ai_can_read: false }) }),
+      record("screen_viewed", { state_before: page({ artifact_id: "5", ai_can_read: false }), state_after: list }),
+    );
+    const shown = states.map((state) => {
+      const artifacts = replayData(passed, { ...state, userId: "1" }).get("artifacts");
+      return artifacts.status === "ready" && artifacts.value.map(({ document }) => document.ai_can_read);
+    });
+    expect(shown).toEqual([
+      [true, false],
+      [false, false],
+      [true, false],
+      [true, false],
+      [true, false],
+    ]);
+  });
+
   describe.each(["create_manual", "feature_request", "contact_message"] as const)("an error of the %s form", (form) => {
     const at = { screen: form };
     const errorOf = (state: AppState) => (form === "create_manual" ? state.manual : state.feedback[form]).error;

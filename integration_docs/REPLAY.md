@@ -118,7 +118,7 @@ A bare list of records is also an input, with no data.
 - `content`: data that is the same for every user, by name. `replay_needs` lists the names.
   - `login_users`: the users the login screen lists, as `users` in `GET /users`.
   - `example_prompts`: as `prompts` in `GET /content/example-prompts`.
-  - `voices`: the whole answer of `GET /content/voices`.
+  - `voices`: the whole answer of `GET /content/voices`. Needed for most desktop sessions: a wide app shows the settings next to every screen.
 
 ## Where the data comes from
 

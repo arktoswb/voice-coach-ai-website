@@ -67,6 +67,7 @@ const WebToolsSchema = z.object({
 const ShellSchema = z.object({
   description: z.string(),
   overlay_transition_ms: z.number().int().nonnegative(),
+  settings_panel_min_width: z.number().int().positive(),
   toast_ms: z.number().int().positive(),
   error_toast_ms: z.number().int().positive(),
   theme_storage_key: z.string(),
@@ -171,10 +172,13 @@ const ThemesSchema = z
           }),
           shape: z.object({
             control_radius: z.number().nonnegative(),
+            round_radius_percent: z.number().min(0).max(50),
             panel_radius: z.number().nonnegative(),
             control_padding_y: z.number().nonnegative(),
             control_padding_x: z.number().nonnegative(),
           }),
+          border: ColorRef.optional(),
+          selection: hexColor.optional(),
           action_card: z.object({
             radius: z.number().nonnegative(),
             tile_radius: z.number().nonnegative(),
@@ -211,7 +215,16 @@ const UserMenuSchema = z.object({
   description: z.string(),
   items: z.array(
     z.object({
-      id: z.enum(["artifacts", "session_log", "settings", "feature_request", "contact_message", "licenses", "logout"]),
+      id: z.enum([
+        "artifacts",
+        "session_log",
+        "settings",
+        "feature_request",
+        "contact_message",
+        "licenses",
+        "logout",
+        "delete_user",
+      ]),
       label: z.string(),
       requires_login: z.boolean(),
     }),
@@ -291,6 +304,7 @@ const ArtifactEditingSchema = z.object({
   limits: z.object({
     max_steps: z.number().int().positive(),
     title_max_length: z.number().int().positive(),
+    description_max_length: z.number().int().positive(),
     text_max_length: z.number().int().positive(),
     answer_max_length: z.number().int().positive(),
     max_seconds: z.number().int().positive(),

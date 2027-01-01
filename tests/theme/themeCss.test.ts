@@ -23,6 +23,16 @@ describe("theme variables", () => {
     });
   }
 
+  it("leaves the line and selection colors unset in a theme without them", () => {
+    const theme = { ...themes.themes[0], border: undefined, selection: undefined };
+    const plain = themeVariables(theme, themes, fonts);
+    expect([plain["--theme-border"], plain["--theme-selection"]]).toEqual(["initial", "initial"]);
+    const { bg } = theme.colors;
+    const own = themeVariables({ ...theme, border: "component_100", selection: bg }, themes, fonts);
+    expect(own["--theme-border"]).toBe(resolveColor(theme, "component_100"));
+    expect(own["--theme-selection"]).toBe(bg);
+  });
+
   it("turns a slot at an opacity into rgba", () => {
     const theme = themes.themes[0];
     const hex = theme.colors.component;

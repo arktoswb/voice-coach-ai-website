@@ -5,6 +5,10 @@
       "stack": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
       "files": {}
     },
+    "monaco": {
+      "stack": "Monaco, Menlo, Consolas, \"DejaVu Sans Mono\", monospace",
+      "files": {}
+    },
     "chakra_petch": {
       "family": "Chakra Petch",
       "stack": "\"Chakra Petch\", system-ui, sans-serif",

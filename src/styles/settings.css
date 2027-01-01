@@ -1,4 +1,5 @@
-/* The settings window: the theme picker and the voice picker. */
+/* The settings, the theme picker and the voice picker: in a window, or in a wide app in a
+   panel on the left (src/shell/useIsWide.ts). */
 .settings-label {
   margin-bottom: 10px;
   font-size: var(--theme-font-size-small);
@@ -11,13 +12,11 @@
   margin-top: 28px;
 }
 
-.settings-delete-user {
-  width: 100%;
-  margin-top: 12px;
-}
-
-/* The theme picker's rows: each wears its own theme's class and previews that theme's window. */
+/* The theme picker's rows: each wears its own theme's class and previews that theme's window. Their borders are the
+   current theme's: the list, which wears it, works out the values and the rows inherit them. */
 .theme-picker-list {
+  --picker-border: var(--theme-border, var(--theme-window-component-40));
+  --picker-radius: var(--theme-control-radius);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -26,8 +25,8 @@
 .theme-picker-row {
   height: 48px;
   padding: 0 16px;
-  border: 2px solid var(--theme-window-component-40);
-  border-radius: var(--theme-control-radius);
+  border: 2px solid var(--picker-border);
+  border-radius: var(--picker-radius);
   background: var(--theme-window);
   color: var(--theme-window-text);
   font-family: var(--theme-font);
@@ -56,7 +55,7 @@
   align-items: center;
   min-width: 0;
   padding-right: 6px;
-  border: 1px solid var(--theme-window-component-40);
+  border: 1px solid var(--theme-border, var(--theme-window-component-40));
   border-radius: var(--theme-control-radius);
 }
 
@@ -77,4 +76,82 @@
   color: var(--theme-window-text);
   text-align: left;
   text-overflow: ellipsis;
+}
+
+/* In the panel: plain rows where the window has boxes. */
+.settings-panel .settings-label {
+  margin: 0 8px 8px;
+  font-weight: 400;
+}
+
+.settings-panel .theme-picker-list {
+  gap: 6px;
+  margin: 0 8px;
+}
+
+.settings-panel .theme-picker-list + .settings-label {
+  margin-top: 20px;
+}
+
+.settings-panel .theme-picker-row {
+  height: 32px;
+  padding: 0 10px;
+  border-width: 1px;
+  font-size: var(--theme-font-size-small);
+  font-weight: 400;
+  text-align: left;
+}
+
+.settings-panel .theme-picker-row--selected {
+  box-shadow: 0 0 0 1px var(--theme-window-highlight);
+  font-weight: 600;
+  scale: none;
+}
+
+.settings-panel .voice-picker-list {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
+.settings-panel .voice-picker-row {
+  padding-right: 2px;
+  border: 0;
+}
+
+.settings-panel .voice-picker-row:hover {
+  background: var(--theme-component-08);
+}
+
+.settings-panel .voice-picker-row--selected,
+.settings-panel .voice-picker-row--selected:hover {
+  background: var(--theme-highlight-tile);
+  box-shadow: none;
+}
+
+.settings-panel .voice-picker-name {
+  height: 32px;
+  padding: 0 8px;
+  color: var(--theme-text);
+  font-size: var(--theme-font-size-small);
+}
+
+.settings-panel .voice-picker-row--selected .voice-picker-name {
+  font-weight: 600;
+}
+
+.settings-panel .voice-picker-row .icon-btn {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--theme-text-60);
+}
+
+.settings-panel .voice-picker-row .icon-btn:hover {
+  color: var(--theme-text);
+}
+
+.settings-panel .voice-picker-row .icon-btn svg {
+  width: 14px;
+  height: 14px;
 }

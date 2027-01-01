@@ -24,12 +24,6 @@ export const CloseIcon = () => (
   </svg>
 );
 
-export const ChevronRightIcon = () => (
-  <svg {...base}>
-    <path d="M10 6l6 6-6 6" />
-  </svg>
-);
-
 export const ChevronUpIcon = () => (
   <svg {...base}>
     <path d="M6 14l6-6 6 6" />

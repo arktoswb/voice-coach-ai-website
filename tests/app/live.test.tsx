@@ -251,12 +251,58 @@ describe("the coach player", () => {
     fireEvent.click(await screen.findByRole("button", { name: text("artifact_list.open", { title: "Yoga" }) }));
     fireEvent.click(await screen.findByRole("button", { name: text("artifact.start") }));
     fireEvent.click(await screen.findByRole("button", { name: text("player.finish") }));
-    fireEvent.click(await screen.findByRole("button", { name: text("session_done.to_log") }));
+    fireEvent.click(await screen.findByRole("button", { name: text("session_done.log") }));
     expect(location.hash).toBe("#/session-log");
     const { text: written } = service.called("POST", "/session-log")[0].body as { text: string };
     await waitFor(() =>
       expect([...document.querySelectorAll(".log-text")].map((entry) => entry.textContent)).toContain(written.trim()),
     );
+  });
+
+  it("is done again from its end page, with its own entry, and back leads to the artifact", async () => {
+    const live = await start();
+    const entries = history.length;
+    live.actions.playerCommand("exit");
+    await vi.waitFor(() => expect(shown(live).logged).toBe(true));
+    live.actions.startPlayer("7");
+    expect(shown(live)).toMatchObject({ screen: "player", artifact_id: "7", steps_done: 0 });
+    expect(location.hash).toBe("#/artifacts/7/play");
+    expect(await last(live, "player_started")).toMatchObject({ state_before: { screen: "session_done" } });
+    live.actions.playerCommand("exit");
+    expect(shown(live)).toMatchObject({ screen: "session_done" });
+    await vi.waitFor(() => expect(service.called("POST", "/session-log")).toHaveLength(2));
+    expect(history.length).toBe(entries);
+  });
+
+  it("starts from the button on its end page", async () => {
+    render(<LiveApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Anna" }));
+    fireEvent.click(await screen.findByRole("button", { name: text("artifact_list.open", { title: "Yoga" }) }));
+    fireEvent.click(await screen.findByRole("button", { name: text("artifact.start") }));
+    fireEvent.click(await screen.findByRole("button", { name: text("player.finish") }));
+    fireEvent.click(await screen.findByRole("button", { name: text("session_done.again") }));
+    expect(location.hash).toBe("#/artifacts/7/play");
+    fireEvent.click(screen.getByRole("button", { name: text("player.finish") }));
+    expect(screen.getByRole("heading", { name: text("session_done.title") })).toBeTruthy();
+  });
+
+  it("stops the last words of a session when it is done again", async () => {
+    const live = await start();
+    live.actions.changePlaylist({ random: false, repeat: false });
+    for (let i = 0; i < 10 && shown(live).screen === "player"; i++) live.actions.playerCommand("done");
+    expect(shown(live).screen).toBe("session_done");
+    const order: string[] = [];
+    speaker.stop.mockImplementation(() => void order.push("stop"));
+    const play = speaker.play.getMockImplementation()!;
+    speaker.play.mockImplementation((...args) => {
+      order.push("play");
+      return play(...args);
+    });
+    live.actions.startPlayer("7");
+    await vi.waitFor(() => expect(order).toContain("play"));
+    expect(order[0]).toBe("stop");
+    live.actions.playerCommand("exit");
+    speaker.stop.mockReset();
   });
 
   it("closes its end page to the artifact, which a refresh opens too", async () => {
@@ -270,6 +316,41 @@ describe("the coach player", () => {
     expect(shown(live).screen).toBe("session_done");
     live.actions.closeSession();
     expect(shown(live)).toMatchObject({ screen: "artifact", artifact_id: "7" });
+  });
+
+  it("shows repeat as on while random is, on the page and in the player, and keeps the user's own choice", async () => {
+    service.artifacts["1"][0].document.steps = [{ text: "Left hand red" }, { text: "Right foot blue" }];
+    render(<LiveApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Anna" }));
+    fireEvent.click(await screen.findByRole("button", { name: text("artifact_list.open", { title: "Yoga" }) }));
+    await screen.findByRole("button", { name: text("artifact.start") });
+    const button = (setting: "random" | "repeat") =>
+      screen.getByRole<HTMLButtonElement>("switch", {
+        name: new RegExp(`^${text(`artifact.settings.${setting}.title`)}`),
+      });
+    const repeat = () => [button("repeat").getAttribute("aria-checked"), button("repeat").disabled];
+    fireEvent.click(button("repeat"));
+    expect(repeat()).toEqual(["false", false]);
+    expect(screen.queryByText(text("artifact.endless"))).toBeNull();
+    fireEvent.click(button("random"));
+    expect(repeat()).toEqual(["true", true]);
+    expect(screen.getByText(text("artifact.endless"))).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(service.artifacts["1"][0].document.playlist).toEqual({ shuffle: false, random: true, repeat: false }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: text("artifact.start") }));
+    const toggle = () => screen.getByRole<HTMLButtonElement>("button", { name: text("player.repeat_all") });
+    expect([toggle().getAttribute("aria-pressed"), toggle().disabled]).toEqual(["true", true]);
+    // Well past the two steps there are, with one number for the step everywhere.
+    for (let step = 1; step <= 7; step++) {
+      expect(screen.getByText(text("player.step", { step }))).toBeTruthy();
+      expect(screen.getByText(text("player.unit_step")).previousSibling?.textContent).toBe(String(step));
+      fireEvent.click(screen.getByRole("button", { name: text("player.next") }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: text("player.random") }));
+    expect([toggle().getAttribute("aria-pressed"), toggle().disabled]).toEqual(["false", false]);
+    fireEvent.click(screen.getByRole("button", { name: text("player.leave") }));
   });
 
   it("takes shuffle, random and repeat before the start, and saves them to the artifact", async () => {
@@ -320,6 +401,26 @@ describe("the coach player", () => {
     live.actions.back();
     expect(shown(live)).toMatchObject({ screen: "player", player_state: "paused" });
     expect(service.called("POST", "/session-log")).toHaveLength(0);
+  });
+
+  it("waits while a voice sample plays next to it, and a button ends the sample", async () => {
+    const live = await start();
+    await vi.waitFor(() => expect(speaker.play).toHaveBeenCalled());
+    let end = () => {};
+    speaker.play.mockImplementationOnce(() => new Promise<undefined>((resolve) => (end = () => resolve(undefined))));
+    const sample = live.actions.previewVoice(voices[1].id);
+    expect(shown(live)).toMatchObject({ screen: "player", player_state: "paused" });
+    speaker.stop.mockClear();
+    live.actions.playerCommand("resume");
+    expect(speaker.stop).toHaveBeenCalled();
+    expect(shown(live)).toMatchObject({ player_state: "playing" });
+    end();
+    await sample;
+    expect(shown(live)).toMatchObject({ player_state: "playing" });
+    await live.actions.previewVoice(voices[1].id);
+    expect(shown(live)).toMatchObject({ player_state: "paused" });
+    live.actions.playerCommand("resume");
+    expect(shown(live)).toMatchObject({ player_state: "playing" });
   });
 
   it("goes back to the artifact with the browser's back button", async () => {
@@ -1050,7 +1151,7 @@ describe("settings", () => {
     expect((await events(live)).at(-1)).toMatchObject({
       event: "voice_previewed",
       state_before: { screen: "settings", voice_id: voices[0].id },
-      event_data: { voice_id: voices[1].id },
+      event_data: { voice_id: voices[1].id, current_voice_id: voices[0].id },
     });
   });
 

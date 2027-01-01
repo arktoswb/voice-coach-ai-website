@@ -43,7 +43,7 @@ export interface AppActions {
   /** Asks AI to change the artifact as its remake box says. */
   submitRemake(artifactId: string): void;
   /** Changes the artifact being written by hand, which nothing saves before submitManual. */
-  editManual(change: Partial<Pick<ManualDraft, "title" | "steps" | "step_kind">>): void;
+  editManual(change: Partial<Pick<ManualDraft, "title" | "quiz" | "steps" | "step_kind">>): void;
   /** Creates it, without AI, and opens it. */
   submitManual(): void;
   /** Starts the coach on an artifact. Called in the click itself, or the browser keeps the coach silent. */
@@ -54,6 +54,8 @@ export interface AppActions {
   /** Shows an artifact's steps changed at once, and saves them a moment later. */
   changeSteps(artifactId: string, change: StepsChange): void;
   changeTitle(artifactId: string, title: string): void;
+  /** It can be empty. */
+  changeDescription(artifactId: string, description: string): void;
   /** Lets AI read the artifact when it creates or remakes another one, or not. */
   setAiAccess(artifactId: string, canRead: boolean): void;
   /** From the player, which ends its session, or from the session's end page: to the artifact. */
@@ -120,6 +122,7 @@ export const replayActions: AppActions = {
   changePlaylist: () => undefined,
   changeSteps: () => undefined,
   changeTitle: () => undefined,
+  changeDescription: () => undefined,
   setAiAccess: () => undefined,
   closeSession: () => undefined,
   retryPlayerVoice: () => undefined,

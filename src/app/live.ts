@@ -19,7 +19,7 @@ import {
   type UserSettings,
 } from "../data/shapes";
 import type { StepsChange } from "../data/steps";
-import { createCoachVoice } from "../player/coachVoice";
+import { createCoachVoice, type CoachVoice } from "../player/coachVoice";
 import { createListener } from "../player/listener";
 import { createPlayer, type FinishReason, type Player } from "../player/player";
 import { withChange } from "../player/playlist";
@@ -63,7 +63,9 @@ const FEEDBACK_PATHS: Record<FeedbackKind, string> = {
 };
 
 /** A part of an artifact that the user changed: its content, or whether AI can read it, which is saved by its own call. */
-type ArtifactChange = Partial<StepsChange & Pick<Artifact["document"], "title" | "playlist" | "ai_can_read">>;
+type ArtifactChange = Partial<
+  StepsChange & Pick<Artifact["document"], "title" | "description" | "playlist" | "ai_can_read">
+>;
 
 export interface Live extends Omit<AppContextValue, "state"> {
   getState(): AppState;
@@ -280,13 +282,17 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   }
 
   // The coach player: one session at a time, of the artifact as it was when it started.
+  let coachVoice: CoachVoice | null = null;
   function startPlayer(artifactId: string): void {
     // With the changes that are still on their way to the service.
     const artifact = artifactById(known("artifacts") ?? [], artifactId);
     if (!artifact || !login || player) return;
+    // The last words of the session before, which may still be on their way.
+    coachVoice?.stop();
     const session = createPlayer({
       artifact,
-      createVoice: (onIssue) => createCoachVoice({ api, speaker, voiceId: () => state.voiceId, onIssue }),
+      createVoice: (onIssue) =>
+        (coachVoice = createCoachVoice({ api, speaker, voiceId: () => state.voiceId, onIssue })),
       createListener,
       onChange: () => {
         if (player !== session) return;
@@ -304,6 +310,8 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     dispatch({ type: "player", player: EMPTY_PLAYER });
     const stepCount = artifact.document.steps.length;
     go(session.screen(), {
+      // Done again from its end page, so the back button still leads to the artifact.
+      replace: state.screen.screen === "session_done",
       event: "player_started",
       eventData: { artifact_id: artifactId, step_count: stepCount },
     });
@@ -558,6 +566,8 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     dispatch({ type: "theme", themeId });
     dispatch({ type: "voice", voiceId: settings.voice_id });
   }
+  /** The voice sample that plays. */
+  let sample: object | null = null;
   let settingsCalls: Promise<void> = Promise.resolve();
   let lastSettingsCall = 0;
   function callSettings(owner: Login, change?: Partial<UserSettings>): void {
@@ -861,12 +871,13 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   }
   async function submitManual(): Promise<void> {
     const owner = login;
-    const { title, steps, step_kind, saving } = state.manual;
+    const { title, quiz, steps, step_kind, saving } = state.manual;
     if (!owner || saving || !title.trim() || steps.length === 0) return;
     const mine: ManualDraft = { ...state.manual, saving: true, error: null };
     setManual(mine);
     try {
-      const body = { title: title.trim(), step_kind, steps };
+      const sent = quiz ? steps : steps.map((step) => ({ ...step, answer: undefined }));
+      const body = { title: title.trim(), step_kind, steps: sent };
       const answer = await api.json<{ artifact: Artifact; repairs: string[] }>("/artifacts", { method: "POST", body });
       if (state.manual !== mine) return;
       const { artifact, repairs } = answer;
@@ -936,15 +947,24 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     },
     previewVoice: async (voiceId) => {
       const stateBefore = state.screen;
+      const inUse: Flat = state.voiceId === null ? {} : { current_voice_id: state.voiceId };
       const body = { text: text("settings.voice_sample"), voice_id: voiceId };
+      const mine = {};
+      sample = mine;
+      // From the panel next to the player: the session waits, as it does under the settings window.
+      player?.hold();
       try {
         await speaker.play(
           async () => (await api.raw("/speech", { method: "POST", body })).arrayBuffer(),
-          () => telemetry.track("voice_previewed", { stateBefore, data: { voice_id: voiceId } }),
+          () => telemetry.track("voice_previewed", { stateBefore, data: { ...inUse, voice_id: voiceId } }),
         );
       } catch (error) {
         report(error);
       }
+      // Unless another sample took its place, or a screen over the player still holds it.
+      if (sample !== mine) return;
+      sample = null;
+      if (!isFullScreen(state.screen)) player?.release();
     },
     stopPreview: () => speaker.stop(),
     openCreate: () => {
@@ -971,7 +991,15 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     },
     submitManual: () => void submitManual(),
     startPlayer,
-    playerCommand: (command) => player?.command(command),
+    playerCommand: (command) => {
+      // A command ends a voice sample the session waits for.
+      if (sample && !isFullScreen(state.screen)) {
+        sample = null;
+        speaker.stop();
+        player?.release();
+      }
+      player?.command(command);
+    },
     changePlaylist: (change) => {
       if (!login) return;
       if (player) {
@@ -999,6 +1027,9 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     },
     changeTitle: (artifactId, title) => {
       if (login && title.trim() && !isLocked(artifactId)) changeArtifact(login, artifactId, { title: title.trim() });
+    },
+    changeDescription: (artifactId, description) => {
+      if (login && !isLocked(artifactId)) changeArtifact(login, artifactId, { description: description.trim() });
     },
     setAiAccess: (artifactId, canRead) => {
       if (!login) return;
