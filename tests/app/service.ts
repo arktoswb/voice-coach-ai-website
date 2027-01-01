@@ -156,6 +156,8 @@ export function fakeService() {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit = {}) => {
+      // As the browser does: a call aborted before it starts is never sent.
+      init.signal?.throwIfAborted();
       const token = (init.headers as Record<string, string>).Authorization?.replace("Bearer ", "") ?? null;
       const call: Call = {
         method: init.method ?? "GET",

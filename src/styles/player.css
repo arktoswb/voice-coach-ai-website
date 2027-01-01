@@ -325,3 +325,14 @@
   background: var(--theme-highlight-tile);
   color: var(--theme-text);
 }
+
+.player-toggle:disabled {
+  opacity: 0.5;
+}
+
+.player-locked {
+  margin: 0 0 12px;
+  color: var(--theme-text-60);
+  font-size: var(--theme-font-size-small);
+  text-align: center;
+}

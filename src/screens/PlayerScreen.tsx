@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useApp } from "../app/AppContext";
-import type { PlayerView, ScreenState } from "../app/state";
+import { EMPTY_REQUEST, isBusy, type PlayerView, type ScreenState } from "../app/state";
 import { config, type PlayerCommand } from "../core/config";
 import { clock, stepAmount } from "../core/format";
 import { text } from "../core/text";
@@ -46,6 +46,8 @@ function Player({ screen }: { screen: ScreenState }) {
   const right = phase === "answer" && screen.answer_right === true;
   const finish: PlayerCommand = screen.step_reps !== undefined && phase === "step" ? "done" : "next";
   const quiet = phase !== "step" && !right;
+  // These are the artifact's own settings, and an edit while AI works would cancel the remake.
+  const locked = isBusy(state.remakes.get(String(screen.artifact_id)) ?? EMPTY_REQUEST);
   return (
     <div className="screen-body coach-page player">
       <FlowSteps at="coach" />
@@ -103,12 +105,14 @@ function Player({ screen }: { screen: ScreenState }) {
             type="button"
             className="player-toggle"
             aria-pressed={screen[setting] === true}
+            disabled={locked}
             onClick={() => actions.changePlaylist({ [setting]: screen[setting] !== true })}
           >
             {text(label)}
           </button>
         ))}
       </div>
+      {locked && <p className="player-locked">{text("player.playlist_locked")}</p>}
       <Footer>
         <Button variant="cancel" onClick={() => actions.playerCommand("exit")}>
           {text("player.finish")}

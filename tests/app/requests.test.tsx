@@ -142,7 +142,21 @@ describe("remaking with AI", () => {
     expect(shown(live).artifact_title).toBe("Yoga");
     expect((await events(live)).at(-1)).toMatchObject({
       event: "client_error",
-      event_data: { error_code: "artifact_no_steps", ai_request: "remake" },
+      event_data: { error_code: "artifact_no_steps", ai_request: "remake", artifact_id: "7", task_id: "t_9" },
+    });
+  });
+
+  it("records which remake failed also when the user is elsewhere", async () => {
+    const live = await openPage();
+    await ask(live);
+    live.actions.navigate({ screen: "artifact_list" });
+    service.task = { ...ended, status: "failed", error: { code: "artifact_no_steps", message: "Nothing playable." } };
+    await waitFor(() => expect(live.getState().toast?.kind).toBe("error"));
+    expect(remake(live)?.status).toBe("failed");
+    expect((await events(live)).at(-1)).toMatchObject({
+      event: "client_error",
+      state_before: { screen: "artifact_list" },
+      event_data: { ai_request: "remake", artifact_id: "7", task_id: "t_9" },
     });
   });
 
@@ -156,6 +170,47 @@ describe("remaking with AI", () => {
     const other = await openPage("#/artifacts/5?remake_task_id=t_9");
     await waitFor(() => expect(other.getState().remakes.size).toBe(0));
     expect(location.hash).toBe("#/artifacts/5");
+  });
+
+  describe("back to a page whose URL names a remake", () => {
+    const back = (hash: string) => {
+      history.pushState(null, "", hash);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    };
+    const pages = [
+      "#/artifacts/7?remake_task_id=t_9",
+      "#/settings?over=" + encodeURIComponent("/artifacts/7?remake_task_id=t_9"),
+    ];
+
+    it.each(pages)("goes on with one that still runs, at %s", async (hash) => {
+      // As after a refresh on the list: nothing knows of the remake.
+      service.task = pending;
+      const live = await openPage("#/artifacts");
+      expect(live.getState().remakes.size).toBe(0);
+      back(hash);
+      await waitFor(() => expect(remake(live)).toMatchObject({ prompt: "Shorter", taskId: "t_9", status: "waiting" }));
+      expect(location.hash).toBe(hash);
+      service.task = replaced;
+      await waitFor(() => expect(live.getState().toast?.message).toBe(text("remake.ready", { title: "Short yoga" })));
+      expect(remake(live)).toBeUndefined();
+    });
+
+    it("stays on the page, and tells nothing again, when it ended while the user was elsewhere", async () => {
+      const live = await openPage();
+      await ask(live);
+      live.actions.navigate({ screen: "artifact_list" });
+      service.task = savedAsNew;
+      await waitFor(() => expect(live.getState().toast?.message).toContain("Trigonometry"));
+      live.actions.dismissToast();
+      back(pages[0]);
+      await waitFor(() => expect(service.called("GET", "/artifact-tasks/t_9").length).toBeGreaterThan(1));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(shown(live)).toMatchObject({ screen: "artifact", artifact_id: "7" });
+      expect(live.getState().toast).toBeNull();
+      expect(remake(live)).toBeUndefined();
+      await events(live);
+      expect(service.names().filter((name) => name === "remake_shown")).toHaveLength(1);
+    });
   });
 
   it("says that an earlier request still runs, and shows it", async () => {
@@ -187,6 +242,47 @@ describe("remaking with AI", () => {
   });
 });
 
+describe("playing an artifact while AI remakes it", () => {
+  it("plays, and locks shuffle, random and repeat until the remake is done", async () => {
+    await openPage();
+    render(<LiveApp />);
+    fireEvent.change(await screen.findByLabelText(text("remake.label")), { target: { value: "Shorter" } });
+    service.task = pending;
+    fireEvent.click(screen.getByRole("button", { name: text("remake.submit") }));
+    await screen.findByText(text("remake.waiting"));
+    fireEvent.click(screen.getByRole("button", { name: text("artifact.start") }));
+    const toggle = () => screen.getByRole<HTMLButtonElement>("button", { name: text("player.shuffle") });
+    await waitFor(() => expect(toggle().disabled).toBe(true));
+    expect(screen.getByText(text("player.playlist_locked"))).toBeTruthy();
+    service.task = replaced;
+    await waitFor(() => expect(toggle().disabled).toBe(false));
+    expect(screen.queryByText(text("player.playlist_locked"))).toBeNull();
+  });
+
+  it("saves no edit meanwhile, from the player or the page", async () => {
+    const live = await openPage();
+    service.task = pending;
+    live.actions.editRemake("7", "Shorter");
+    live.actions.submitRemake("7");
+    await waitFor(() => expect(remake(live)?.status).toBe("waiting"));
+    live.actions.changePlaylist({ shuffle: true });
+    live.actions.changeTitle("7", "Late");
+    live.actions.changeSteps("7", { steps: [{ text: "Late" }], step_kind: "unmeasured" });
+    live.actions.startPlayer("7");
+    const { shuffle } = shown(live);
+    live.actions.changePlaylist({ shuffle: !shuffle });
+    expect(shown(live)).toMatchObject({ screen: "player", shuffle });
+    live.actions.closeSession();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(service.called("PUT", "/artifacts/7")).toHaveLength(0);
+    expect(shown(live).artifact_title).toBe("Yoga");
+    // Another artifact is not locked.
+    live.actions.changeTitle("5", "Other");
+    live.actions.navigate({ screen: "artifact_list" });
+    await waitFor(() => expect(service.called("PUT", "/artifacts/5")).toHaveLength(1));
+  });
+});
+
 describe("the suggestions in the remake box", () => {
   it("take turns, and give way to what the user writes", async () => {
     const all = ["One more", "Two more"];
@@ -213,7 +309,7 @@ describe("the suggestions in the remake box", () => {
 
 describe("editing the title and AI access", () => {
   it("renames the artifact in place", async () => {
-    const live = await openPage();
+    await openPage();
     render(<LiveApp />);
     fireEvent.click(await screen.findByRole("button", { name: text("artifact.title.edit") }));
     let field = screen.getByLabelText(text("artifact.title.label"));
@@ -227,7 +323,6 @@ describe("editing the title and AI access", () => {
     fireEvent.click(screen.getByRole("button", { name: text("artifact.to_list") }));
     await waitFor(() => expect(service.artifacts["1"][0].document.title).toBe("Evening yoga"));
     expect(service.called("PUT", "/artifacts/7")).toHaveLength(1);
-    void live;
   });
 
   it("turns AI access off with its own call, and leaves the content alone", async () => {
@@ -310,9 +405,11 @@ describe("creating by hand", () => {
   it("keeps what was written when it was not created, and for the next visit", async () => {
     const live = await openPage("#/create/by-hand");
     live.actions.editManual({ title: "Drill", steps: [{ text: "One" }] });
-    service.override = ({ method }) => (method === "POST" ? "unreachable" : undefined);
+    service.override = ({ path }) => (path === "/artifacts" ? "unreachable" : undefined);
     live.actions.submitManual();
     await waitFor(() => expect(live.getState().manual.error).not.toBeNull());
+    expect(live.getState().toast).toBeNull();
+    expect((await events(live)).at(-1)).toMatchObject({ event: "client_error", event_data: { form: "create_manual" } });
     live.actions.navigate({ screen: "artifact_list" });
     expect(live.getState().manual).toMatchObject({ title: "Drill", steps: [{ text: "One" }], saving: false });
     service.override = () => undefined;
@@ -387,6 +484,11 @@ describe("the forms", () => {
     service.override = ({ path }) => (path === "/feature-requests" ? "unreachable" : undefined);
     live.actions.submitFeedback("feature_request");
     await waitFor(() => expect(live.getState().feedback.feature_request.error).not.toBeNull());
+    expect(live.getState().toast).toBeNull();
+    expect((await events(live)).at(-1)).toMatchObject({
+      event: "client_error",
+      event_data: { form: "feature_request" },
+    });
     expect(live.getState().feedback.feature_request).toMatchObject({ message: "A timer", status: "draft" });
     service.override = () => undefined;
     live.actions.logout();
@@ -420,6 +522,64 @@ describe("deleting the user", () => {
       .flatMap(({ body }) => (body as { events: { user_id: string | null }[] }).events);
     expect(late.length).toBeGreaterThan(0);
     expect(late.every((event) => event.user_id === null)).toBe(true);
+  });
+
+  it("never sends events of theirs that could not be sent before", async () => {
+    const live = await openPage();
+    await live.telemetry.flush();
+    live.actions.navigate({ screen: "session_log" });
+    service.override = ({ path }) => (path === "/telemetry/events" ? "unreachable" : undefined);
+    live.actions.askDelete({ kind: "user", id: "1", title: "Anna" });
+    live.actions.confirmDelete();
+    await waitFor(() => expect(shown(live).screen).toBe("login"));
+    service.override = () => undefined;
+    const before = service.events.length;
+    await live.telemetry.flush();
+    const late = service.events.slice(before) as unknown as { user_id: string | null }[];
+    expect(late.length).toBeGreaterThan(0);
+    expect(late.every((event) => event.user_id === null)).toBe(true);
+  });
+
+  it("stops a save under way, which had read the artifact and not written it yet", async () => {
+    const live = await openPage();
+    let release = () => {};
+    // Read before the user was deleted, and answered after.
+    const held = new Promise<{ status: number; body: unknown }>(
+      (resolve) => (release = () => resolve({ status: 200, body: artifact(7, "Yoga") })),
+    );
+    service.override = ({ method, path }) => (method === "GET" && path === "/artifacts/7" ? held : undefined);
+    live.actions.changeTitle("7", "Late");
+    live.actions.navigate({ screen: "settings" });
+    await waitFor(() => expect(service.called("GET", "/artifacts/7")).toHaveLength(1));
+    live.actions.askDelete({ kind: "user", id: "1", title: "Anna" });
+    live.actions.confirmDelete();
+    await waitFor(() => expect(shown(live).screen).toBe("login"));
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(service.called("PUT", "/artifacts/7")).toHaveLength(0);
+  });
+
+  it("says they are deleted also when another call learns first that the login is over", async () => {
+    const live = await openPage();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    service.override = (call) => {
+      if (call.method === "DELETE") return held.then(() => ({ status: 204, body: null }));
+      if (call.token === "1" && service.called("DELETE", "/users/me").length > 0)
+        return { status: 401, body: { error: { code: "not_logged_in", message: "Log in." } } };
+      return undefined;
+    };
+    live.actions.askDelete({ kind: "user", id: "1", title: "Anna" });
+    live.actions.confirmDelete();
+    await waitFor(() => expect(service.called("DELETE", "/users/me")).toHaveLength(1));
+    live.actions.setAiAccess("7", false);
+    live.actions.navigate({ screen: "settings" });
+    await waitFor(() => expect(service.called("PUT", "/artifacts/7/ai-access")).toHaveLength(1));
+    await settled();
+    expect(shown(live).screen).toBe("settings");
+    release();
+    await waitFor(() => expect(shown(live).screen).toBe("login"));
+    expect(live.getState().toast?.message).toBe(text("delete_user.done", { name: "Anna" }));
   });
 
   it("ends a session under the settings without saving it", async () => {

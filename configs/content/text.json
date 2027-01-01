@@ -150,6 +150,7 @@
     "next": "Next",
     "done": "Done",
     "playlist": "Playlist",
+    "playlist_locked": "AI is remaking this artifact. You can change these when it is done.",
     "shuffle": "Shuffle",
     "random": "Random",
     "repeat_all": "Repeat all",

@@ -62,6 +62,33 @@ describe("telemetry sender", () => {
     expect(sent[1][0].event_id).toBe(sent[0][0].event_id);
   });
 
+  it("drops a deleted user's events, queued or in a send that fails later, and keeps the others", async () => {
+    let failSend = (): void => undefined;
+    let down = true;
+    const { telemetry, sent, log } = setup((events) =>
+      down
+        ? new Promise((_, reject) => (failSend = () => reject(new ApiError(0, "network", "down"))))
+        : accepted(events),
+    );
+    const view = (userId: string | null) => {
+      telemetry.setUserId(userId);
+      telemetry.track("screen_viewed", { stateBefore: { screen: "login" }, stateAfter: { screen: "settings" } });
+    };
+    view(null);
+    view("1");
+    const sending = telemetry.flush();
+    view("1");
+    view("2");
+    telemetry.forgetUser("1");
+    failSend();
+    await sending;
+    down = false;
+    await telemetry.flush();
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject([{ user_id: null }, { user_id: "2" }]);
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
   it(`drops a batch after ${sending.max_attempts} failed sends`, async () => {
     const { telemetry, sent, log } = setup(async () => {
       throw new ApiError(0, "network", "down");

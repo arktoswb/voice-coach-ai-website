@@ -297,7 +297,23 @@
         "ai_request": {
           "type": "enum",
           "values": ["create", "remake"],
-          "description": "The AI request that ended with this error, when its box shows the error in place of a toast.",
+          "description": "The AI request that failed with this error. Its box shows the error; on any other screen than the box's, a toast does too.",
+          "required": false
+        },
+        "task_id": {
+          "type": "string",
+          "description": "The task of the AI request that failed, as in the service's create_requested and remake_requested. Absent when it did not start.",
+          "required": false
+        },
+        "artifact_id": {
+          "type": "string",
+          "description": "The artifact of a remake that failed.",
+          "required": false
+        },
+        "form": {
+          "type": "enum",
+          "values": ["create_manual", "feature_request", "contact_message"],
+          "description": "The form, by its screen's name, that was not sent because of this error. It shows the error; on any other screen, a toast does too.",
           "required": false
         }
       }

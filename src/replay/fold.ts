@@ -4,6 +4,7 @@
 import {
   baseScreen,
   EMPTY_FEEDBACK,
+  EMPTY_MANUAL,
   EMPTY_PLAYER,
   EMPTY_REQUEST,
   isFeedback,
@@ -129,7 +130,7 @@ export function applyRecord(
   }
 
   // The remake box, by the same rules: remake_finished is not used, and remake_shown empties the box.
-  const artifactId = textOf(data.artifact_id);
+  const artifactId = data.artifact_id === undefined ? null : String(data.artifact_id);
   if (record.event === "remake_requested" && artifactId !== null) {
     const remake = { prompt: textOf(data.prompt) ?? "", taskId: textOf(data.task_id), status: "waiting" as const };
     next = reduce(next, { type: "remake", artifactId, remake: { ...remake, error: null } });
@@ -151,6 +152,10 @@ export function applyRecord(
   if (sent !== record.event && isFeedback(sent))
     next = reduce(next, { type: "feedback", kind: sent, feedback: { ...EMPTY_FEEDBACK, status: "sent" } });
 
+  // The form to create by hand is empty again once its artifact is there.
+  if (record.event === "artifact_created" && data.origin === "manual")
+    next = reduce(next, { type: "manual", manual: EMPTY_MANUAL });
+
   // The player's problems stay until they are over or it closes, also under settings. What was heard shows with its own event only.
   if (baseScreen(next).screen !== "player" || record.event === "player_started") {
     if (next.player !== EMPTY_PLAYER) next = reduce(next, { type: "player", player: EMPTY_PLAYER });
@@ -171,14 +176,33 @@ export function applyRecord(
 
   if (record.event === "client_error") {
     const message = String(data.error_message ?? data.error_code ?? record.event);
-    if (before?.screen === "create")
-      // The create screen shows its own error, where others show a toast.
-      next = reduce(next, { type: "create", create: { ...next.create, status: "failed", error: message } });
-    else if (before?.screen === "artifact" && data.ai_request === "remake") {
-      const id = String(before.artifact_id);
-      const remake: AiRequest = { ...(next.remakes.get(id) ?? EMPTY_REQUEST), status: "failed", error: message };
-      next = reduce(next, { type: "remake", artifactId: id, remake });
-    } else next = reduce(next, { type: "toast", toast: { id: index, message, kind: "error" } });
+    const form = textOf(data.form);
+    // A failed AI request shows in its box. An error on the create screen that names none is of an older record.
+    const request = textOf(data.ai_request) ?? (before?.screen === "create" ? "create" : null);
+    const remade = artifactId ?? (before?.screen === "artifact" ? String(before.artifact_id) : null);
+    const taskId = textOf(data.task_id);
+    const failed = (box: AiRequest): AiRequest => ({
+      prompt: (taskId === null ? undefined : requests.get(taskId)) ?? box.prompt,
+      taskId: taskId ?? box.taskId,
+      status: "failed",
+      error: message,
+    });
+    // Whether the user saw it where it failed: in the box of an AI request, or in a form.
+    let inBox = form !== null && before?.screen === form;
+    if (form === "create_manual")
+      next = reduce(next, { type: "manual", manual: { ...next.manual, saving: false, error: message } });
+    if (form !== null && isFeedback(form))
+      next = reduce(next, { type: "feedback", kind: form, feedback: { ...EMPTY_FEEDBACK, error: message } });
+    if (request === "create") {
+      next = reduce(next, { type: "create", create: failed(next.create) });
+      inBox = before?.screen === "create";
+    } else if (request === "remake" && remade !== null) {
+      const remake = failed(next.remakes.get(remade) ?? EMPTY_REQUEST);
+      next = reduce(next, { type: "remake", artifactId: remade, remake });
+      inBox = before?.screen === "artifact" && String(before.artifact_id) === remade;
+    }
+    // Elsewhere, a toast said it.
+    if (!inBox) next = reduce(next, { type: "toast", toast: { id: index, message, kind: "error" } });
   }
   return next;
 }
