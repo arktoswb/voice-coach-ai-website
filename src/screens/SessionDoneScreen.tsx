@@ -6,10 +6,11 @@ import { Button } from "../shell/Button";
 import { CheckGlyph } from "../shell/icons";
 import { FlowSteps, Footer, Summary } from "./CoachParts";
 
-/** The end of a coach session: what was done, and that it is in the Session Log. */
+/** The end of a coach session: what was done, that it is in the Session Log, and a way to do it again. */
 export function SessionDoneScreen({ screen }: { screen: ScreenState }) {
   const { actions } = useApp();
   const { logged } = screen;
+  const [beforeLog, afterLog] = text("session_done.logged").split("{log}");
   const steps = Number(screen.steps_done ?? 0);
   const items: [string, string][] = [
     [String(steps), text(steps === 1 ? "session_done.step" : "session_done.steps")],
@@ -25,15 +26,23 @@ export function SessionDoneScreen({ screen }: { screen: ScreenState }) {
         <h2 className="done-title">{text("session_done.title")}</h2>
         {screen.artifact_title !== undefined && <p className="done-text">{screen.artifact_title}</p>}
         <p className="done-text" role="status">
-          {text(
-            logged === undefined ? "session_done.saving" : logged ? "session_done.logged" : "session_done.not_logged",
+          {logged === true ? (
+            <>
+              {beforeLog}
+              <button type="button" className="text-link" onClick={() => actions.navigate({ screen: "session_log" })}>
+                {text("session_done.log")}
+              </button>
+              {afterLog}
+            </>
+          ) : (
+            text(logged === undefined ? "session_done.saving" : "session_done.not_logged")
           )}
         </p>
         <Summary items={items} />
       </div>
       <Footer>
-        <Button variant="cancel" onClick={() => actions.navigate({ screen: "session_log" })}>
-          {text("session_done.to_log")}
+        <Button variant="cancel" onClick={() => actions.startPlayer(String(screen.artifact_id))}>
+          {text("session_done.again")}
         </Button>
         <Button onClick={() => actions.closeSession()}>{text("session_done.close")}</Button>
       </Footer>

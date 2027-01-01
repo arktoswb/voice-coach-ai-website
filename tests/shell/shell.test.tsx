@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveApp } from "../../src/app/LiveApp";
 import { config } from "../../src/core/config";
@@ -93,5 +93,40 @@ describe("app shell", () => {
     );
     for (const font of Object.values(config["content/fonts.json"].fonts).filter((f) => f.license))
       expect(screen.getByText(font.license!.copyright)).toBeTruthy();
+  });
+
+  describe("the settings of an app", () => {
+    const { settings_panel_min_width: wide } = config["system/shell.json"];
+    const settingsRow = () =>
+      screen.queryByRole("button", {
+        name: config["content/user_menu.json"].items.find((i) => i.id === "settings")!.label,
+      });
+    const draw = (width: number) => {
+      vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(width);
+      render(<LiveApp />);
+      fireEvent.click(screen.getByRole("button", { name: text("header.open_menu") }));
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it("are in a panel when it is wide, with no row in the menu", () => {
+      draw(wide);
+      const panel = within(screen.getByRole("complementary", { name: text("settings.title") }));
+      expect(settingsRow()).toBeNull();
+      // The panel has the menu button, so there is no header.
+      expect(screen.queryByRole("banner")).toBeNull();
+      expect(panel.getByRole("button", { name: text("header.open_menu") })).toBeTruthy();
+      const other = allThemes.find((t) => t.id !== config["content/themes.json"].default)!;
+      fireEvent.click(panel.getByRole("radio", { name: other.name }));
+      expect(panel.getByRole("radio", { name: other.name }).getAttribute("aria-checked")).toBe("true");
+      // The voice is a logged-in user's.
+      expect(panel.queryByRole("radiogroup", { name: text("settings.voice") })).toBeNull();
+    });
+
+    it("open from the menu when it is narrower", () => {
+      draw(wide - 1);
+      expect(screen.queryByRole("complementary")).toBeNull();
+      expect(screen.getByRole("banner")).toBeTruthy();
+      expect(settingsRow()).not.toBeNull();
+    });
   });
 });

@@ -1,0 +1,7 @@
+{
+  "description": "The feature request and contact message forms. They are off unless the environment value named in enabled_by is true when the website starts or is built. The name must start with VITE_, or Vite does not pass it on. The limits are the service's, from API_USER.md: the fields stop there.",
+  "enabled_by": "VITE_FEEDBACK_FORMS",
+  "max_message_length": 5000,
+  "max_name_length": 100,
+  "max_email_length": 200
+}

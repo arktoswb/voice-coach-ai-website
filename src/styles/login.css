@@ -50,7 +50,7 @@
   width: 100%;
   min-height: 48px;
   padding: 8px 16px;
-  border: 1px solid var(--theme-component-15);
+  border: 1px solid var(--theme-border, var(--theme-component-15));
   border-radius: var(--theme-control-radius);
   background: var(--theme-window);
   color: var(--theme-window-text);

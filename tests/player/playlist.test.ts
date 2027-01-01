@@ -32,13 +32,22 @@ describe("playlist", () => {
     expect(sorted(steps.slice(6))).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
-  it("draws random steps, which can come twice in a row", () => {
+  it("draws random steps, which can come twice in a row, with no end and no need for repeat", () => {
     const playlist = createPlaylist(3, { ...plain, random: true }, () => 0.5);
-    expect(walk(playlist, 10)).toEqual([1, 1, 1]);
+    expect(walk(playlist, 10)).toEqual(Array(10).fill(1));
+    expect(playlist.upcoming()).toBe(1);
+  });
+
+  it("ends again once random is turned off", () => {
+    const playlist = createPlaylist(3, { ...plain, random: true });
+    walk(playlist, 7);
+    playlist.change({ random: false });
+    expect(walk(playlist, 10).length).toBeLessThanOrEqual(3);
+    expect(playlist.upcoming()).toBeNull();
   });
 
   it("announces the step that comes, also over the turn of a round", () => {
-    const playlist = createPlaylist(4, { ...plain, random: true, repeat: true });
+    const playlist = createPlaylist(4, { ...plain, random: true });
     for (let i = 0; i < 40; i++) {
       const announced = playlist.upcoming();
       playlist.next();

@@ -11,11 +11,11 @@ export function SessionLogScreen() {
   const { actions } = useApp();
   const entries = useData("session_log");
   return (
-    <div className="screen-body">
-      <h2 className="screen-title">{text("session_log.title")}</h2>
-      <Button className="create-open" onClick={() => actions.openLogEntry(null)}>
-        {text("session_log.add")}
-      </Button>
+    <div className="screen-body list-page">
+      <div className="list-head">
+        <h2 className="screen-title">{text("session_log.title")}</h2>
+        <Button onClick={() => actions.openLogEntry(null)}>{text("session_log.add")}</Button>
+      </div>
       <DataStatus data={entries} />
       {entries.status === "ready" && entries.value.length === 0 && (
         <p className="card-text card-text--dim">{text("session_log.empty")}</p>

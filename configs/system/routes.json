@@ -16,7 +16,7 @@
     },
     "artifact": {
       "path": "/artifacts/{artifact_id}",
-      "query": [],
+      "query": ["remake_task_id"],
       "requires_login": true
     },
     "player": {
@@ -36,6 +36,11 @@
       "query": ["task_id"],
       "requires_login": true
     },
+    "create_manual": {
+      "path": "/create/by-hand",
+      "query": [],
+      "requires_login": true
+    },
     "session_log": {
       "path": "/session-log",
       "query": [],
@@ -43,6 +48,16 @@
     },
     "settings": {
       "path": "/settings",
+      "query": [],
+      "requires_login": false
+    },
+    "feature_request": {
+      "path": "/feature-request",
+      "query": [],
+      "requires_login": true
+    },
+    "contact_message": {
+      "path": "/contact",
       "query": [],
       "requires_login": false
     }

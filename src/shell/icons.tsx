@@ -24,12 +24,6 @@ export const CloseIcon = () => (
   </svg>
 );
 
-export const ChevronRightIcon = () => (
-  <svg {...base}>
-    <path d="M10 6l6 6-6 6" />
-  </svg>
-);
-
 export const ChevronUpIcon = () => (
   <svg {...base}>
     <path d="M6 14l6-6 6 6" />
@@ -73,6 +67,19 @@ export const ClockIcon = () => (
   <svg {...base}>
     <circle cx="12" cy="12" r="9" />
     <path d="M12 7v5l3 2" />
+  </svg>
+);
+
+// A light bulb.
+export const IdeaIcon = () => (
+  <svg {...base}>
+    <path d="M9 17c0-2.5-3-3.5-3-7.5a6 6 0 0 1 12 0c0 4-3 5-3 7.5zM10 20.5h4" />
+  </svg>
+);
+
+export const MailIcon = () => (
+  <svg {...base}>
+    <path d="M4 6h16v12H4zM4 7l8 6 8-6" />
   </svg>
 );
 

@@ -67,6 +67,7 @@ const WebToolsSchema = z.object({
 const ShellSchema = z.object({
   description: z.string(),
   overlay_transition_ms: z.number().int().nonnegative(),
+  settings_panel_min_width: z.number().int().positive(),
   toast_ms: z.number().int().positive(),
   error_toast_ms: z.number().int().positive(),
   theme_storage_key: z.string(),
@@ -171,10 +172,13 @@ const ThemesSchema = z
           }),
           shape: z.object({
             control_radius: z.number().nonnegative(),
+            round_radius_percent: z.number().min(0).max(50),
             panel_radius: z.number().nonnegative(),
             control_padding_y: z.number().nonnegative(),
             control_padding_x: z.number().nonnegative(),
           }),
+          border: ColorRef.optional(),
+          selection: hexColor.optional(),
           action_card: z.object({
             radius: z.number().nonnegative(),
             tile_radius: z.number().nonnegative(),
@@ -211,7 +215,16 @@ const UserMenuSchema = z.object({
   description: z.string(),
   items: z.array(
     z.object({
-      id: z.enum(["artifacts", "session_log", "settings", "licenses", "logout"]),
+      id: z.enum([
+        "artifacts",
+        "session_log",
+        "settings",
+        "feature_request",
+        "contact_message",
+        "licenses",
+        "logout",
+        "delete_user",
+      ]),
       label: z.string(),
       requires_login: z.boolean(),
     }),
@@ -290,6 +303,8 @@ const ArtifactEditingSchema = z.object({
   description: z.string(),
   limits: z.object({
     max_steps: z.number().int().positive(),
+    title_max_length: z.number().int().positive(),
+    description_max_length: z.number().int().positive(),
     text_max_length: z.number().int().positive(),
     answer_max_length: z.number().int().positive(),
     max_seconds: z.number().int().positive(),
@@ -304,6 +319,26 @@ const ArtifactEditingSchema = z.object({
       "seconds_by starts from 0, and goes up",
     ),
   save_after_seconds: z.number().positive(),
+});
+
+const AiRequestsSchema = z.object({
+  description: z.string(),
+  max_prompt_length: z.number().int().positive(),
+  suggestions: z.object({
+    start_ms: z.number().int().positive(),
+    type_ms: z.number().int().positive(),
+    erase_ms: z.number().int().positive(),
+    shown_ms: z.number().int().positive(),
+    between_ms: z.number().int().positive(),
+  }),
+});
+
+const FeedbackSchema = z.object({
+  description: z.string(),
+  enabled_by: z.string().regex(/^VITE_[A-Z0-9_]+$/),
+  max_message_length: z.number().int().positive(),
+  max_name_length: z.number().int().positive(),
+  max_email_length: z.number().int().positive(),
 });
 
 const SessionLogSchema = z.object({ description: z.string(), max_text_length: z.number().int().positive() });
@@ -430,6 +465,8 @@ export const CONFIG_FILES = {
   "content/player.json": PlayerSchema,
   "content/session_log.json": SessionLogSchema,
   "content/artifact_editing.json": ArtifactEditingSchema,
+  "content/ai_requests.json": AiRequestsSchema,
+  "content/feedback.json": FeedbackSchema,
   "content/text.json": TextSchema,
   "telemetry/events.json": EventsSchema,
   "telemetry/format.json": TelemetryFormatSchema,
@@ -501,6 +538,9 @@ export function bundledConfigFiles(): Record<string, unknown> {
 }
 
 export const config: Config = loadConfig(bundledConfigFiles());
+
+/** Whether whoever runs the website turned the feature request and contact forms on. */
+export const feedbackEnabled = (): boolean => import.meta.env[config["content/feedback.json"].enabled_by] === "true";
 
 /** The website's own version: the last entry of configs/versions.json. */
 export const clientVersion: string = config["versions.json"].versions.at(-1)!.version;

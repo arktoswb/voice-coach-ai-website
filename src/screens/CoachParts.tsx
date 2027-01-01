@@ -25,10 +25,23 @@ export function FlowSteps({ at }: { at: (typeof FLOW)[number] }) {
 }
 
 /** A setting with what it does, on or off. */
-export function Switch(props: { title: string; description: string; on: boolean; onChange: (on: boolean) => void }) {
-  const { title, description, on, onChange } = props;
+export function Switch(props: {
+  title: string;
+  description: string;
+  on: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const { title, description, on, disabled = false, onChange } = props;
   return (
-    <button type="button" role="switch" className="switch-row" aria-checked={on} onClick={() => onChange(!on)}>
+    <button
+      type="button"
+      role="switch"
+      className="switch-row"
+      aria-checked={on}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+    >
       <span className="switch-text">
         <span className="switch-title">{title}</span>
         <span className="switch-description">{description}</span>

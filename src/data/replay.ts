@@ -26,8 +26,15 @@ function counted<T>(list: T[] | undefined, count: unknown): Loaded<T[]> {
   return given(list);
 }
 
-/** The open artifact with the title and settings its screen recorded, and the rest as passed in. */
-function withRecorded(artifacts: Artifact[], state: AppState): Artifact[] {
+/**
+ * The artifacts with the AI access the events tell, the open one also with the title and
+ * settings its screen recorded, and the rest as passed in.
+ */
+function withRecorded(passed: Artifact[], state: AppState): Artifact[] {
+  const artifacts = passed.map((artifact) => {
+    const ai_can_read = state.aiAccess.get(String(artifact.id));
+    return ai_can_read === undefined ? artifact : { ...artifact, document: { ...artifact.document, ai_can_read } };
+  });
   const screen = baseScreen(state);
   if (screen.screen !== "artifact") return artifacts;
   const open = artifactById(artifacts, screen.artifact_id);

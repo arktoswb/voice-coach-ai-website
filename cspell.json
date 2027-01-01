@@ -3,6 +3,8 @@
   "language": "en",
   "ignorePaths": ["node_modules", "dist", "package-lock.json", "public/fonts", "*.svg"],
   "words": [
+    "Consolas",
+    "Menlo",
     "worklet",
     "alertdialog",
     "autoplay",

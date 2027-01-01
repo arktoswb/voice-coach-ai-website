@@ -1,5 +1,5 @@
 {
-  "description": "The color themes a user can pick, in display order, with the same slots and values as the mobile app. Each theme becomes a .theme-<id> class of CSS variables (src/theme/themeCss.ts): one per color slot, and one per opacity listed in alphas, such as --theme-text-60 for text at 60%. Ids are the values the service stores in the theme setting (configs/services/users.json in the service repo). An unknown id falls back to default. A theme also names its font from fonts.json, its font sizes in px, and its shape in px, which the mobile app's themes do not have: control_radius, the corners of buttons, fields, theme rows and toasts; panel_radius, the corners of dialogs, windows and menus; control_padding_y and control_padding_x, the space inside a button. Then its action card shape: radius and tile_radius in px; border, fill and frame_color as a hex color, a slot at an opacity such as component_10, or null for none; frame is none or corner_brackets.",
+  "description": "The color themes a user can pick, in display order, with the same slots and values as the mobile app. Each theme becomes a .theme-<id> class of CSS variables (src/theme/themeCss.ts): one per color slot, and one per opacity listed in alphas, such as --theme-text-60 for text at 60%. Ids are the values the service stores in the theme setting (configs/services/users.json in the service repo). An unknown id falls back to default. A theme also names its font from fonts.json, its font sizes in px, and its shape in px, which the mobile app's themes do not have: control_radius, the corners of buttons, fields, theme rows and toasts; round_radius_percent, the corners of round things such as icon buttons and step numbers, in %, 50 for a circle and 0 for a square; panel_radius, the corners of dialogs, windows and menus; control_padding_y and control_padding_x, the space inside a button. border, which a theme may leave out, is one color for every line, in place of the faint one each place has, and also outlines buttons and switches; selection, which it may leave out too, is the color behind selected text. Cyan uses both to look like a terminal. Then its action card shape: radius and tile_radius in px; border, fill and frame_color as a hex color, a slot at an opacity such as component_10, or null for none; frame is none or corner_brackets.",
   "default": "black",
   "slots": {
     "bg": "Screen background.",
@@ -51,7 +51,13 @@
       },
       "font": "system",
       "font_sizes": { "small": 12, "body": 14, "title": 18 },
-      "shape": { "control_radius": 8, "panel_radius": 16, "control_padding_y": 10, "control_padding_x": 20 },
+      "shape": {
+        "control_radius": 8,
+        "round_radius_percent": 50,
+        "panel_radius": 16,
+        "control_padding_y": 10,
+        "control_padding_x": 20
+      },
       "action_card": { "radius": 8, "tile_radius": 12, "border": "component_10", "fill": null, "frame": "none" }
     },
     {
@@ -72,29 +78,43 @@
       },
       "font": "system",
       "font_sizes": { "small": 12, "body": 14, "title": 18 },
-      "shape": { "control_radius": 8, "panel_radius": 16, "control_padding_y": 10, "control_padding_x": 20 },
+      "shape": {
+        "control_radius": 8,
+        "round_radius_percent": 50,
+        "panel_radius": 16,
+        "control_padding_y": 10,
+        "control_padding_x": 20
+      },
       "action_card": { "radius": 8, "tile_radius": 12, "border": "component_10", "fill": null, "frame": "none" }
     },
     {
       "id": "cyan",
       "name": "Cyan",
       "colors": {
-        "bg": "#2a2a2a",
+        "bg": "#2b2b2b",
         "text": "#c0e3fb",
         "component": "#c0e3fb",
-        "window": "#323231",
+        "window": "#2b2b2b",
         "window_text": "#c0e3fb",
         "window_component": "#c0e3fb",
-        "highlight": "#fcc3e2",
-        "window_highlight": "#fcc3e2",
+        "highlight": "#fcc4e3",
+        "window_highlight": "#fcc4e3",
         "icon": "#c0e3fb",
-        "highlight_card": "#464043",
-        "highlight_tile": "#584d53"
+        "highlight_card": "#484044",
+        "highlight_tile": "#5a4d54"
       },
-      "font": "system",
-      "font_sizes": { "small": 12, "body": 14, "title": 18 },
-      "shape": { "control_radius": 8, "panel_radius": 16, "control_padding_y": 10, "control_padding_x": 20 },
-      "action_card": { "radius": 8, "tile_radius": 12, "border": "component_10", "fill": null, "frame": "none" }
+      "font": "monaco",
+      "font_sizes": { "small": 12, "body": 13, "title": 16 },
+      "shape": {
+        "control_radius": 0,
+        "round_radius_percent": 0,
+        "panel_radius": 0,
+        "control_padding_y": 10,
+        "control_padding_x": 20
+      },
+      "border": "component_100",
+      "selection": "#464d95",
+      "action_card": { "radius": 0, "tile_radius": 0, "border": "component_100", "fill": null, "frame": "none" }
     },
     {
       "id": "ocean",
@@ -114,7 +134,13 @@
       },
       "font": "system",
       "font_sizes": { "small": 12, "body": 14, "title": 18 },
-      "shape": { "control_radius": 8, "panel_radius": 16, "control_padding_y": 10, "control_padding_x": 20 },
+      "shape": {
+        "control_radius": 8,
+        "round_radius_percent": 50,
+        "panel_radius": 16,
+        "control_padding_y": 10,
+        "control_padding_x": 20
+      },
       "action_card": { "radius": 8, "tile_radius": 12, "border": "component_10", "fill": null, "frame": "none" }
     },
     {
@@ -135,7 +161,13 @@
       },
       "font": "chakra_petch",
       "font_sizes": { "small": 12, "body": 14, "title": 18 },
-      "shape": { "control_radius": 4, "panel_radius": 8, "control_padding_y": 10, "control_padding_x": 20 },
+      "shape": {
+        "control_radius": 4,
+        "round_radius_percent": 50,
+        "panel_radius": 8,
+        "control_padding_y": 10,
+        "control_padding_x": 20
+      },
       "action_card": {
         "radius": 4,
         "tile_radius": 6,

@@ -1,7 +1,9 @@
 {
-  "description": "Editing an artifact's steps on its page. limits are the service's, from COACH_ARTIFACT_SCHEMA.md in the service repo: the editor stops there, since the service cuts or drops what is over them. defaults are the amounts a step gets when it is added, or when the artifact is first measured that way. reps_by is how much one press of plus or minus changes reps; seconds_by does the same for seconds, by how long the step is now: the last entry whose from is not over it. Changes are saved together, once none was made for save_after_seconds, since each save takes one of the changes the service can undo.",
+  "description": "Editing an artifact's title, description and steps, on its page and in the form that makes one by hand. limits are the service's, from COACH_ARTIFACT_SCHEMA.md in the service repo: the editor stops there, since the service cuts or drops what is over them. defaults are the amounts a step gets when it is added, or when the artifact is first measured that way. reps_by is how much one press of plus or minus changes reps; seconds_by does the same for seconds, by how long the step is now: the last entry whose from is not over it. Changes are saved together, once none was made for save_after_seconds, since each save takes one of the changes the service can undo.",
   "limits": {
     "max_steps": 200,
+    "title_max_length": 200,
+    "description_max_length": 500,
     "text_max_length": 300,
     "answer_max_length": 300,
     "max_seconds": 86400,

@@ -3,23 +3,47 @@ import { useApp } from "../app/AppContext";
 import { text } from "../core/text";
 import { useData } from "../data/data";
 import { Button, IconButton } from "../shell/Button";
+import { MenuButton } from "../shell/Header";
 import { PlayIcon, StopIcon } from "../shell/icons";
 import { ModalWindow } from "../shell/ModalWindow";
 import { themeClass } from "../theme/themeCss";
 import { allThemes } from "../theme/themes";
 import { DataStatus } from "./DataStatus";
 
-/** The settings screen, in the picked theme: the theme, and for a logged-in user the coach's voice. A tap applies at once. */
+/** The settings in a panel on the left, for an app wide enough to keep them next to its screen. It has the menu button, so there is no header. */
+export function SettingsPanel() {
+  return (
+    <aside className="side-panel settings-panel" aria-label={text("settings.title")}>
+      <div className="side-panel-head">
+        <MenuButton />
+        <h2 className="side-panel-title">{text("settings.title")}</h2>
+      </div>
+      <Settings />
+    </aside>
+  );
+}
+
+/** The settings screen, a window over the one it was opened from. */
 export function SettingsWindow() {
   const { state, actions } = useApp();
   return (
     <ModalWindow open={state.screen.screen === "settings"} title={text("settings.title")} onClose={actions.back}>
-      <ThemePicker />
-      {state.userId !== null && <VoicePicker />}
+      <Settings />
       <Button className="settings-done" onClick={actions.back}>
         {text("settings.done")}
       </Button>
     </ModalWindow>
+  );
+}
+
+/** In the picked theme: the theme, and for a logged-in user the coach's voice. A tap applies at once. */
+function Settings() {
+  const { state } = useApp();
+  return (
+    <>
+      <ThemePicker />
+      {state.userId !== null && <VoicePicker />}
+    </>
   );
 }
 

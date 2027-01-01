@@ -112,13 +112,13 @@ A bare list of records is also an input, with no data.
 `data`: what the records need that their events do not show, as it is now, by kind. Optional, and every kind in it is optional.
 
 - `users`: a user id, as a string, to that user's settings now: `theme` and `voice_id`, as the `users` entity of the service's change feed holds them. Either may be left out. Send the users `replay_needs` lists, or every user in the session.
-- `artifacts`: a user id to the list of that user's artifacts now, newest first, each as `GET /artifacts` in the service's `API_USER.md` answers it. The page reads `id`, `updated_at` and the `document` fields above; more fields are fine. `updated_at` is optional: with it, the page says when an artifact was changed after the user saw it.
+- `artifacts`: a user id to the list of that user's artifacts now, newest first, each as `GET /artifacts` in the service's `API_USER.md` answers it. The page reads `id`, `updated_at` and the `document` fields above; more fields are fine. `updated_at` is optional: with it, the page says when an artifact was changed after the user saw it. `document.remake_placeholders` is optional too: the first one shows in the empty remake box.
   The page asks for them for the list, an open artifact, and a coach player that recorded no `step_text`, as website versions before the player did. A player that recorded it shows its steps from the events alone.
 - `session_log`: a user id to the list of that user's Session Log entries now, newest first, each as `GET /session-log` answers it. The page reads `id`, `text` and `created_at`.
 - `content`: data that is the same for every user, by name. `replay_needs` lists the names.
   - `login_users`: the users the login screen lists, as `users` in `GET /users`.
   - `example_prompts`: as `prompts` in `GET /content/example-prompts`.
-  - `voices`: the whole answer of `GET /content/voices`.
+  - `voices`: the whole answer of `GET /content/voices`. Needed for most desktop sessions: a wide app shows the settings next to every screen.
 
 ## Where the data comes from
 

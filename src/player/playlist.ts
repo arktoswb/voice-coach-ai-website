@@ -4,9 +4,9 @@
 export interface PlaylistSettings {
   /** Every step once a round, in a mixed order. */
   shuffle: boolean;
-  /** Each step drawn by chance, so one can come twice. Never on together with shuffle. */
+  /** Each step drawn by chance, so one can come twice, with no end. Never on together with shuffle. */
   random: boolean;
-  /** Another round after the last step. */
+  /** Another round after the last step. Changes nothing while random is on. */
   repeat: boolean;
 }
 
@@ -15,7 +15,7 @@ export interface Playlist {
   /** Changes the order of what is still to come. What was played stays, and so does the current step. */
   change(change: Partial<PlaylistSettings>): void;
   current(): number;
-  /** The step after this one, or null on the last. */
+  /** The step after this one, or null on the last. Never null without an end. */
   upcoming(): number | null;
   /** Goes to the next step. False on the last, where it stays. */
   next(): boolean;
@@ -29,6 +29,9 @@ export function withChange(settings: PlaylistSettings, change: Partial<PlaylistS
   if (next.shuffle && next.random) return change.shuffle ? { ...next, random: false } : { ...next, shuffle: false };
   return next;
 }
+
+/** Whether the steps go on until the user finishes. */
+export const isEndless = ({ random, repeat }: { random: boolean; repeat: boolean }): boolean => random || repeat;
 
 export function createPlaylist(count: number, start: PlaylistSettings, chance: () => number = Math.random): Playlist {
   let settings = withChange(start, {});
@@ -66,14 +69,14 @@ export function createPlaylist(count: number, start: PlaylistSettings, chance: (
     current: () => order[position],
     upcoming() {
       if (position + 1 < order.length) return order[position + 1];
-      return settings.repeat ? nextRound()[0] : null;
+      return isEndless(settings) ? nextRound()[0] : null;
     },
     next() {
       if (position + 1 < order.length) {
         position += 1;
         return true;
       }
-      if (!settings.repeat) return false;
+      if (!isEndless(settings)) return false;
       order = nextRound();
       following = null;
       position = 0;

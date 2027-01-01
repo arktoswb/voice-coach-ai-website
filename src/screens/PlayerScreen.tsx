@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useApp } from "../app/AppContext";
-import type { PlayerView, ScreenState } from "../app/state";
+import { EMPTY_REQUEST, isBusy, type PlayerView, type ScreenState } from "../app/state";
 import { config, type PlayerCommand } from "../core/config";
 import { clock, stepAmount } from "../core/format";
 import { text } from "../core/text";
@@ -46,6 +46,8 @@ function Player({ screen }: { screen: ScreenState }) {
   const right = phase === "answer" && screen.answer_right === true;
   const finish: PlayerCommand = screen.step_reps !== undefined && phase === "step" ? "done" : "next";
   const quiet = phase !== "step" && !right;
+  // These are the artifact's own settings, and an edit while AI works would cancel the remake.
+  const locked = isBusy(state.remakes.get(String(screen.artifact_id)) ?? EMPTY_REQUEST);
   return (
     <div className="screen-body coach-page player">
       <FlowSteps at="coach" />
@@ -97,18 +99,24 @@ function Player({ screen }: { screen: ScreenState }) {
       </div>
 
       <div className="player-playlist" role="group" aria-label={text("player.playlist")}>
-        {PLAYLIST.map(([setting, label]) => (
-          <button
-            key={setting}
-            type="button"
-            className="player-toggle"
-            aria-pressed={screen[setting] === true}
-            onClick={() => actions.changePlaylist({ [setting]: screen[setting] !== true })}
-          >
-            {text(label)}
-          </button>
-        ))}
+        {PLAYLIST.map(([setting, label]) => {
+          // Random has no end, whatever repeat is set to.
+          const implied = setting === "repeat" && screen.random === true;
+          return (
+            <button
+              key={setting}
+              type="button"
+              className="player-toggle"
+              aria-pressed={implied || screen[setting] === true}
+              disabled={locked || implied}
+              onClick={() => actions.changePlaylist({ [setting]: screen[setting] !== true })}
+            >
+              {text(label)}
+            </button>
+          );
+        })}
       </div>
+      {locked && <p className="player-locked">{text("player.playlist_locked")}</p>}
       <Footer>
         <Button variant="cancel" onClick={() => actions.playerCommand("exit")}>
           {text("player.finish")}
@@ -132,13 +140,17 @@ function nextOf(screen: ScreenState, phase: string): string | null {
   return amount === null ? text("player.next_up", { step }) : text("player.next_up_amount", { step, amount });
 }
 
-/** Steps drawn by chance without an end have no total. */
-const isEndless = (screen: ScreenState) => screen.random === true && screen.repeat === true;
+/** Steps drawn by chance have no end, so no total. */
+const hasNoTotal = (screen: ScreenState) => screen.random === true;
+
+/** Which step it is: of the round, or of the session where a round means nothing. */
+const numberOf = (screen: ScreenState): number =>
+  hasNoTotal(screen) ? Number(screen.steps_done ?? 0) + 1 : Number(screen.step_number ?? Number(screen.step_index) + 1);
 
 function placeOf(screen: ScreenState): string {
   const { step_number: step, round_length: total, round_number: round } = screen;
   if (step === undefined || total === undefined || round === undefined) return "";
-  if (isEndless(screen)) return text("player.step", { step: Number(screen.steps_done ?? 0) + 1 });
+  if (hasNoTotal(screen)) return text("player.step", { step: numberOf(screen) });
   const place = { step: String(step), total: String(total), round: String(round) };
   return text(screen.repeat === true ? "player.step_in_round" : "player.step_of", place);
 }
@@ -150,7 +162,7 @@ function partLeft(screen: ScreenState): number {
   const { step_seconds: seconds, step_number: step, round_length: total } = screen;
   if (screen.phase === "ready") return share(screen.seconds_left ?? timing.ready_seconds, timing.ready_seconds);
   if (seconds !== undefined && screen.phase !== "answer") return share(screen.seconds_left ?? seconds, seconds);
-  return isEndless(screen) || step === undefined || total === undefined
+  return hasNoTotal(screen) || step === undefined || total === undefined
     ? 1
     : share(Number(total) - Number(step) + 1, total);
 }
@@ -167,7 +179,7 @@ function Dial({ screen, quiet }: { screen: ScreenState; quiet: boolean }) {
     ? [Number(left), Number(left) === 1 ? "unit_second" : "unit_seconds"]
     : reps !== undefined
       ? [Number(reps), Number(reps) === 1 ? "unit_rep" : "unit_reps"]
-      : [Number(screen.step_number ?? Number(screen.step_index) + 1), "unit_step"];
+      : [numberOf(screen), "unit_step"];
   const part = partLeft(screen);
   return (
     <div className={quiet ? "player-dial player-dial--quiet" : "player-dial"}>

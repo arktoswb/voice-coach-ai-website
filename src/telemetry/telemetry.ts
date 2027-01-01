@@ -18,6 +18,8 @@ export interface TrackInput {
 export interface Telemetry {
   track(event: string, input?: TrackInput): void;
   setUserId(userId: string | null): void;
+  /** Drops the events of a deleted user that were not sent, also those of a send that fails later. */
+  forgetUser(userId: string): void;
   /** Sends what is queued now, one request at a time. */
   flush(): Promise<void>;
   /**
@@ -57,6 +59,8 @@ export function createTelemetry(options: TelemetryOptions): Telemetry {
 
   let userId: string | null = null;
   let queue: Pending[] = [];
+  const forgotten = new Set<string>();
+  const isKept = ({ event }: Pending) => event.user_id == null || !forgotten.has(event.user_id);
   // One drain at a time, shared by every flush that comes while it runs, so batches go
   // one request after another, in queue order, and a failed one waits for the timer.
   let draining: Promise<void> | null = null;
@@ -105,13 +109,12 @@ export function createTelemetry(options: TelemetryOptions): Telemetry {
       }
       // The request failed: put the batch back, with the same event ids, so a resend
       // that the service already stored is dropped there as a duplicate.
-      const retry = batch
+      const kept = batch.filter(isKept);
+      const retry = kept
         .map((p) => ({ ...p, attempts: p.attempts + 1 }))
         .filter((p) => p.attempts < sending.max_attempts);
-      if (retry.length < batch.length)
-        log.error(
-          `telemetry: dropped ${batch.length - retry.length} events after ${sending.max_attempts} failed sends`,
-        );
+      if (retry.length < kept.length)
+        log.error(`telemetry: dropped ${kept.length - retry.length} events after ${sending.max_attempts} failed sends`);
       queue = [...retry, ...queue].slice(-sending.max_queue);
       throw error;
     }
@@ -190,6 +193,10 @@ export function createTelemetry(options: TelemetryOptions): Telemetry {
     setUserId: (id) => {
       userId = id;
     },
+    forgetUser: (id) => {
+      forgotten.add(id);
+      queue = queue.filter(isKept);
+    },
     flush,
     sendOnHide,
     start,
@@ -206,6 +213,7 @@ function isTelemetryResponse(body: unknown): body is TelemetryResponse {
 export const replayTelemetry: Telemetry = {
   track: () => undefined,
   setUserId: () => undefined,
+  forgetUser: () => undefined,
   flush: () => Promise.resolve(),
   sendOnHide: () => undefined,
   start: () => () => undefined,

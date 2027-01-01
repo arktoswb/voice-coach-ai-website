@@ -1,8 +1,8 @@
 // The screens by URL, as configs/system/routes.json maps them. A route holds what is
 // open, not what the screen records about it: #/artifacts/7, not its step count.
 
-import { config } from "../core/config";
-import { isFullScreen, type ScreenState } from "./state";
+import { config, feedbackEnabled } from "../core/config";
+import { isFeedback, isFullScreen, type ScreenState } from "./state";
 
 const routes = config["system/routes.json"];
 
@@ -84,7 +84,7 @@ export function placeOf(hash: string): Place | null {
  */
 function allowed(screen: ScreenState | null, loggedIn: boolean, open: ScreenState | null): ScreenState {
   const start = { screen: loggedIn ? routes.home : routes.login };
-  if (!screen) return start;
+  if (!screen || (isFeedback(screen.screen) && !feedbackEnabled())) return start;
   const fits = loggedIn ? screen.screen !== routes.login : !routes.screens[screen.screen].requires_login;
   if (!fits) return start;
   const { opens_as } = routes.screens[screen.screen];

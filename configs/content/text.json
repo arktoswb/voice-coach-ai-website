@@ -46,8 +46,12 @@
   "artifact_list": {
     "title": "Artifacts",
     "create": "New artifact",
+    "create_manual": "Create by hand",
     "open": "Open {title}",
     "delete": "Delete {title}",
+    "ai_access": "AI can read",
+    "ai_access_of": "AI can read {title}",
+    "ai_access_description": "AI may look at these while it creates or remakes your other artifacts.",
     "empty_title": "Nothing here yet"
   },
   "artifact": {
@@ -70,13 +74,14 @@
       },
       "random": {
         "title": "Random",
-        "description": "Each step picked by chance; one can repeat"
+        "description": "Each step picked by chance, until you finish"
       },
       "repeat": {
         "title": "Repeat",
         "description": "Start again after the last step, until you finish"
       }
     },
+    "repeat_implied": "Always on with Random, which has no last step",
     "total_reps": "total reps",
     "planned": "planned",
     "rounds": "rounds",
@@ -94,6 +99,7 @@
     "edit": {
       "name": "Step",
       "answer": "Answer",
+      "answer_placeholder": "Answer, if the step is a question",
       "rename": "Edit {step}",
       "remove": "Remove {step}",
       "up": "Move {step} up",
@@ -101,11 +107,26 @@
       "less": "Less of {step}",
       "more": "More of {step}",
       "add": "Add a step",
+      "add_question": "Add a question",
       "add_now": "Add",
       "full": "No more steps fit"
     },
     "not_saved": "The change was not saved: {reason}",
-    "repaired": "Saved, with a change: {repairs}"
+    "repaired": "Saved, with a change: {repairs}",
+    "title": {
+      "label": "Title",
+      "edit": "Edit the title"
+    },
+    "description": {
+      "label": "Description",
+      "edit": "Edit the description",
+      "add": "Add a description"
+    },
+    "ai_access": {
+      "label": "AI access",
+      "title": "AI can read this artifact",
+      "description": "When on, AI may look at it while it creates or remakes your other artifacts."
+    }
   },
   "player": {
     "leave": "Back to the artifact",
@@ -136,6 +157,7 @@
     "next": "Next",
     "done": "Done",
     "playlist": "Playlist",
+    "playlist_locked": "AI is remaking this artifact. You can change these when it is done.",
     "shuffle": "Shuffle",
     "random": "Random",
     "repeat_all": "Repeat all",
@@ -200,6 +222,31 @@
     "failed": "The artifact was not created: {reason}",
     "forgotten": "This request is no longer known. If AI finished it, the artifact is in your list."
   },
+  "remake": {
+    "label": "Change it with AI",
+    "placeholder": "Say what to change.",
+    "submit": "Remake",
+    "waiting": "AI is remaking your artifact. This can take a minute. You can play it meanwhile, and edit it when AI is done.",
+    "gave_up": "This takes longer than usual. AI goes on, and the artifact changes when it is ready. An edit you make before that cancels the remake.",
+    "ready": "{title} is remade.",
+    "ready_new": "Your request did not fit the old artifact, so AI made a new one: {title}. The old one is unchanged.",
+    "earlier": "AI is still working on your earlier request for this artifact.",
+    "failed": "The artifact was not remade: {reason}",
+    "forgotten": "This request is no longer known. If AI finished it, the artifact shows the change, or a new one is in your list."
+  },
+  "create_manual": {
+    "title": "Create by hand",
+    "name": "Title",
+    "name_placeholder": "Morning yoga",
+    "steps": "Steps",
+    "quiz": {
+      "title": "Quiz",
+      "description": "Each question has an answer, which the coach checks and says"
+    },
+    "hint": "Add the steps in order. Count or Time gives each step an amount. Shuffle, random and repeat are set on the next page.",
+    "submit": "Create",
+    "failed": "The artifact was not created: {reason}"
+  },
   "session_log": {
     "title": "Session Log",
     "add": "New entry",
@@ -211,10 +258,36 @@
     "label": "Entry",
     "placeholder": "What did you do, and how did it go?"
   },
+  "feature_request": {
+    "title": "Request a feature",
+    "intro": "What should the coach or this website be able to do?",
+    "message": "Your request",
+    "placeholder": "A timer that counts down out loud.",
+    "submit": "Send",
+    "sent": "Thank you. Your request was sent.",
+    "failed": "The request was not sent: {reason}"
+  },
+  "contact_message": {
+    "title": "Contact us",
+    "intro": "Ask a question or tell us about a problem. Leave an email address if you want an answer.",
+    "name": "Name (optional)",
+    "email": "Email (optional)",
+    "message": "Your message",
+    "placeholder": "What is it about?",
+    "submit": "Send",
+    "sent": "Thank you. Your message was sent.",
+    "failed": "The message was not sent: {reason}"
+  },
   "delete_dialog": {
     "artifact_title": "Delete this artifact?",
     "session_log_title": "Delete this entry?",
-    "message": "{title} will be deleted for good."
+    "message": "{title} will be deleted for good.",
+    "user_title": "Delete this user?",
+    "user_message": "{name} will be deleted for good, with every artifact and Session Log entry. This cannot be undone."
+  },
+  "delete_user": {
+    "done": "{name} is deleted.",
+    "failed": "The user was not deleted: {reason}"
   },
   "amounts": {
     "steps_one": "1 step",
@@ -282,6 +355,8 @@
     "font": "Font",
     "font_sizes": "Font sizes, px",
     "shape": "Corners and button padding, px",
+    "lines": "Lines and selected text",
+    "lines_hint": "border: one color for every line, such as component_100. selection: a hex color behind selected text. Empty for the usual ones.",
     "action_card": "Action card",
     "shared": "Shared by all themes",
     "alphas": "Opacities, %",
@@ -324,12 +399,16 @@
   "session_done": {
     "title": "Nice work!",
     "saving": "Adding it to your Session Log.",
-    "logged": "Added to your Session Log.",
+    "logged": "Added to your {log}.",
+    "log": "Session Log",
     "not_logged": "It could not be added to your Session Log.",
     "step": "step done",
     "steps": "steps done",
     "active_time": "active time",
-    "to_log": "Session Log",
+    "again": "Do again",
     "close": "Close"
+  },
+  "ai_request": {
+    "waiting": "Waiting"
   }
 }

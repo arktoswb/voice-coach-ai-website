@@ -1,15 +1,18 @@
 import { useApp } from "../app/AppContext";
-import type { ScreenState } from "../app/state";
+import { EMPTY_REQUEST, isBusy, type ScreenState } from "../app/state";
 import { clock } from "../core/format";
 import { text } from "../core/text";
 import { useData } from "../data/data";
 import { artifactById, type Artifact } from "../data/shapes";
 import { kindOf } from "../data/steps";
 import { wordFor } from "../player/commands";
+import { isEndless } from "../player/playlist";
 import { Button, IconButton } from "../shell/Button";
 import { BackIcon } from "../shell/icons";
+import { AiRequestBox } from "./AiRequestBox";
 import { FlowSteps, Footer, Summary, Switch } from "./CoachParts";
 import { DataStatus } from "./DataStatus";
+import { ArtifactDescription, ArtifactTitle } from "./EditInPlace";
 import { PlaceholderScreen } from "./PlaceholderScreen";
 import { StepsEditor } from "./StepsEditor";
 
@@ -32,19 +35,19 @@ function howOf(steps: Steps): string {
 }
 
 /** One round in numbers, and how many there are. */
-function numbersOf(steps: Steps, repeat: boolean): [string, string][] {
+function numbersOf(steps: Steps, endless: boolean): [string, string][] {
   const sum = (of: "seconds" | "reps") => steps.reduce((total, step) => total + (step[of] ?? 0), 0);
   const [seconds, reps] = [sum("seconds"), sum("reps")];
   const items: [string, string][] = [[String(steps.length), text("artifact.steps").toLowerCase()]];
   if (seconds > 0) items.push([clock(seconds), text("artifact.planned")]);
   if (reps > 0) items.push([String(reps), text("artifact.total_reps")]);
-  items.push(repeat ? [text("artifact.endless"), text("artifact.rounds")] : ["1", text("artifact.round")]);
+  items.push(endless ? [text("artifact.endless"), text("artifact.rounds")] : ["1", text("artifact.round")]);
   return items;
 }
 
-/** One open artifact, ready to play: its steps to edit, how they are played, and the start. */
+/** One open artifact, ready to play: its title, description and steps to edit, by hand or by asking AI, how they are played, whether AI can read it, and the start. */
 export function ArtifactScreen({ screen }: { screen: ScreenState }) {
-  const { mode, actions } = useApp();
+  const { mode, state, actions } = useApp();
   const artifacts = useData("artifacts");
   const toList = () => actions.navigate({ screen: "artifact_list" });
   const artifact = artifacts.status === "ready" ? artifactById(artifacts.value, screen.artifact_id) : undefined;
@@ -76,7 +79,11 @@ export function ArtifactScreen({ screen }: { screen: ScreenState }) {
     );
   }
 
-  const { title, description, steps, playlist } = artifact.document;
+  const id = String(artifact.id);
+  const { title, description, steps, playlist, remake_placeholders, ai_can_read } = artifact.document;
+  const remake = state.remakes.get(id) ?? EMPTY_REQUEST;
+  // An edit while AI works would cancel the remake.
+  const locked = isBusy(remake);
   // As the user saw them, for a replay: the artifact may have been changed since.
   const isOn = (setting: (typeof PLAYLIST)[number]) => (screen[setting] ?? playlist[setting]) === true;
   return (
@@ -86,30 +93,68 @@ export function ArtifactScreen({ screen }: { screen: ScreenState }) {
         <IconButton label={text("artifact.to_list")} onClick={toList}>
           <BackIcon />
         </IconButton>
-        <h2 className="screen-title">{title}</h2>
+        <ArtifactTitle key={id} value={title} disabled={locked} onChange={(next) => actions.changeTitle(id, next)} />
       </div>
       {mode === "replay" && changedSince(screen, artifact) && (
         <p className="card-text card-text--dim">{text("replay.artifact_changed")}</p>
       )}
-      {description && <p className="card-text">{description}</p>}
-      <StepsEditor key={artifact.id} artifactId={String(artifact.id)} steps={steps}>
-        <p className="artifact-how">{howOf(steps)}</p>
-      </StepsEditor>
-      <h3 className="artifact-label">{text("artifact.playback")}</h3>
+      <ArtifactDescription
+        key={`description-${id}`}
+        value={description}
+        disabled={locked}
+        onChange={(next) => actions.changeDescription(id, next)}
+      />
+      <AiRequestBox
+        key={`remake-${id}`}
+        id="remake-prompt"
+        words="remake"
+        rows={2}
+        request={remake}
+        suggestions={remake_placeholders}
+        onEdit={(prompt) => actions.editRemake(id, prompt)}
+        onSubmit={() => actions.submitRemake(id)}
+      />
+      <fieldset className="artifact-edit" disabled={locked}>
+        <StepsEditor
+          // Its answers hide each time the page opens, so a quiz is not given away before it is played.
+          key={id}
+          steps={steps}
+          // The service keeps no artifact without steps.
+          minSteps={1}
+          onChange={(change) => actions.changeSteps(id, change)}
+        >
+          <p className="artifact-how">{howOf(steps)}</p>
+        </StepsEditor>
+        <h3 className="artifact-label">{text("artifact.playback")}</h3>
+        <div className="switches">
+          {PLAYLIST.map((setting) => {
+            // Random has no end, whatever repeat is set to.
+            const implied = setting === "repeat" && isOn("random");
+            return (
+              <Switch
+                key={setting}
+                title={text(`artifact.settings.${setting}.title`)}
+                description={text(implied ? "artifact.repeat_implied" : `artifact.settings.${setting}.description`)}
+                on={implied || isOn(setting)}
+                disabled={implied}
+                onChange={(on) => actions.changePlaylist({ [setting]: on })}
+              />
+            );
+          })}
+        </div>
+      </fieldset>
+      <h3 className="artifact-label">{text("artifact.ai_access.label")}</h3>
       <div className="switches">
-        {PLAYLIST.map((setting) => (
-          <Switch
-            key={setting}
-            title={text(`artifact.settings.${setting}.title`)}
-            description={text(`artifact.settings.${setting}.description`)}
-            on={isOn(setting)}
-            onChange={(on) => actions.changePlaylist({ [setting]: on })}
-          />
-        ))}
+        <Switch
+          title={text("artifact.ai_access.title")}
+          description={text("artifact.ai_access.description")}
+          on={ai_can_read}
+          onChange={(on) => actions.setAiAccess(id, on)}
+        />
       </div>
-      <Summary items={numbersOf(steps, isOn("repeat"))} />
+      <Summary items={numbersOf(steps, isEndless({ random: isOn("random"), repeat: isOn("repeat") }))} />
       <Footer>
-        <Button onClick={() => actions.startPlayer(String(artifact.id))}>{text("artifact.start")}</Button>
+        <Button onClick={() => actions.startPlayer(id)}>{text("artifact.start")}</Button>
       </Footer>
     </div>
   );

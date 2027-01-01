@@ -1,0 +1,96 @@
+/* The settings panel on the left of every screen of a wide app (src/shell/useIsWide.ts).
+   It stays next to the page, so it is quieter than it: the page's background, no frame,
+   and small text. */
+.app-body--panel {
+  --side-panel-width: 248px;
+}
+
+.side-panel {
+  flex: 0 0 var(--side-panel-width);
+  overflow-y: auto;
+  padding: 0 16px 12px;
+}
+
+/* As much room on the right, so every page is in the middle of the window. */
+.app-body--panel > .screen {
+  padding-right: var(--side-panel-width);
+}
+
+/* Stays when a low window scrolls the panel, since it has the menu button. */
+.side-panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 60px;
+  padding: 0 8px;
+  background: var(--theme-bg);
+}
+
+.side-panel-title {
+  font-size: var(--theme-font-size-small);
+  font-weight: 700;
+}
+
+/* The title of a page with a list is on the line of the panel's title. */
+.app-body--panel .list-page {
+  padding-top: 12px;
+}
+
+.app-body--panel .list-head {
+  margin-bottom: 24px;
+}
+
+.app-body--panel .list-head .screen-title {
+  margin: 0;
+  line-height: 36px;
+}
+
+/* The column of AI access is a panel too, on the right. Its switches belong to the cards,
+   to be in line with them, so they are placed from there: a card is in the middle of the
+   app, whose width is 100cqw, and its own is 100%. */
+.app-body--panel .list-page--access {
+  padding-right: 32px;
+}
+
+.app-body--panel .ai-access {
+  left: calc(50cqw + 50% - var(--side-panel-width) + 24px);
+}
+
+/* Right over the switches: it starts where the buttons do, under the page's title. */
+.app-body--panel .ai-access-head {
+  top: 48px;
+  bottom: auto;
+  /* Wider than the panel's text, for a description of two lines. */
+  width: 272px;
+}
+
+.app-body--panel .ai-access-title {
+  line-height: 1.4;
+}
+
+.app-body--panel .ai-access-description {
+  display: block;
+  margin-top: 4px;
+  text-wrap: balance;
+  line-height: 1.4;
+  color: var(--theme-text-60);
+}
+
+/* From a card to its switch, with 12px free at both ends. */
+.app-body--panel .ai-access-line {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 12px);
+  display: block;
+  width: calc(50cqw - 50% - var(--side-panel-width));
+  height: 1px;
+  background: var(--theme-border, var(--theme-component-10));
+}
+
+.app-body--panel .ai-access-line:has(+ .ai-access-switch:hover),
+.app-body--panel .ai-access-line:has(+ .ai-access-switch:focus-visible) {
+  background: var(--theme-highlight);
+}

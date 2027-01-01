@@ -1,10 +1,13 @@
 {
-  "description": "The user menu, opened from the header's menu button: its items in order. Each id is handled in src/shell/UserMenu.tsx; label is what the row shows; requires_login hides the row before login.",
+  "description": "The user menu, opened from the header's menu button: its items in order. Each id is handled in src/shell/UserMenu.tsx; label is what the row shows; requires_login hides the row before login. Settings has no row while the app is wide enough to show them in the panel on the left: settings_panel_min_width in configs/system/shell.json.",
   "items": [
     { "id": "artifacts", "label": "Artifacts", "requires_login": true },
     { "id": "session_log", "label": "Session Log", "requires_login": true },
     { "id": "settings", "label": "Settings", "requires_login": false },
+    { "id": "feature_request", "label": "Request a feature", "requires_login": true },
+    { "id": "contact_message", "label": "Contact us", "requires_login": false },
     { "id": "licenses", "label": "Licenses", "requires_login": false },
-    { "id": "logout", "label": "Log out", "requires_login": true }
+    { "id": "logout", "label": "Log out", "requires_login": true },
+    { "id": "delete_user", "label": "Delete user", "requires_login": true }
   ]
 }

@@ -165,6 +165,24 @@ describe("replay input", () => {
     expect(dataMissing({ records, data: { users: { "7": {} } } })).toEqual(nothing);
   });
 
+  it("asks for the voices when the app was wide enough to show the settings next to its screen", () => {
+    const { settings_panel_min_width: wide } = config["system/shell.json"];
+    const needed = (screen_width: number | undefined, user_id: string | null = "7") =>
+      dataNeeded([
+        {
+          ...parseRecords(session)[0],
+          user_id,
+          state_before: null,
+          state_after: { screen: "session_done" },
+          client_system: { screen_width },
+        },
+      ]).content;
+    expect(needed(wide)).toEqual(["voices"]);
+    expect(needed(wide - 1)).toEqual([]);
+    expect(needed(undefined)).toEqual([]);
+    expect(needed(wide, null)).toEqual([]);
+  });
+
   it("asks for the lists that screens show, and for examples unless the list had artifacts", () => {
     const at = (state_after: EventRecord["state_after"], user_id: string | null = "7") => ({
       ...parseRecords(session)[0],

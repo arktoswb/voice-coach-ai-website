@@ -1,0 +1,11 @@
+{
+  "description": "The box where the user asks AI to create or remake an artifact. max_prompt_length is the most characters the service takes in a request, from API_USER.md: the box stops there. suggestions is how the remake box writes the artifact's own suggestions into its placeholder, one after another, each letter by letter: start_ms before the first letter, type_ms and erase_ms for each letter, shown_ms with the whole suggestion, between_ms before the next one. Where the user's system asks for less motion, whole suggestions take turns instead.",
+  "max_prompt_length": 2000,
+  "suggestions": {
+    "start_ms": 500,
+    "type_ms": 55,
+    "erase_ms": 18,
+    "shown_ms": 1800,
+    "between_ms": 400
+  }
+}

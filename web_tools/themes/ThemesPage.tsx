@@ -172,12 +172,30 @@ function Editor({
         ))}
       </Section>
       <Section title={text("themes_tool.shape")}>
-        {(["control_radius", "panel_radius", "control_padding_y", "control_padding_x"] as const).map((key) => (
+        {(
+          ["control_radius", "round_radius_percent", "panel_radius", "control_padding_y", "control_padding_x"] as const
+        ).map((key) => (
           <NumberField
             key={key}
             label={key}
             value={theme.shape[key]}
             onChange={(value) => updateTheme((t) => (t.shape[key] = value))}
+          />
+        ))}
+      </Section>
+      <Section title={text("themes_tool.lines")} hint={text("themes_tool.lines_hint")}>
+        {(["border", "selection"] as const).map((key) => (
+          <TextField
+            key={key}
+            label={key}
+            value={theme[key] ?? ""}
+            onChange={(raw) =>
+              updateTheme((t) => {
+                const value = parseColorRef(raw);
+                if (value === null) delete t[key];
+                else t[key] = value;
+              })
+            }
           />
         ))}
       </Section>

@@ -77,8 +77,8 @@ export function measured(steps: ArtifactStep[], kind: StepKind, had: (Amount | u
   };
 }
 
-export function added(steps: ArtifactStep[], text: string): StepsChange {
-  const step_kind = kindOf(steps);
+/** kind says how the new one is measured where no step does yet. */
+export function added(steps: ArtifactStep[], text: string, step_kind = kindOf(steps)): StepsChange {
   return { step_kind, steps: [...steps, ...measured([{ text }], step_kind).steps] };
 }
 

@@ -91,11 +91,24 @@ export function fakeService() {
       return ok(loggedIn(service.users.find((u) => u.id === (body as { user_id: number }).user_id)!));
     if (path === "/content/example-prompts") return ok({ prompts: examples });
     if (path === "/content/voices") return ok({ default: voices[0].id, voices });
+    if (path === "/contact-messages") return ok({ id: 1 }, 201);
     if (!user) return error(401, "not_logged_in");
     if (path === "/auth/logout") return ok(null, 204);
     if (path === "/users/me/settings") {
       Object.assign(user.settings, body);
       return ok({ ...user.settings });
+    }
+    if (path === "/users/me" && method === "DELETE") {
+      service.users = service.users.filter((u) => u !== user);
+      return ok(null, 204);
+    }
+    if (path === "/feature-requests") return ok({ id: 1 }, 201);
+    if (path === "/artifacts" && method === "POST") {
+      const { title, steps } = body as Artifact["document"];
+      const made = artifact(30, title);
+      made.document = { ...made.document, description: "", steps };
+      service.artifacts[token!] = [made, ...(mine(service.artifacts) as Artifact[])];
+      return ok({ artifact: made, repairs: [] }, 201);
     }
     if (path === "/artifacts") return ok({ artifacts: mine(service.artifacts) });
     if (path === "/session-log" && method === "POST") {
@@ -107,11 +120,16 @@ export function fakeService() {
     if (path === "/speech") return ok("sound");
     if (path.startsWith("/artifact-tasks/"))
       return service.task ? ok(service.task) : error(404, "artifact_task_not_found");
-    const [, kind, id] = path.split("/");
+    const [, kind, id, part] = path.split("/");
     if (kind === "artifacts" && (method === "GET" || method === "PUT")) {
       const now = (mine(service.artifacts) as Artifact[]).find((row) => String(row.id) === id);
       if (!now) return error(404, "artifact_not_found");
       if (method === "GET") return ok(now);
+      if (part === "ai-access") {
+        const changed = { ...now, document: { ...now.document, ...(body as { ai_can_read: boolean }) } };
+        service.artifacts[token!] = service.artifacts[token!].map((row) => (row === now ? changed : row));
+        return ok(changed);
+      }
       // As the service does: these two are not a client's to send.
       if ("ai_can_read" in (body as object) || "schema_version" in (body as object)) return error(422, "unknown_field");
       const saved = { ...now, document: { ...now.document, ...(body as object) } };
@@ -138,6 +156,8 @@ export function fakeService() {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit = {}) => {
+      // As the browser does: a call aborted before it starts is never sent.
+      init.signal?.throwIfAborted();
       const token = (init.headers as Record<string, string>).Authorization?.replace("Bearer ", "") ?? null;
       const call: Call = {
         method: init.method ?? "GET",

@@ -77,7 +77,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 6px 0;
-  border-top: 1px solid var(--theme-component-08);
+  border-top: 1px solid var(--theme-border, var(--theme-component-08));
   font-size: var(--theme-font-size-small);
 }
 
@@ -109,6 +109,20 @@
   flex-shrink: 0;
 }
 
+/* The title of a page with a list, and under it the buttons that add to the list. */
+.list-head {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.list-head .screen-title {
+  flex: 1 0 100%;
+  margin-bottom: 4px;
+}
+
 /* A list of cards, each with its words and a round button after them. */
 .rows {
   display: flex;
@@ -128,6 +142,14 @@
 
 .row .icon-btn {
   flex-shrink: 0;
+}
+
+/* Which artifacts AI can read: a column of switches right of the cards, each in line with
+   its card. On a desktop only. An app with the settings panel has it at its right edge
+   (side-panel.css). */
+.ai-access,
+.ai-access-line {
+  display: none;
 }
 
 .row-open,
@@ -177,9 +199,43 @@
   margin-top: 16px;
 }
 
-.examples-hint,
-.create-open {
+.examples-hint {
   margin-bottom: 16px;
+}
+
+.artifact-description {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* In line with the first line of words, which is less high. */
+.artifact-description .icon-btn {
+  margin-top: -5px;
+}
+
+.artifact-description-add {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--theme-text-50);
+}
+
+.artifact-description-add:hover {
+  color: var(--theme-text);
+}
+
+/* What the user edits of an artifact, dimmed while it cannot be. */
+.artifact-edit {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.artifact-edit:disabled {
+  opacity: 0.5;
 }
 
 .artifact-label {
@@ -195,7 +251,7 @@
   place-items: center;
   width: 26px;
   height: 26px;
-  border-radius: 50%;
+  border-radius: var(--theme-round-radius);
   background: var(--theme-highlight-tile);
   color: var(--theme-highlight);
   font-size: var(--theme-font-size-small);
@@ -216,15 +272,69 @@
   color: var(--theme-text-60);
 }
 
-.create-prompt {
+/* The box that asks AI to create or remake an artifact. */
+.ai-request-prompt {
   display: block;
   resize: vertical;
   line-height: 1.5;
 }
 
-.create-submit,
-.create-status {
+.ai-request-submit,
+.ai-request-status {
   margin-top: 14px;
+}
+
+.coach-page .ai-request {
+  margin: 20px 0 8px;
+}
+
+/* While AI works: the word breathes, and its dots light up one after another. */
+.waiting {
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--theme-highlight);
+  animation: waiting-pulse 2.4s ease-in-out infinite;
+}
+
+.waiting-dots span {
+  animation: waiting-dot 1.2s ease-in-out infinite;
+}
+
+.waiting-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.waiting-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes waiting-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes waiting-dot {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+
+  40% {
+    opacity: 1;
+  }
+}
+
+/* Off, not only short: a short one that repeats would flicker. */
+@media (prefers-reduced-motion: reduce) {
+  .waiting,
+  .waiting-dots span {
+    animation: none;
+  }
+}
+
+.feedback-label {
+  margin-top: 16px;
 }
 
 .licenses-intro {
@@ -235,7 +345,7 @@
 
 .licenses-item {
   padding: 14px 0;
-  border-top: 1px solid var(--theme-component-10);
+  border-top: 1px solid var(--theme-border, var(--theme-component-10));
 }
 
 .licenses-name {
@@ -259,5 +369,86 @@
 @container app (min-width: 720px) {
   .screen-body {
     padding: 40px 32px;
+  }
+
+  /* Narrow enough to read a row from its title to its last button at a glance. */
+  .list-page {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  .list-page--access {
+    padding-right: 128px;
+  }
+
+  .ai-access {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 24px);
+    display: block;
+    translate: 0 -50%;
+  }
+
+  /* Over the switches, by the buttons, and centered on them: they are 36px wide. */
+  .ai-access-head {
+    top: auto;
+    bottom: 10px;
+    margin-left: 18px;
+    translate: -50% 0;
+    text-align: center;
+    font-size: var(--theme-font-size-small);
+  }
+
+  .ai-access-title {
+    font-size: inherit;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* Only a panel has room for it. */
+  .ai-access-description {
+    display: none;
+  }
+
+  /* Tells which artifact a switch is for, across the space between them. */
+  .card:has(> .ai-access-switch:hover),
+  .card:has(> .ai-access-switch:focus-visible) {
+    border-color: var(--theme-highlight);
+  }
+
+  .ai-access-switch {
+    padding: 8px 0;
+    border: 0;
+    background: transparent;
+  }
+
+  /* Smaller than a switch on its own line, so a column of them does not outshine the cards. */
+  .ai-access-switch .switch {
+    display: block;
+    width: 36px;
+    height: 22px;
+  }
+
+  .ai-access-switch .switch::before {
+    width: 16px;
+    height: 16px;
+  }
+
+  .ai-access-switch[aria-checked="true"] .switch::before {
+    translate: 14px 0;
+  }
+
+  .list-page .rows {
+    gap: 8px;
+  }
+
+  .list-page .row {
+    padding-right: 12px;
+  }
+
+  .list-page .row-open,
+  .list-page .row-text {
+    padding-block: 12px;
   }
 }

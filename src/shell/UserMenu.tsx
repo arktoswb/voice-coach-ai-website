@@ -1,9 +1,20 @@
 import { useRef } from "react";
 import { useApp } from "../app/AppContext";
-import { config } from "../core/config";
+import { isFeedback } from "../app/state";
+import { config, feedbackEnabled } from "../core/config";
 import { text } from "../core/text";
 import { IconButton } from "./Button";
-import { ChevronRightIcon, ClockIcon, CloseIcon, DocumentIcon, ListIcon, LogoutIcon, ThemeIcon } from "./icons";
+import {
+  ClockIcon,
+  CloseIcon,
+  DocumentIcon,
+  IdeaIcon,
+  ListIcon,
+  LogoutIcon,
+  MailIcon,
+  ThemeIcon,
+  DeleteIcon,
+} from "./icons";
 import { useModal } from "./useModal";
 import { usePresence } from "./usePresence";
 
@@ -13,15 +24,19 @@ const ICONS: Record<ItemId, () => React.JSX.Element> = {
   artifacts: ListIcon,
   session_log: ClockIcon,
   settings: ThemeIcon,
+  feature_request: IdeaIcon,
+  contact_message: MailIcon,
   licenses: DocumentIcon,
   logout: LogoutIcon,
+  delete_user: DeleteIcon,
 };
 
 /**
  * The user menu, opened from the header: a dropdown on a desktop, a full screen when
- * narrow. Its rows come from configs/content/user_menu.json.
+ * narrow. Its rows come from configs/content/user_menu.json. hasPanel: the settings are in
+ * their panel already, so they need no row.
  */
-export function UserMenu() {
+export function UserMenu({ hasPanel }: { hasPanel: boolean }) {
   const { state, actions } = useApp();
   const open = state.overlay === "user_menu";
   const mounted = usePresence(open);
@@ -38,7 +53,9 @@ export function UserMenu() {
         actions.navigate({ screen: "session_log" });
         break;
       case "settings":
-        actions.navigate({ screen: "settings" });
+      case "feature_request":
+      case "contact_message":
+        actions.navigate({ screen: id });
         break;
       case "licenses":
         actions.openOverlay("licenses");
@@ -46,10 +63,18 @@ export function UserMenu() {
       case "logout":
         actions.logout();
         break;
+      case "delete_user":
+        actions.askDelete({ kind: "user", id: state.userId!, title: state.userName ?? "" });
+        break;
     }
   };
 
-  const items = config["content/user_menu.json"].items.filter((item) => !item.requires_login || state.userId !== null);
+  const items = config["content/user_menu.json"].items.filter(
+    ({ id, requires_login }) =>
+      (!requires_login || state.userId !== null) &&
+      (!isFeedback(id) || feedbackEnabled()) &&
+      !(id === "settings" && hasPanel),
+  );
 
   return (
     <div className={`overlay user-menu-overlay${open ? " overlay--open" : ""}`}>
@@ -68,14 +93,17 @@ export function UserMenu() {
           {items.map((item) => {
             const Icon = ICONS[item.id];
             return (
-              <button key={item.id} type="button" className="user-menu-row" onClick={() => pick(item.id)}>
+              <button
+                key={item.id}
+                type="button"
+                className={`user-menu-row${item.id === "delete_user" ? " user-menu-row--danger" : ""}`}
+                disabled={item.id === "delete_user" && state.deletingUser}
+                onClick={() => pick(item.id)}
+              >
                 <span className="user-menu-row-icon">
                   <Icon />
                 </span>
                 <span className="user-menu-row-label">{item.label}</span>
-                <span className="user-menu-row-chevron">
-                  <ChevronRightIcon />
-                </span>
               </button>
             );
           })}

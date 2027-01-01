@@ -19,7 +19,7 @@ import {
   type UserSettings,
 } from "../data/shapes";
 import type { StepsChange } from "../data/steps";
-import { createCoachVoice } from "../player/coachVoice";
+import { createCoachVoice, type CoachVoice } from "../player/coachVoice";
 import { createListener } from "../player/listener";
 import { createPlayer, type FinishReason, type Player } from "../player/player";
 import { withChange } from "../player/playlist";
@@ -27,32 +27,45 @@ import { sessionText } from "../player/sessionText";
 import type { Flat } from "../telemetry/check";
 import { createTelemetry } from "../telemetry/telemetry";
 import { storedThemeId, storeThemeId, themeById } from "../theme/themes";
+import { taskPath, untilDone } from "./aiTask";
 import type { AppActions, AppContextValue } from "./AppContext";
 import { storedLogin, storeLogin, type Login } from "./login";
 import { hashOf, openAt, samePlace, type Place } from "./routes";
 import {
   baseScreen,
-  EMPTY_CREATE,
+  EMPTY_FEEDBACK,
   EMPTY_LOG_ENTRY,
+  EMPTY_MANUAL,
   EMPTY_PLAYER,
+  EMPTY_REQUEST,
   initialState,
+  isBusy,
+  isFeedback,
   isFullScreen,
   reduce,
   sameScreen,
   START_SCREEN,
+  type AiRequest,
   type AppAction,
   type AppState,
-  type CreateRequest,
   type DeleteTarget,
+  type FeedbackDraft,
+  type FeedbackKind,
+  type ManualDraft,
   type ScreenState,
 } from "./state";
 
-const DELETE_PATHS: Record<DeleteTarget["kind"], string> = { artifacts: "/artifacts", session_log: "/session-log" };
+type RowTarget = DeleteTarget & { kind: "artifacts" | "session_log" };
+const DELETE_PATHS: Record<RowTarget["kind"], string> = { artifacts: "/artifacts", session_log: "/session-log" };
+const FEEDBACK_PATHS: Record<FeedbackKind, string> = {
+  feature_request: "/feature-requests",
+  contact_message: "/contact-messages",
+};
 
-/** A part of an artifact's content that the user changed. */
-type ArtifactChange = Partial<StepsChange & Pick<Artifact["document"], "playlist">>;
-
-const sleep = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+/** A part of an artifact that the user changed: its content, or whether AI can read it, which is saved by its own call. */
+type ArtifactChange = Partial<
+  StepsChange & Pick<Artifact["document"], "title" | "description" | "playlist" | "ai_can_read">
+>;
 
 export interface Live extends Omit<AppContextValue, "state"> {
   getState(): AppState;
@@ -91,14 +104,16 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   telemetry.setUserId(state.userId);
 
   const loginLost = (error: unknown) => error instanceof ApiError && error.code === "not_logged_in";
+  function endLostLogin(error: unknown): void {
+    leave();
+    reportError(codeOf(error), text("errors.login_lost"));
+  }
   async function guarded<T>(token: string | undefined, call: () => Promise<T>): Promise<T> {
     try {
       return await call();
     } catch (error) {
-      if (loginLost(error) && token !== undefined && login?.token === token) {
-        leave();
-        reportError(codeOf(error), text("errors.login_lost"));
-      }
+      // While the user is being deleted, another call can learn of it first: deleteUser() tells it.
+      if (loginLost(error) && token !== undefined && login?.token === token && !state.deletingUser) endLostLogin(error);
       throw error;
     }
   }
@@ -126,25 +141,31 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       if (kept) report(error);
       else recordError(codeOf(error), messageOf(error));
     },
-    (artifacts) =>
-      artifacts.map((artifact) => {
-        const change = unsaved.get(String(artifact.id));
-        if (!change) return artifact;
-        saved.set(String(artifact.id), artifact.document);
-        return { ...artifact, document: { ...artifact.document, ...change } };
-      }),
+    (artifacts) => artifacts.map(withUnsaved),
   );
+  /** An artifact as the service holds it, with the changes on their way to it. */
+  function withUnsaved(artifact: Artifact): Artifact {
+    const change = unsaved.get(String(artifact.id));
+    if (!change) return artifact;
+    saved.set(String(artifact.id), artifact.document);
+    return { ...artifact, document: { ...artifact.document, ...change } };
+  }
 
   // Errors.
   let toastId = 0;
   function showToast(message: string, kind: "error" | "notice" = "notice"): void {
     dispatch({ type: "toast", toast: { id: ++toastId, message, kind } });
   }
-  function recordError(code: string, message: string): void {
+  function recordError(code: string, message: string, about: Flat = {}): void {
     telemetry.track("client_error", {
       stateBefore: state.screen,
-      data: { error_code: code, error_message: message },
+      data: { error_code: code, error_message: message, ...about },
     });
+  }
+  /** What was asked for in a box or a form failed, and it says so: shown when it is on the screen. Anywhere else, a toast does too. */
+  function requestFailed(code: string, message: string, shown: boolean, about: Flat): void {
+    if (!shown) showToast(message, "error");
+    recordError(code, message, about);
   }
   function reportError(code: string, message: string): void {
     showToast(message, "error");
@@ -167,7 +188,11 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       }
       case "artifact": {
         const artifact = artifactById(known("artifacts") ?? [], screen.artifact_id);
-        return artifact ? { ...screen, ...artifactFields(artifact) } : screen;
+        const described: ScreenState = { ...screen, ...(artifact ? artifactFields(artifact) : {}) };
+        // Only what its remake box shows: a URL can name a task that is done.
+        delete described.remake_task_id;
+        const taskId = state.remakes.get(String(screen.artifact_id))?.taskId;
+        return taskId ? { ...described, remake_task_id: taskId } : described;
       }
       case "session_log": {
         const entries = known("session_log");
@@ -236,6 +261,12 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       return;
     }
     if (before.screen === "settings") speaker.stop();
+    // AI goes on with a remake that took too long, and the page shows the artifact as it is now.
+    if (target.screen === "artifact" && remakeOf(String(target.artifact_id)).status === "gave_up")
+      dispatch({ type: "remake", artifactId: String(target.artifact_id), remake: null });
+    // A form that was sent opens empty the next time.
+    if (isFeedback(target.screen) && state.feedback[target.screen].status === "sent")
+      dispatch({ type: "feedback", kind: target.screen, feedback: EMPTY_FEEDBACK });
     dispatch({
       type: "navigate",
       screen: describe(target),
@@ -251,13 +282,17 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   }
 
   // The coach player: one session at a time, of the artifact as it was when it started.
+  let coachVoice: CoachVoice | null = null;
   function startPlayer(artifactId: string): void {
     // With the changes that are still on their way to the service.
     const artifact = artifactById(known("artifacts") ?? [], artifactId);
     if (!artifact || !login || player) return;
+    // The last words of the session before, which may still be on their way.
+    coachVoice?.stop();
     const session = createPlayer({
       artifact,
-      createVoice: (onIssue) => createCoachVoice({ api, speaker, voiceId: () => state.voiceId, onIssue }),
+      createVoice: (onIssue) =>
+        (coachVoice = createCoachVoice({ api, speaker, voiceId: () => state.voiceId, onIssue })),
       createListener,
       onChange: () => {
         if (player !== session) return;
@@ -275,6 +310,8 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     dispatch({ type: "player", player: EMPTY_PLAYER });
     const stepCount = artifact.document.steps.length;
     go(session.screen(), {
+      // Done again from its end page, so the back button still leads to the artifact.
+      replace: state.screen.screen === "session_done",
       event: "player_started",
       eventData: { artifact_id: artifactId, step_count: stepCount },
     });
@@ -342,12 +379,15 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     if (!closing) saving = { artifactId, abort };
     const path = `/artifacts/${encodeURIComponent(artifactId)}`;
     const { token } = owner;
-    const current = () => (login === owner ? artifactById(known("artifacts") ?? [], artifactId) : undefined);
-    let failed = false;
-    try {
+    const { ai_can_read, ...content } = change;
+    async function saveAccess(): Promise<Artifact> {
+      const body = { ai_can_read };
+      return api.json<Artifact>(`${path}/ai-access`, { method: "PUT", body, token, keepalive: closing, signal });
+    }
+    async function saveContent(): Promise<{ artifact: Artifact; repairs: string[] }> {
       const now = (closing && current()) || (await api.json<Artifact>(path, { token, signal }));
-      const body = { ...contentOf(now), ...change };
-      const { artifact, repairs } = await api.json<{ artifact: Artifact; repairs: string[] }>(path, {
+      const body = { ...contentOf(now), ...content };
+      return api.json(path, {
         method: "PUT",
         body,
         token,
@@ -355,6 +395,22 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
         keepalive: closing && outlivesPage(body),
         signal,
       });
+    }
+    const current = () => (login === owner ? artifactById(known("artifacts") ?? [], artifactId) : undefined);
+    let failed = false;
+    try {
+      const accessSave = ai_can_read === undefined ? null : saveAccess();
+      // One after the other, so the last answer has both. A closing page can only send them at once.
+      const accessFirst = closing ? null : await accessSave;
+      // It stays when the content is not saved after it.
+      if (accessFirst && !signal.aborted) saved.set(artifactId, accessFirst.document);
+      const [accessSaved, contentSaved] = await Promise.all([
+        accessSave,
+        Object.keys(content).length > 0 ? saveContent() : null,
+      ]);
+      const artifact = (contentSaved?.artifact ?? accessSaved)!;
+      if (accessSaved) artifact.document.ai_can_read = accessSaved.document.ai_can_read;
+      const repairs = contentSaved?.repairs ?? [];
       if (signal.aborted) return;
       saved.set(artifactId, artifact.document);
       if (login === owner) {
@@ -365,7 +421,7 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       if (signal.aborted) return;
       failed = true;
       if (login === owner && !loginLost(error)) {
-        const message = player && !change.steps ? "player.playlist_not_saved" : "artifact.not_saved";
+        const message = player && change.playlist && !change.steps ? "player.playlist_not_saved" : "artifact.not_saved";
         reportError(codeOf(error), text(message, { reason: messageOf(error) }));
       }
     }
@@ -466,10 +522,40 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     telemetry.setUserId(null);
     dispatch({ type: "user", userId: null });
     dispatch({ type: "voice", voiceId: null });
-    dispatch({ type: "create", create: EMPTY_CREATE });
-    dispatch({ type: "log_entry", logEntry: EMPTY_LOG_ENTRY });
+    dispatch({ type: "forget_drafts" });
     go(START_SCREEN);
     data.forgetUser();
+  }
+
+  /** Deletes the user with everything of theirs. Asked for and confirmed before. */
+  async function deleteUser(owner: Login): Promise<void> {
+    if (state.deletingUser) return;
+    dispatch({ type: "deleting_user", deleting: true });
+    // What they did before goes first. What could not be sent is dropped once they are gone.
+    await telemetry.flush();
+    try {
+      await api.json("/users/me", { method: "DELETE", token: owner.token });
+    } catch (error) {
+      dispatch({ type: "deleting_user", deleting: false });
+      if (login !== owner) return;
+      if (loginLost(error)) return endLostLogin(error);
+      reportError(codeOf(error), text("delete_user.failed", { reason: messageOf(error) }));
+      return;
+    }
+    telemetry.forgetUser(owner.user.id);
+    dispatch({ type: "deleting_user", deleting: false });
+    data.update("login_users", (users) => users.filter((user) => String(user.id) !== owner.user.id));
+    if (login !== owner) return;
+    // Nothing of theirs is saved any more: neither a change nor the session under the settings.
+    clearTimeout(saveTimer);
+    toSave.clear();
+    unsaved.clear();
+    saving?.abort.abort();
+    player?.stop();
+    player = null;
+    dispatch({ type: "player", player: EMPTY_PLAYER });
+    leave();
+    showToast(text("delete_user.done", { name: owner.user.name }));
   }
 
   // Settings. Calls go one after another, so the last choice is the last one saved, and
@@ -480,6 +566,8 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     dispatch({ type: "theme", themeId });
     dispatch({ type: "voice", voiceId: settings.voice_id });
   }
+  /** The voice sample that plays. */
+  let sample: object | null = null;
   let settingsCalls: Promise<void> = Promise.resolve();
   let lastSettingsCall = 0;
   function callSettings(owner: Login, change?: Partial<UserSettings>): void {
@@ -501,7 +589,7 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   }
 
   // Deleting. The row goes at once, and comes back if the service did not delete it.
-  async function deleteNow({ kind, id }: DeleteTarget): Promise<void> {
+  async function deleteNow({ kind, id }: RowTarget): Promise<void> {
     type Row = { id: string | number };
     const change = (edit: (rows: Row[]) => Row[]) => data.update(kind, (rows) => edit(rows) as typeof rows);
     const without = (rows: Row[]) => rows.filter((row) => String(row.id) !== id);
@@ -520,8 +608,10 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
         return;
       }
     }
+    if (login !== owner) return;
     // Again, for a list read while the service was deleting.
-    if (login === owner) change(without);
+    change(without);
+    if (kind === "artifacts") dispatch({ type: "remake", artifactId: id, remake: null });
   }
 
   // Writing a Session Log entry. What was typed stays until it is saved or cancelled.
@@ -568,7 +658,7 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   }
 
   // Creating. The task runs in the service: the website polls it, also after a refresh.
-  function setCreate(create: CreateRequest): void {
+  function setCreate(create: AiRequest): void {
     dispatch({ type: "create", create });
     refreshScreens();
   }
@@ -577,9 +667,8 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     const reason =
       code === "artifact_task_not_found" ? text("create.forgotten") : text("create.failed", { reason: message });
     setCreate({ prompt, taskId, status: "failed", error: reason });
-    // The create screen shows it. Anywhere else, a toast does.
-    if (state.screen.screen === "create") recordError(code, reason);
-    else reportError(code, reason);
+    const task: Flat = taskId === null ? {} : { task_id: taskId };
+    requestFailed(code, reason, state.screen.screen === "create", { ai_request: "create", ...task });
   }
   // One wait at a time: a new one, for this task or another, ends the one before.
   let createTurn = 0;
@@ -588,23 +677,9 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     login === owner && turn === createTurn && state.create.taskId === taskId;
 
   async function follow(owner: Login, first: ArtifactTask, turn: number): Promise<void> {
-    let task = first;
-    const started = Date.now();
-    while (task.status === "pending" && task.client_polling) {
-      const { interval_seconds, give_up_after_seconds } = task.client_polling;
-      await sleep(interval_seconds);
-      if (!awaited(owner, task.task_id, turn)) return;
-      if (Date.now() - started > give_up_after_seconds * 1000)
-        return setCreate({ ...state.create, status: "gave_up", error: null });
-      try {
-        task = await api.json<ArtifactTask>(`/artifact-tasks/${encodeURIComponent(task.task_id)}`);
-      } catch (error) {
-        // The service out of reach for a moment says nothing of the task: ask again.
-        if (error instanceof ApiError && error.status === 0) continue;
-        throw error;
-      }
-      if (!awaited(owner, task.task_id, turn)) return;
-    }
+    const task = await untilDone(api, first, (taskId) => awaited(owner, taskId, turn));
+    if (!task) return;
+    if (task === "gave_up") return setCreate({ ...state.create, status: "gave_up", error: null });
     if (task.status === "failed")
       return createFailed(
         task.prompt,
@@ -620,7 +695,7 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       data.update("artifacts", (artifacts) =>
         artifactById(artifacts, artifact.id) ? artifacts : [artifact, ...artifacts],
       );
-    dispatch({ type: "create", create: EMPTY_CREATE });
+    dispatch({ type: "create", create: EMPTY_REQUEST });
     // In place of the create screen, so Back does not return to a request that is done.
     if (onScreen)
       go(
@@ -635,12 +710,11 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     }
   }
   async function submitCreate(): Promise<void> {
-    const { status } = state.create;
     const prompt = state.create.prompt.trim();
     const owner = login;
-    if (!owner || !prompt || status === "starting" || status === "waiting") return;
+    if (!owner || !prompt || isBusy(state.create)) return;
     // The request the box shows. Another one in its place, or a logout, ends the wait for this one.
-    let mine: CreateRequest = { prompt, taskId: null, status: "starting", error: null };
+    let mine: AiRequest = { prompt, taskId: null, status: "starting", error: null };
     const turn = ++createTurn;
     setCreate(mine);
     try {
@@ -663,12 +737,187 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   async function resumeCreate(owner: Login, taskId: string): Promise<void> {
     const turn = ++createTurn;
     try {
-      const task = await api.json<ArtifactTask>(`/artifact-tasks/${encodeURIComponent(taskId)}`);
+      const task = await api.json<ArtifactTask>(taskPath(taskId));
       if (!awaited(owner, taskId, turn)) return;
       setCreate({ ...state.create, prompt: task.prompt });
       await follow(owner, task, turn);
     } catch (error) {
       if (awaited(owner, taskId, turn)) createFailed(state.create.prompt, taskId, codeOf(error), messageOf(error));
+    }
+  }
+
+  // Remaking. Each artifact has its own box and its own wait, and stays as it is until its
+  // remake is done.
+  const remakeOf = (artifactId: string) => state.remakes.get(artifactId) ?? EMPTY_REQUEST;
+  function setRemake(artifactId: string, remake: AiRequest | null): void {
+    dispatch({ type: "remake", artifactId, remake });
+    refreshScreens();
+  }
+  /** An edit while AI works would cancel the remake: the service keeps one of the two. */
+  const isLocked = (artifactId: string) => isBusy(remakeOf(artifactId));
+  const isOnPage = (artifactId: string) =>
+    state.screen.screen === "artifact" && String(state.screen.artifact_id) === artifactId;
+  function remakeFailed(
+    artifactId: string,
+    prompt: string,
+    taskId: string | null,
+    code: string,
+    message: string,
+  ): void {
+    const reason =
+      code === "artifact_task_not_found" ? text("remake.forgotten") : text("remake.failed", { reason: message });
+    setRemake(artifactId, { prompt, taskId, status: "failed", error: reason });
+    const task: Flat = taskId === null ? {} : { task_id: taskId };
+    requestFailed(code, reason, isOnPage(artifactId), { ai_request: "remake", artifact_id: artifactId, ...task });
+  }
+  async function followRemake(owner: Login, artifactId: string, first: ArtifactTask): Promise<void> {
+    const task = await untilDone(
+      api,
+      first,
+      (taskId) => login === owner && remakeOf(artifactId).taskId === taskId && isBusy(remakeOf(artifactId)),
+    );
+    if (!task) return;
+    if (task === "gave_up") return setRemake(artifactId, { ...remakeOf(artifactId), status: "gave_up", error: null });
+    if (task.status === "failed") {
+      const { code, message } = task.error ?? { code: "unknown", message: text("errors.unknown") };
+      return remakeFailed(artifactId, task.prompt, task.task_id, code, message);
+    }
+    remade(artifactId, task);
+  }
+  function remade(artifactId: string, { artifact, saved_as }: ArtifactTask): void {
+    const stateBefore = state.screen;
+    const onPage = isOnPage(artifactId);
+    dispatch({ type: "remake", artifactId, remake: null });
+    // Deleted since, as in another tab.
+    if (!artifact) {
+      refreshScreens();
+      return void data.load("artifacts");
+    }
+    const isNew = saved_as === "new";
+    const id = String(artifact.id);
+    const shown = withUnsaved(artifact);
+    data.update("artifacts", (all) =>
+      artifactById(all, id) ? all.map((one) => (String(one.id) === id ? shown : one)) : [shown, ...all],
+    );
+    refreshScreens();
+    const event = "remake_shown";
+    const eventData = { artifact_id: artifactId, saved_as: isNew ? "new" : "replaced" };
+    // Back leads to the artifact it came from, which is still there.
+    if (onPage && isNew) go({ screen: "artifact", artifact_id: id }, { event, eventData });
+    else telemetry.track(event, { stateBefore, stateAfter: state.screen, data: eventData });
+    showToast(text(isNew ? "remake.ready_new" : "remake.ready", { title: artifact.document.title }));
+  }
+  async function submitRemake(artifactId: string): Promise<void> {
+    const owner = login;
+    const artifact = artifactById(known("artifacts") ?? [], artifactId);
+    const prompt = remakeOf(artifactId).prompt.trim();
+    if (!owner || !artifact || !prompt || isBusy(remakeOf(artifactId))) return;
+    let mine: AiRequest = { prompt, taskId: null, status: "starting", error: null };
+    setRemake(artifactId, mine);
+    try {
+      // AI starts from what the service holds, and an edit saved later would cancel the remake.
+      saveChanges();
+      await artifactSaves;
+      if (remakeOf(artifactId) !== mine) return;
+      const body = { artifact_id: artifact.id, prompt };
+      const task = await api.json<ArtifactTask>("/artifact-tasks/remake", { method: "POST", body });
+      if (remakeOf(artifactId) !== mine) return;
+      // The service answers a remake of this artifact that already runs, as from another tab.
+      if (task.prompt !== prompt) showToast(text("remake.earlier"));
+      mine = { ...mine, prompt: task.prompt, taskId: task.task_id, status: "waiting" };
+      setRemake(artifactId, mine);
+      await followRemake(owner, artifactId, task);
+    } catch (error) {
+      if (login === owner && remakeOf(artifactId) === mine)
+        remakeFailed(artifactId, mine.prompt, mine.taskId, codeOf(error), messageOf(error));
+    }
+  }
+  /** The remake a URL names on its artifact's page, also one under settings. */
+  function routedRemake(place: Place): { artifactId: string; taskId: string } | null {
+    const page = [place.screen, place.previous].find((screen) => screen?.screen === "artifact");
+    return page?.remake_task_id ? { artifactId: String(page.artifact_id), taskId: String(page.remake_task_id) } : null;
+  }
+  /**
+   * Goes on with the remake of a page the browser's back button opened, as one that ran
+   * before a refresh elsewhere. Only one still running: the history also keeps the tasks
+   * that ended, and those were told when they did.
+   */
+  async function rejoinRemake(owner: Login, artifactId: string, taskId: string): Promise<void> {
+    if (remakeOf(artifactId).taskId === taskId) return;
+    const task = await api.json<ArtifactTask>(taskPath(taskId)).catch(() => null);
+    if (task?.status !== "pending" || String(task.artifact_id) !== artifactId) return;
+    if (login !== owner || isBusy(remakeOf(artifactId))) return;
+    setRemake(artifactId, { prompt: task.prompt, taskId, status: "waiting", error: null });
+    await resumeRemake(owner, artifactId, taskId);
+  }
+  /** Goes on with the remake the URL names, as after a refresh while it ran. */
+  async function resumeRemake(owner: Login, artifactId: string, taskId: string): Promise<void> {
+    const waits = () => login === owner && remakeOf(artifactId).taskId === taskId;
+    try {
+      const task = await api.json<ArtifactTask>(taskPath(taskId));
+      if (!waits()) return;
+      // A URL typed by hand can name another artifact's task.
+      if (String(task.artifact_id) !== artifactId) return setRemake(artifactId, null);
+      setRemake(artifactId, { ...remakeOf(artifactId), prompt: task.prompt });
+      await followRemake(owner, artifactId, task);
+    } catch (error) {
+      if (waits()) remakeFailed(artifactId, remakeOf(artifactId).prompt, taskId, codeOf(error), messageOf(error));
+    }
+  }
+
+  // Creating by hand. Nothing is saved before the user asks, and what they wrote stays until then.
+  function setManual(manual: ManualDraft): void {
+    dispatch({ type: "manual", manual });
+  }
+  async function submitManual(): Promise<void> {
+    const owner = login;
+    const { title, quiz, steps, step_kind, saving } = state.manual;
+    if (!owner || saving || !title.trim() || steps.length === 0) return;
+    const mine: ManualDraft = { ...state.manual, saving: true, error: null };
+    setManual(mine);
+    try {
+      const sent = quiz ? steps : steps.map((step) => ({ ...step, answer: undefined }));
+      const body = { title: title.trim(), step_kind, steps: sent };
+      const answer = await api.json<{ artifact: Artifact; repairs: string[] }>("/artifacts", { method: "POST", body });
+      if (state.manual !== mine) return;
+      const { artifact, repairs } = answer;
+      data.update("artifacts", (all) => (artifactById(all, artifact.id) ? all : [artifact, ...all]));
+      setManual(EMPTY_MANUAL);
+      const onPage = state.screen.screen === "create_manual";
+      // In place of the form, so Back does not return to one that is done.
+      if (onPage) go({ screen: "artifact", artifact_id: String(artifact.id) }, { replace: true });
+      if (repairs.length > 0) showToast(text("artifact.repaired", { repairs: repairs.join(". ") }));
+      else if (!onPage) showToast(text("create.ready", { title: artifact.document.title }));
+    } catch (error) {
+      if (state.manual !== mine) return;
+      const reason = text("create_manual.failed", { reason: messageOf(error) });
+      setManual({ ...mine, saving: false, error: reason });
+      requestFailed(codeOf(error), reason, state.screen.screen === "create_manual", { form: "create_manual" });
+    }
+  }
+
+  // Feature requests and contact messages. The service records the ones it takes.
+  function setFeedback(kind: FeedbackKind, feedback: FeedbackDraft): void {
+    dispatch({ type: "feedback", kind, feedback });
+  }
+  async function submitFeedback(kind: FeedbackKind): Promise<void> {
+    const draft = state.feedback[kind];
+    if (draft.status !== "draft" || !draft.message.trim() || (kind === "feature_request" && !login)) return;
+    const mine: FeedbackDraft = { ...draft, status: "sending", error: null };
+    setFeedback(kind, mine);
+    const [name, email] = [draft.name.trim(), draft.email.trim()];
+    const from = kind === "contact_message" ? { ...(name ? { name } : {}), ...(email ? { email } : {}) } : {};
+    try {
+      await api.json(FEEDBACK_PATHS[kind], { method: "POST", body: { ...from, message: draft.message } });
+      if (state.feedback[kind] !== mine) return;
+      setFeedback(kind, { ...EMPTY_FEEDBACK, status: "sent" });
+      // The form says it. Closed meanwhile, a toast does.
+      if (state.screen.screen !== kind) showToast(text(`${kind}.sent`));
+    } catch (error) {
+      if (state.feedback[kind] !== mine) return;
+      const reason = text(`${kind}.failed`, { reason: messageOf(error) });
+      setFeedback(kind, { ...draft, error: reason });
+      requestFailed(codeOf(error), reason, state.screen.screen === kind, { form: kind });
     }
   }
 
@@ -698,44 +947,71 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     },
     previewVoice: async (voiceId) => {
       const stateBefore = state.screen;
+      const inUse: Flat = state.voiceId === null ? {} : { current_voice_id: state.voiceId };
       const body = { text: text("settings.voice_sample"), voice_id: voiceId };
+      const mine = {};
+      sample = mine;
+      // From the panel next to the player: the session waits, as it does under the settings window.
+      player?.hold();
       try {
         await speaker.play(
           async () => (await api.raw("/speech", { method: "POST", body })).arrayBuffer(),
-          () => telemetry.track("voice_previewed", { stateBefore, data: { voice_id: voiceId } }),
+          () => telemetry.track("voice_previewed", { stateBefore, data: { ...inUse, voice_id: voiceId } }),
         );
       } catch (error) {
         report(error);
       }
+      // Unless another sample took its place, or a screen over the player still holds it.
+      if (sample !== mine) return;
+      sample = null;
+      if (!isFullScreen(state.screen)) player?.release();
     },
     stopPreview: () => speaker.stop(),
     openCreate: () => {
       // AI goes on with a request that took too long: the box is free for another.
-      if (state.create.status === "gave_up") dispatch({ type: "create", create: EMPTY_CREATE });
+      if (state.create.status === "gave_up") dispatch({ type: "create", create: EMPTY_REQUEST });
       go({ screen: "create" });
     },
     pickExample: ({ id, prompt }) => {
-      dispatch({ type: "create", create: { ...EMPTY_CREATE, prompt } });
+      dispatch({ type: "create", create: { ...EMPTY_REQUEST, prompt } });
       const eventData = { example_prompt_id: id, prompt };
       const before = state.screen;
       if (before.screen !== "create") return go({ screen: "create" }, { event: "example_prompt_picked", eventData });
       refreshScreens();
       telemetry.track("example_prompt_picked", { stateBefore: before, stateAfter: state.screen, data: eventData });
     },
-    editPrompt: (prompt) => setCreate({ ...EMPTY_CREATE, prompt }),
+    editPrompt: (prompt) => setCreate({ ...EMPTY_REQUEST, prompt }),
     submitCreate: () => void submitCreate(),
+    editRemake: (artifactId, prompt) => {
+      if (!isBusy(remakeOf(artifactId))) setRemake(artifactId, { ...EMPTY_REQUEST, prompt });
+    },
+    submitRemake: (artifactId) => void submitRemake(artifactId),
+    editManual: (change) => {
+      if (!state.manual.saving) setManual({ ...state.manual, ...change, error: null });
+    },
+    submitManual: () => void submitManual(),
     startPlayer,
-    playerCommand: (command) => player?.command(command),
+    playerCommand: (command) => {
+      // A command ends a voice sample the session waits for.
+      if (sample && !isFullScreen(state.screen)) {
+        sample = null;
+        speaker.stop();
+        player?.release();
+      }
+      player?.command(command);
+    },
     changePlaylist: (change) => {
       if (!login) return;
       if (player) {
+        const artifactId = String(player.screen().artifact_id);
+        if (isLocked(artifactId)) return;
         const playlist = { ...player.changePlaylist(change) };
-        changeArtifact(login, String(player.screen().artifact_id), { playlist });
+        changeArtifact(login, artifactId, { playlist });
         return saveChanges();
       }
       // Before the start, on the artifact's page.
       const artifact = artifactById(known("artifacts") ?? [], state.screen.artifact_id);
-      if (state.screen.screen !== "artifact" || !artifact) return;
+      if (state.screen.screen !== "artifact" || !artifact || isLocked(String(artifact.id))) return;
       const stateBefore = state.screen;
       changeArtifact(login, String(artifact.id), { playlist: { ...withChange(artifact.document.playlist, change) } });
       saveChanges();
@@ -747,7 +1023,18 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       });
     },
     changeSteps: (artifactId, change) => {
-      if (login) changeArtifact(login, artifactId, { ...change });
+      if (login && !isLocked(artifactId)) changeArtifact(login, artifactId, { ...change });
+    },
+    changeTitle: (artifactId, title) => {
+      if (login && title.trim() && !isLocked(artifactId)) changeArtifact(login, artifactId, { title: title.trim() });
+    },
+    changeDescription: (artifactId, description) => {
+      if (login && !isLocked(artifactId)) changeArtifact(login, artifactId, { description: description.trim() });
+    },
+    setAiAccess: (artifactId, canRead) => {
+      if (!login) return;
+      changeArtifact(login, artifactId, { ai_can_read: canRead });
+      saveChanges();
     },
     closeSession: () => go({ screen: "artifact", artifact_id: baseScreen(state).artifact_id }, { replace: true }),
     retryPlayerVoice: () => player?.tryAgain(),
@@ -755,10 +1042,20 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     editLogEntry: (written) => dispatch({ type: "log_entry", logEntry: { ...state.logEntry, text: written } }),
     cancelLogEntry: closeLogEntry,
     saveLogEntry: () => void saveLogEntry(),
+    editFeedback: (kind, change) => {
+      const draft = state.feedback[kind];
+      if (draft.status === "draft") setFeedback(kind, { ...draft, ...change, error: null });
+    },
+    submitFeedback: (kind) => void submitFeedback(kind),
     askDelete: (target) => dispatch({ type: "ask_delete", target }),
     confirmDelete: () => {
       dispatch({ type: "overlay", overlay: null });
-      if (state.deleteTarget) void deleteNow(state.deleteTarget);
+      const { deleteTarget: target } = state;
+      if (!target) return;
+      const { kind } = target;
+      if (kind !== "user") void deleteNow({ ...target, kind });
+      // The one the dialog named, should another be logged in by now.
+      else if (login?.user.id === target.id) void deleteUser(login);
     },
     showToast,
     dismissToast: () => dispatch({ type: "toast", toast: null }),
@@ -767,7 +1064,13 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
 
   // The first screen, before anything is drawn.
   const openTask = routedTask(opened);
-  if (openTask) state = { ...state, create: { ...EMPTY_CREATE, taskId: openTask, status: "waiting" } };
+  if (openTask) state = { ...state, create: { ...EMPTY_REQUEST, taskId: openTask, status: "waiting" } };
+  const openRemake = routedRemake(opened);
+  if (openRemake) {
+    const { artifactId, taskId } = openRemake;
+    const remake: AiRequest = { ...EMPTY_REQUEST, taskId, status: "waiting" };
+    state = reduce(state, { type: "remake", artifactId, remake });
+  }
   state = { ...state, screen: describe(opened.screen), previousScreen: opened.previous && describe(opened.previous) };
 
   let isOpen = false;
@@ -780,6 +1083,7 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     if (!login) return;
     callSettings(login);
     if (state.create.taskId) void resumeCreate(login, state.create.taskId);
+    if (openRemake) void resumeRemake(login, openRemake.artifactId, openRemake.taskId);
   }
 
   return {
@@ -814,9 +1118,11 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       const onMove = () => {
         const place = openAt(location.hash, login !== null, player?.screen() ?? baseScreen(state));
         const taskId = routedTask(place);
-        if (taskId) dispatch({ type: "create", create: { ...EMPTY_CREATE, taskId, status: "waiting" } });
+        if (taskId) dispatch({ type: "create", create: { ...EMPTY_REQUEST, taskId, status: "waiting" } });
         go(place.screen, { previous: place.previous, replace: true });
         if (login && taskId) void resumeCreate(login, taskId);
+        const remake = routedRemake(place);
+        if (login && remake) void rejoinRemake(login, remake.artifactId, remake.taskId);
       };
       window.addEventListener("popstate", onMove);
       open();
