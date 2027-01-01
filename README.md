@@ -20,7 +20,7 @@ It is a simplified example repo that runs on your own computer, not a launched p
 - The coach player: speaks each step, keeps the time or waits for you, and takes commands such as "pause", "repeat", "next" and "done" by voice or button. Shuffle, random and repeat.
 - Session Log: what you did in each session, written by the coach, with your own notes.
 - A switch on each artifact for whether AI may read it while it works on your others.
-- Users who log in by picking or typing a name, with five color themes and a coach voice. A user can delete themselves and their data.
+- Users who log in by picking or typing a name, with five color themes and a coach voice.
 - Telemetry of screens, the player and errors, sent to the service.
 - Web tools for developers: a session replay that plays a user's session like a video from its telemetry, and a themes editor.
 - Forms to request a feature and to contact whoever runs the service, off by default. See "Feedback forms".
