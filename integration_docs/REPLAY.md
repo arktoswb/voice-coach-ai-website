@@ -196,6 +196,7 @@ function playSession(sessionId, fetchRecords, fetchData) {
   const page = window.open(replayUrl);
   if (!page) return; // The browser blocked the window.
   const loading = fetchRecords(sessionId);
+  loading.catch(() => {}); // It can fail before the page is ready. onMessage reports it.
   let sentData = false;
   const load = (input) => page.postMessage({ type: "replay_load", input }, replayOrigin);
   const onMessage = async (event) => {
