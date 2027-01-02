@@ -232,6 +232,7 @@
     "drawing_video": "AI is making a video of {step}. This takes about 30 seconds.",
     "failed": "{step} was not drawn: {reason}",
     "gave_up": "Drawing {step} takes longer than usual. AI goes on, and the step shows it the next time you open the page.",
+    "too_long": "It took too long.",
     "step_gone": "The step is no longer there.",
     "add_image": "Add an image",
     "add_video": "Add a video",
@@ -270,7 +271,8 @@
     },
     "hint": "Add the steps in order. Count or Time gives each step an amount. Shuffle, random and repeat are set on the next page.",
     "submit": "Create",
-    "failed": "The artifact was not created: {reason}"
+    "failed": "The artifact was not created: {reason}",
+    "untitled": "Untitled"
   },
   "session_log": {
     "title": "Session Log",

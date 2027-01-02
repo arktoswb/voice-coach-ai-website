@@ -1,4 +1,5 @@
 import { useApp } from "../app/AppContext";
+import { drawnIn, MANUAL_ID } from "../app/state";
 import { config } from "../core/config";
 import { text } from "../core/text";
 import { Button, IconButton } from "../shell/Button";
@@ -38,6 +39,10 @@ export function CreateManualScreen() {
           minSteps={0}
           quiz={{ on: quiz, onChange: (on) => actions.editManual({ quiz: on }) }}
           onChange={(change) => actions.editManual(change)}
+          drawing={{
+            now: drawnIn(state.drawings, MANUAL_ID, steps),
+            onDraw: (index, kind) => actions.openDrawing(MANUAL_ID, index, kind),
+          }}
         >
           <p className="artifact-how">{text("create_manual.hint")}</p>
         </StepsEditor>

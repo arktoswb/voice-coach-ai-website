@@ -22,7 +22,7 @@ import {
   type StepMediaTask,
   type UserSettings,
 } from "../data/shapes";
-import { findStep, placeOfStep, withMedia, type StepPlace, type StepsChange } from "../data/steps";
+import { findStep, placeOfStep, kindOf, withMedia, type StepPlace, type StepsChange } from "../data/steps";
 import { createCoachVoice, type CoachVoice } from "../player/coachVoice";
 import { createListener } from "../player/listener";
 import { createPlayer, type FinishReason, type Player } from "../player/player";
@@ -46,6 +46,7 @@ import {
   isBusy,
   isFeedback,
   isFullScreen,
+  MANUAL_ID,
   reduce,
   sameScreen,
   START_SCREEN,
@@ -101,6 +102,7 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     if (next === state) return;
     state = next;
     for (const listener of [...listeners]) listener();
+    dropCopies();
   }
 
   // The services. A call that answers that the login is no longer valid ends it.
@@ -127,6 +129,21 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     json: (path, request) => guarded(request?.token ?? login?.token, () => plainApi.json(path, request)),
     raw: (path, request) => guarded(request?.token ?? login?.token, () => plainApi.raw(path, request)),
   };
+  /** The hidden artifacts that steps written by hand are drawn in, and whose they are. One that is deleted stays here with no owner, so no list read meanwhile shows it. */
+  const copies = new Map<string, Login | null>();
+  /** Deletes those nothing needs any more. What was drawn in them stays in the service. */
+  function dropCopies(closing = false): void {
+    for (const [id, owner] of copies) {
+      const used =
+        state.drawings.some(({ copy }) => String(copy?.id) === id) ||
+        (state.overlay === "draw_step" && String(state.drawingDraft?.copy?.id) === id);
+      if (!owner || (used && !closing)) continue;
+      copies.set(id, null);
+      plainApi
+        .json(`/artifacts/${encodeURIComponent(id)}`, { method: "DELETE", token: owner.token, keepalive: closing })
+        .catch((error) => console.warn("a working copy was not deleted", error));
+    }
+  }
   /** Changes of artifacts by id, until they are saved or could not be. */
   const unsaved = new Map<string, ArtifactChange>();
   /** What the service holds for each of those. */
@@ -147,7 +164,7 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       if (kept) report(error);
       else recordError(codeOf(error), messageOf(error));
     },
-    (artifacts) => artifacts.map(withUnsaved),
+    (artifacts) => artifacts.filter(({ id }) => !copies.has(String(id))).map(withUnsaved),
   );
   /** An artifact as the service holds it, with the changes on their way to it. */
   function withUnsaved(artifact: Artifact): Artifact {
@@ -885,8 +902,43 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     const drawn = new Set(drawingsOf(artifactId).map(({ place }) => findStep(steps, place)));
     return { steps: steps.map((step, index) => (drawn.has(index) ? { ...step, media: undefined } : step)) };
   }
-  function endDrawing(drawing: StepDrawing): void {
-    dispatch({ type: "drawings", drawings: state.drawings.filter((one) => one !== drawing) });
+  let lastDrawing = 0;
+  const drawingNow = (id: number) => state.drawings.find((drawing) => drawing.id === id);
+  function endDrawing(id: number): void {
+    dispatch({ type: "drawings", drawings: state.drawings.filter((one) => one.id !== id) });
+  }
+  const stepsOf = (artifactId: string): ArtifactStep[] =>
+    (artifactId === MANUAL_ID
+      ? state.manual.steps
+      : artifactById(known("artifacts") ?? [], artifactId)?.document.steps) ?? [];
+  const isSaving = (artifactId: string) => (artifactId === MANUAL_ID ? state.manual.saving : isLocked(artifactId));
+  /** Saves what is written by hand so far as a hidden artifact, for AI to draw one of its steps in. */
+  async function makeCopy(owner: Login, place: StepPlace): Promise<StepDrawing["copy"]> {
+    const body = manualContent(state.manual, state.manual.title.trim() || text("create_manual.untitled"));
+    const { artifact } = await api.json<{ artifact: Artifact }>("/artifacts", { method: "POST", body });
+    copies.set(String(artifact.id), owner);
+    const { steps } = artifact.document;
+    const at = findStep(steps, place) ?? place.index;
+    return steps[at] ? { id: artifact.id, place: placeOfStep(steps, at) } : null;
+  }
+  /** Puts what was drawn in a copy on the step written by hand, or, created meanwhile, on the artifact's. */
+  async function showDrawnInCopy(owner: Login, id: number, media: NonNullable<StepMediaTask["media"]>): Promise<void> {
+    await manualSave;
+    const drawing = drawingNow(id);
+    if (login !== owner || !drawing) return;
+    const { artifactId, place } = drawing;
+    if (artifactId === MANUAL_ID) {
+      setManual({ ...state.manual, steps: withMedia(state.manual.steps, place, media) });
+      return endDrawing(id);
+    }
+    if (!known("artifacts")) await data.load("artifacts");
+    endDrawing(id);
+    const document = artifactById(known("artifacts") ?? [], artifactId)?.document;
+    if (login !== owner || !document) return;
+    const steps = withMedia(document.steps, place, media);
+    changeArtifact(owner, artifactId, { steps, step_kind: kindOf(steps) });
+    saveChanges();
+    if (player && String(player.screen().artifact_id) === artifactId) player.showMedia(place, media);
   }
   /** Puts what was drawn on the step, wherever it is by now, also in a change not saved yet. */
   function showDrawn({ artifactId, place }: StepDrawing, media: NonNullable<StepMediaTask["media"]>): void {
@@ -901,7 +953,10 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   const isDrawn = (artifactId: string, steps: ArtifactStep[], index: number) =>
     drawingsOf(artifactId).some(({ place }) => findStep(steps, place) === index);
   /** Saves the edits made so far, since the service reads the step it holds. Gives its place there, or null when it is gone. */
-  async function savedPlace({ artifactId, place }: StepDrawing, waits: () => boolean): Promise<StepPlace | null> {
+  async function savedPlace(
+    { artifactId, place }: Pick<StepDrawing, "artifactId" | "place">,
+    waits: () => boolean,
+  ): Promise<StepPlace | null> {
     do {
       saveChanges();
       await artifactSaves;
@@ -917,8 +972,8 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     dispatch({ type: "drawing_draft", drawingDraft });
   }
   function openDrawing(artifactId: string, index: number, kind: MediaKind): void {
-    const steps = artifactById(known("artifacts") ?? [], artifactId)?.document.steps ?? [];
-    if (!login || !steps[index] || isLocked(artifactId) || isDrawn(artifactId, steps, index)) return;
+    const steps = stepsOf(artifactId);
+    if (!login || !steps[index] || isSaving(artifactId) || isDrawn(artifactId, steps, index)) return;
     dispatch({ type: "overlay", overlay: "draw_step" });
     void readReferences({ artifactId, place: placeOfStep(steps, index), kind });
   }
@@ -941,18 +996,26 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   function releasePlayer(): void {
     if (!isFullScreen(state.screen) && state.overlay !== "draw_step") player?.release();
   }
-  async function readReferences({ artifactId, place, kind }: StepDrawing): Promise<void> {
-    let mine: DrawingDraft = { artifactId, place, kind, references: null, picked: null, error: null };
+  async function readReferences(asked: Pick<StepDrawing, "artifactId" | "place" | "kind">): Promise<void> {
+    const owner = login;
+    if (!owner) return;
+    const { artifactId, place, kind } = asked;
+    const byHand = artifactId === MANUAL_ID;
+    const id = ++lastDrawing;
+    let mine: DrawingDraft = { id, artifactId, copy: null, place, kind, references: null, picked: null, error: null };
     setDrawingDraft(mine);
     const waits = () => state.drawingDraft === mine;
     try {
-      const now = await savedPlace(mine, waits);
-      if (!waits()) return;
+      const copy = byHand ? await makeCopy(owner, place) : null;
+      const now = byHand ? (copy?.place ?? null) : await savedPlace(mine, waits);
+      // Closed meanwhile, the window needs no copy.
+      if (!waits()) return dropCopies();
       if (!now) throw new ApiError(409, "step_media_step_not_found", text("step_media.step_gone"));
-      mine = { ...mine, place: now };
+      mine = { ...mine, copy, place: byHand ? place : now };
       setDrawingDraft(mine);
+      if (byHand && state.overlay !== "draw_step") return;
       const { references } = await api.json<{ references: MediaReference[] }>(
-        `/artifacts/${encodeURIComponent(artifactId)}/steps/${now.index}/references`,
+        `/artifacts/${encodeURIComponent(copy?.id ?? artifactId)}/steps/${now.index}/references`,
       );
       if (waits()) setDrawingDraft({ ...mine, references, picked: references[0] ?? null });
     } catch (error) {
@@ -961,58 +1024,74 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       setDrawingDraft({ ...mine, error: message });
       // Closed meanwhile, there is nothing left to tell.
       if (state.overlay === "draw_step")
-        requestFailed(codeOf(error), message, true, { ai_request: "step_media", artifact_id: artifactId });
+        requestFailed(codeOf(error), message, true, {
+          ai_request: "step_media",
+          ...(byHand ? {} : { artifact_id: artifactId }),
+        });
     }
   }
   function submitDrawing(): void {
     const draft = state.drawingDraft;
     if (state.overlay !== "draw_step" || !draft?.picked) return;
+    const { id, artifactId, copy, place, kind, picked } = draft;
+    // Before the window closes, which would leave a copy unused.
+    void drawStep({ id, artifactId, copy, place, kind }, picked.reference);
     closeOverlay();
-    const { artifactId, place, kind, picked } = draft;
-    void drawStep({ artifactId, place, kind }, picked.reference);
   }
   async function drawStep(asked: StepDrawing, reference: MediaReference["reference"]): Promise<void> {
-    const { artifactId, kind } = asked;
+    const { id, artifactId, copy, kind } = asked;
     const owner = login;
-    const artifact = artifactById(known("artifacts") ?? [], artifactId);
-    const index = artifact ? findStep(artifact.document.steps, asked.place) : null;
-    if (!owner || !artifact || isLocked(artifactId)) return;
-    if (index !== null && isDrawn(artifactId, artifact.document.steps, index)) return;
-    let mine = asked;
-    dispatch({ type: "drawings", drawings: [...state.drawings, mine] });
+    const steps = stepsOf(artifactId);
+    const index = findStep(steps, asked.place);
+    if (!owner || isSaving(artifactId) || (index !== null && isDrawn(artifactId, steps, index))) return;
+    dispatch({ type: "drawings", drawings: [...state.drawings, asked] });
     let taskId: string | null = null;
-    const waits = () => login === owner && state.drawings.includes(mine);
+    const waits = () => login === owner && drawingNow(id) !== undefined;
     const failed = (code: string, reason: string) => {
-      endDrawing(mine);
-      const message = text("step_media.failed", { step: mine.place.text, reason });
+      const now = drawingNow(id) ?? asked;
+      endDrawing(id);
+      const message = text("step_media.failed", { step: now.place.text, reason });
       const task: Flat = taskId === null ? {} : { task_id: taskId };
-      requestFailed(code, message, false, { ai_request: "step_media", artifact_id: artifactId, ...task });
+      const about: Flat = now.artifactId === MANUAL_ID ? {} : { artifact_id: now.artifactId };
+      requestFailed(code, message, false, { ai_request: "step_media", ...about, ...task });
     };
     try {
-      const place = await savedPlace(mine, waits);
+      const place = copy?.place ?? (await savedPlace(asked, waits));
       if (!waits()) return;
       if (!place) return failed("step_media_step_not_found", text("step_media.step_gone"));
-      const before = mine;
-      const moved: StepDrawing = { ...mine, place };
-      mine = moved;
-      dispatch({ type: "drawings", drawings: state.drawings.map((one) => (one === before ? moved : one)) });
-      const body = { artifact_id: artifact.id, step_index: place.index, step_text: place.text, kind, reference };
+      if (!copy)
+        dispatch({
+          type: "drawings",
+          drawings: state.drawings.map((one) => (one.id === id ? { ...one, place } : one)),
+        });
+      const artifact = artifactById(known("artifacts") ?? [], artifactId);
+      const body = {
+        artifact_id: copy?.id ?? artifact?.id,
+        step_index: place.index,
+        step_text: place.text,
+        kind,
+        reference,
+      };
       const first = await api.json<StepMediaTask>("/step-media-tasks", { method: "POST", body });
       taskId = first.task_id;
       if (!waits()) return;
       const task = await untilDone(api, first, waits, mediaTaskPath);
       if (!task) return;
       if (task === "gave_up") {
-        endDrawing(mine);
-        return showToast(text("step_media.gave_up", { step: mine.place.text }));
+        // The copy goes, and what AI may still draw in it.
+        if (copy) return failed("step_media_gave_up", text("step_media.too_long"));
+        endDrawing(id);
+        return showToast(text("step_media.gave_up", { step: place.text }));
       }
       if (task.status === "failed" || !task.media)
         return failed(task.error?.code ?? "unknown", task.error?.message ?? text("errors.unknown"));
+      if (copy) return await showDrawnInCopy(owner, id, task.media);
       // A save answered after this could bring back what the step showed before.
       await artifactSaves;
-      if (!waits()) return;
-      showDrawn(mine, task.media);
-      endDrawing(mine);
+      const drawing = drawingNow(id);
+      if (!waits() || !drawing) return;
+      showDrawn(drawing, task.media);
+      endDrawing(id);
       // For the rest of the artifact, such as when it was changed.
       void data.load("artifacts");
     } catch (error) {
@@ -1024,19 +1103,30 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
   function setManual(manual: ManualDraft): void {
     dispatch({ type: "manual", manual });
   }
+  /** What is written, as the service takes it. */
+  const manualContent = ({ quiz, steps, step_kind }: ManualDraft, title: string) => ({
+    title,
+    step_kind,
+    steps: quiz ? steps : steps.map((step) => ({ ...step, answer: undefined })),
+  });
+  /** The one under way, which what was drawn meanwhile waits for. */
+  let manualSave: Promise<void> = Promise.resolve();
   async function submitManual(): Promise<void> {
     const owner = login;
-    const { title, quiz, steps, step_kind, saving } = state.manual;
+    const { title, steps, saving } = state.manual;
     if (!owner || saving || !title.trim() || steps.length === 0) return;
     const mine: ManualDraft = { ...state.manual, saving: true, error: null };
     setManual(mine);
     try {
-      const sent = quiz ? steps : steps.map((step) => ({ ...step, answer: undefined }));
-      const body = { title: title.trim(), step_kind, steps: sent };
+      const body = manualContent(mine, title.trim());
       const answer = await api.json<{ artifact: Artifact; repairs: string[] }>("/artifacts", { method: "POST", body });
       if (state.manual !== mine) return;
       const { artifact, repairs } = answer;
       data.update("artifacts", (all) => (artifactById(all, artifact.id) ? all : [artifact, ...all]));
+      // What AI still draws goes on for the artifact just created.
+      const artifactId = String(artifact.id);
+      const drawings = state.drawings.map((one) => (one.artifactId === MANUAL_ID ? { ...one, artifactId } : one));
+      dispatch({ type: "drawings", drawings });
       setManual(EMPTY_MANUAL);
       const onPage = state.screen.screen === "create_manual";
       // In place of the form, so Back does not return to one that is done.
@@ -1144,7 +1234,7 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
     editManual: (change) => {
       if (!state.manual.saving) setManual({ ...state.manual, ...change, error: null });
     },
-    submitManual: () => void submitManual(),
+    submitManual: () => void (manualSave = submitManual()),
     startPlayer,
     playerCommand: (command) => {
       // A command ends a voice sample the session waits for.
@@ -1266,6 +1356,7 @@ export function createLive(speaker: Speaker = createSpeaker()): Live {
       // comes back from the browser's cache shows the artifact.
       const onPageHide = () => {
         saveChanges(true);
+        dropCopies(true);
         if (player) go({ screen: "artifact", artifact_id: player.screen().artifact_id }, { replace: true });
       };
       window.addEventListener("pagehide", onPageHide);

@@ -6,8 +6,8 @@
 // the data layer (src/data/data.ts).
 
 import type { PlayerCommand, PlayerIssue } from "../core/config";
-import type { MediaKind, MediaReference } from "../data/shapes";
-import type { StepPlace, StepsChange } from "../data/steps";
+import type { ArtifactStep, MediaKind, MediaReference } from "../data/shapes";
+import { findStep, type StepPlace, type StepsChange } from "../data/steps";
 import type { ScreenState } from "../telemetry/check";
 
 export type { ScreenState };
@@ -44,12 +44,29 @@ export const EMPTY_REQUEST: AiRequest = { prompt: "", taskId: null, status: "dra
 /** Whether the request is on its way, so its box waits. */
 export const isBusy = ({ status }: AiRequest): boolean => status === "starting" || status === "waiting";
 
+/** In place of an artifact's id: the one being written by hand, which has none yet. */
+export const MANUAL_ID = "manual";
+
 /** A step AI draws now. */
 export interface StepDrawing {
+  /** Made here, to know it again as its other fields change. */
+  id: number;
   artifactId: string;
+  /** The hidden artifact AI draws it in, for one written by hand: the service draws only saved steps. */
+  copy: { id: string | number; place: StepPlace } | null;
   /** The step when the user asked. It can move meanwhile. */
   place: StepPlace;
   kind: MediaKind;
+}
+
+/** What AI draws now of these steps, by their index. */
+export function drawnIn(drawings: readonly StepDrawing[], id: string, steps: ArtifactStep[]): Map<number, MediaKind> {
+  const drawn = new Map<number, MediaKind>();
+  for (const { artifactId, place, kind } of drawings) {
+    const at = artifactId === id ? findStep(steps, place) : null;
+    if (at !== null) drawn.set(at, kind);
+  }
+  return drawn;
 }
 
 /** The window where the user picks the image a drawing takes its style from, before AI starts. */

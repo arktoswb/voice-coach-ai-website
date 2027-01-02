@@ -56,7 +56,7 @@ export function StepsEditor(props: {
   minSteps: number;
   /** For a new artifact: whether it is a quiz, which the user says first. Without it, the steps tell, and answers are hidden until asked for. */
   quiz?: { on: boolean; onChange: (on: boolean) => void };
-  /** For a saved artifact: asks AI to draw a step, and what it draws now, by the step's index. */
+  /** Asks AI to draw a step, and what it draws now, by the step's index. */
   drawing?: { now: ReadonlyMap<number, MediaKind>; onDraw: (index: number, kind: MediaKind) => void };
   children: ReactNode;
 }) {

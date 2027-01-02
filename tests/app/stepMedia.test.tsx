@@ -5,13 +5,14 @@ import { AppContext, replayActions } from "../../src/app/AppContext";
 import { AppView } from "../../src/app/AppView";
 import { createLive, type Live } from "../../src/app/live";
 import { LiveApp } from "../../src/app/LiveApp";
-import { initialState } from "../../src/app/state";
+import { initialState, MANUAL_ID } from "../../src/app/state";
 import { mediaUrl, replayApi } from "../../src/core/api";
 import { config } from "../../src/core/config";
 import { text } from "../../src/core/text";
 import { replayData } from "../../src/data/replay";
 import {
   artifactById,
+  type Artifact,
   type MediaKind,
   type MediaReference,
   type PassedData,
@@ -19,7 +20,7 @@ import {
   type StepMediaTask,
 } from "../../src/data/shapes";
 import { replayTelemetry } from "../../src/telemetry/telemetry";
-import { fakeService, type Answer } from "./service";
+import { artifact, fakeService, type Answer } from "./service";
 
 const image: StepMedia = { id: "m_new", kind: "image" };
 const old: StepMedia = { id: "m_old", kind: "video" };
@@ -81,8 +82,8 @@ const stepsOf = (live: Live) => {
 const asked = () => service.called("POST", "/step-media-tasks");
 
 /** Opens the window, and asks with the image it has picked. */
-async function draw(live: Live, index: number, kind: MediaKind): Promise<void> {
-  live.actions.openDrawing("7", index, kind);
+async function draw(live: Live, index: number, kind: MediaKind, artifactId = "7"): Promise<void> {
+  live.actions.openDrawing(artifactId, index, kind);
   await waitFor(() => expect(live.getState().drawingDraft?.picked).toBeTruthy());
   live.actions.submitDrawing();
 }
@@ -168,6 +169,101 @@ describe("drawing a step", () => {
     fireEvent.click(screen.getByRole("button", { name: text("artifact.start") }));
     await screen.findByRole("button", { name: text("player.pause") });
     expect(screen.getByRole<HTMLImageElement>("img", shown).src).toBe(mediaUrl(image.id));
+  });
+});
+
+describe("drawing a step of an artifact written by hand", () => {
+  const copy = "/artifacts/30";
+  const write = async () => {
+    const live = await openPage();
+    live.actions.navigate({ screen: "create_manual" });
+    live.actions.editManual({ steps: [{ text: "Squats" }, { text: "Plank" }] });
+    return live;
+  };
+  const done = () => (task = { ...pending, status: "succeeded", media: image, client_polling: null });
+  const listed = (live: Live) => {
+    const loaded = live.data.get("artifacts");
+    return loaded.status === "ready" ? loaded.value.map(({ id }) => id) : [];
+  };
+
+  it("puts the image on the step in the form, with no title and no other page", async () => {
+    const live = await write();
+    const before = listed(live);
+    await draw(live, 1, "image", MANUAL_ID);
+    expect(live.getState()).toMatchObject({ overlay: null, screen: { screen: "create_manual" } });
+    await waitFor(() => expect(asked()).toHaveLength(1));
+    expect(asked()[0].body).toMatchObject({ artifact_id: 30, step_index: 1, step_text: "Plank", kind: "image" });
+    await live.data.load("artifacts");
+    expect(listed(live)).toEqual(before);
+    done();
+    await waitFor(() =>
+      expect(live.getState().manual.steps).toEqual([{ text: "Squats" }, { text: "Plank", media: image }]),
+    );
+    expect(live.getState()).toMatchObject({ drawings: [], toast: null, screen: { screen: "create_manual" } });
+    await waitFor(() => expect(service.called("DELETE", copy)).toHaveLength(1));
+
+    live.actions.editManual({ title: "Drill" });
+    live.actions.submitManual();
+    await waitFor(() => expect(service.called("POST", "/artifacts")).toHaveLength(2));
+    expect(service.called("POST", "/artifacts")[1].body).toMatchObject({
+      title: "Drill",
+      steps: [{}, { media: image }],
+    });
+  });
+
+  it("leaves nothing behind when the window is closed, also before it is ready", async () => {
+    const live = await write();
+    live.actions.openDrawing(MANUAL_ID, 0, "image");
+    live.actions.closeOverlay();
+    await waitFor(() => expect(service.called("DELETE", copy)).toHaveLength(1));
+    live.actions.openDrawing(MANUAL_ID, 0, "image");
+    await waitFor(() => expect(live.getState().drawingDraft?.picked).toBeTruthy());
+    expect(service.called("DELETE", copy)).toHaveLength(1);
+    live.actions.navigate({ screen: "artifact_list" });
+    await waitFor(() => expect(service.called("DELETE", copy)).toHaveLength(2));
+    expect(asked()).toHaveLength(0);
+  });
+
+  it("gives the image to the artifact when it was created meanwhile", async () => {
+    const live = await write();
+    // Each new artifact has its own id, as in the service.
+    const answers = service.override;
+    service.override = (call) => {
+      if (call.method === "POST" && call.path === "/artifacts" && service.called("POST", "/artifacts").length > 1) {
+        const { title, steps } = call.body as Artifact["document"];
+        const made = artifact(31, title);
+        made.document = { ...made.document, steps };
+        service.artifacts["1"] = [made, ...service.artifacts["1"]];
+        return { status: 201, body: { artifact: made, repairs: [] } };
+      }
+      return answers(call);
+    };
+    await draw(live, 1, "image", MANUAL_ID);
+    live.actions.editManual({ title: "Drill" });
+    live.actions.submitManual();
+    await waitFor(() => expect(live.getState().screen).toMatchObject({ screen: "artifact", artifact_id: "31" }));
+    expect(live.getState().drawings).toMatchObject([{ artifactId: "31" }]);
+    done();
+    const saved = () => service.artifacts["1"].find(({ id }) => id === 31)!.document.steps;
+    await waitFor(() => expect(saved()[1]).toMatchObject({ text: "Plank", media: image }));
+    await waitFor(() => expect(service.called("DELETE", copy)).toHaveLength(1));
+    expect(service.called("DELETE", "/artifacts/31")).toHaveLength(0);
+  });
+
+  it("has the buttons in the form, and shows the image there", async () => {
+    await write();
+    stop!();
+    render(<LiveApp />);
+    fireEvent.change(await screen.findByLabelText(text("artifact.edit.add")), { target: { value: "Plank" } });
+    fireEvent.click(screen.getByRole("button", { name: text("artifact.edit.add_now") }));
+    fireEvent.click(screen.getByRole("button", { name: text("artifact.edit.draw_image", { step: "Plank" }) }));
+    const make = screen.getByRole<HTMLButtonElement>("button", { name: text("step_media.make_image") });
+    await waitFor(() => expect(make.disabled).toBe(false));
+    fireEvent.click(make);
+    expect(await screen.findByRole("img", { name: text("step_media.drawing_image", { step: "Plank" }) })).toBeTruthy();
+    done();
+    expect(await screen.findByRole("img", { name: text("step_media.image", { step: "Plank" }) })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: text("create_manual.title") })).toBeTruthy();
   });
 });
 

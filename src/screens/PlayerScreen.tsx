@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { useApp } from "../app/AppContext";
-import { EMPTY_REQUEST, isBusy, type PlayerView, type ScreenState, type StepDrawing } from "../app/state";
+import { drawnIn, EMPTY_REQUEST, isBusy, type PlayerView, type ScreenState, type StepDrawing } from "../app/state";
 import { config, type PlayerCommand } from "../core/config";
 import { clock, stepAmount } from "../core/format";
 import { text } from "../core/text";
 import { useData, type DataLayer } from "../data/data";
 import { artifactById, type MediaKind, type StepMedia } from "../data/shapes";
-import { findStep } from "../data/steps";
 import { wordFor } from "../player/commands";
 import { Button, IconButton } from "../shell/Button";
 import { BackIcon, CheckGlyph, PauseGlyph, PlayGlyph, RepeatGlyph, SkipGlyph } from "../shell/icons";
@@ -171,13 +170,10 @@ function drawnNow(screen: ScreenState, drawings: readonly StepDrawing[], data: D
   const artifact = artifacts.status === "ready" ? artifactById(artifacts.value, screen.artifact_id) : undefined;
   if (!artifact) return null;
   const { steps } = artifact.document;
-  const drawing = drawings.find(
-    ({ artifactId, place }) =>
-      artifactId === String(artifact.id) &&
-      place.text === screen.step_text &&
-      findStep(steps, place) === screen.step_index,
-  );
-  return drawing?.kind ?? null;
+  const index = Number(screen.step_index);
+  // The artifact may have changed since the session started.
+  if (steps[index]?.text !== screen.step_text) return null;
+  return drawnIn(drawings, String(artifact.id), steps).get(index) ?? null;
 }
 
 /** What comes after the step on screen, with its time or its count. */

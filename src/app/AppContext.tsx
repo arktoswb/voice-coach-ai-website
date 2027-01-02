@@ -53,7 +53,7 @@ export interface AppActions {
   changePlaylist(change: Partial<PlaylistSettings>): void;
   /** Shows an artifact's steps changed at once, and saves them a moment later. */
   changeSteps(artifactId: string, change: StepsChange): void;
-  /** Opens the window to pick a reference image for an image or video of a step. */
+  /** Opens the window to pick a reference image for an image or video of a step. MANUAL_ID is the artifact being written by hand. */
   openDrawing(artifactId: string, index: number, kind: MediaKind): void;
   /** The same for the step the coach is on, which waits meanwhile. */
   drawCurrentStep(kind: MediaKind): void;
