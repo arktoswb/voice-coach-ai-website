@@ -8,6 +8,7 @@ import { ArtifactScreen } from "../screens/ArtifactScreen";
 import { CreateManualScreen } from "../screens/CreateManualScreen";
 import { CreateScreen } from "../screens/CreateScreen";
 import { DeleteDialog } from "../screens/DeleteDialog";
+import { DrawStepWindow } from "../screens/DrawStepWindow";
 import { FeedbackWindow } from "../screens/FeedbackWindow";
 import { LicensesWindow } from "../screens/LicensesWindow";
 import { LogEntryWindow } from "../screens/LogEntryWindow";
@@ -69,6 +70,7 @@ export function AppView() {
         <UserMenu hasPanel={hasPanel} />
         <LicensesWindow />
         <LogEntryWindow />
+        <DrawStepWindow />
         <DeleteDialog />
         <Toast />
       </div>

@@ -95,6 +95,19 @@ export const EditIcon = () => (
   </svg>
 );
 
+export const ImageIcon = () => (
+  <svg {...base}>
+    <path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4" />
+    <circle cx="15" cy="9" r="1.2" />
+  </svg>
+);
+
+export const VideoIcon = () => (
+  <svg {...base}>
+    <path d="M3 6h12v12H3zM15 10.5l6-3.5v10l-6-3.5" />
+  </svg>
+);
+
 export const DeleteIcon = () => (
   <svg {...base}>
     <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5" />

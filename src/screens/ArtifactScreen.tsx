@@ -1,5 +1,5 @@
 import { useApp } from "../app/AppContext";
-import { EMPTY_REQUEST, isBusy, type ScreenState } from "../app/state";
+import { drawnIn, EMPTY_REQUEST, isBusy, type ScreenState } from "../app/state";
 import { clock } from "../core/format";
 import { text } from "../core/text";
 import { useData } from "../data/data";
@@ -122,6 +122,10 @@ export function ArtifactScreen({ screen }: { screen: ScreenState }) {
           // The service keeps no artifact without steps.
           minSteps={1}
           onChange={(change) => actions.changeSteps(id, change)}
+          drawing={{
+            now: drawnIn(state.drawings, id, steps),
+            onDraw: (index, kind) => actions.openDrawing(id, index, kind),
+          }}
         >
           <p className="artifact-how">{howOf(steps)}</p>
         </StepsEditor>

@@ -18,6 +18,8 @@
     "create_finished",
     "remake_requested",
     "remake_finished",
+    "step_media_requested",
+    "step_media_finished",
     "change_undone",
     "session_logged",
     "session_log_updated",

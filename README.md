@@ -17,6 +17,7 @@ It is a simplified example repo that runs on your own computer, not a launched p
 ## What is included
 
 - Artifacts, which are routines and quizzes: AI creates one from your request or an example prompt, and remakes an open one as you ask. You can also write one by hand, and edit its title, description and steps in place.
+- Images and short looping videos of steps, which AI makes one at a time from a reference image you choose. They show in the list of steps and while the coach plays the step.
 - The coach player: speaks each step, keeps the time or waits for you, and takes commands such as "pause", "repeat", "next" and "done" by voice or button. Shuffle, random and repeat.
 - Session Log: what you did in each session, written by the coach, with your own notes.
 - A switch on each artifact for whether AI may read it while it works on your others.
@@ -33,7 +34,6 @@ A real product would add:
 
 - OAuth or another real login. Here anyone can log in as any name.
 - Hosting.
-- Images for exercises and poses.
 - Privacy controls. A replay, for example, shows what users typed and said.
 - Log shipping to a service such as Sentry. Here logs only go to the browser's console.
 
@@ -47,7 +47,8 @@ A real product would add:
 ## Run locally
 
 1. Run the [service](https://github.com/arktoswb/voice-coach-ai-service) at http://127.0.0.1:8000, as its README says. The website does not work without it. Its `.env` holds the keys, and the website holds none:
-   - `OPENAI_API_KEY`, for AI create and remake.
+   - `OPENAI_API_KEY`, for AI create and remake, and images of steps.
+   - `GEMINI_API_KEY`, for videos of steps.
    - `GOOGLE_CLOUD_TTS_API_KEY`, for the coach's voice.
 
    Without a key, only the features that use it fail.

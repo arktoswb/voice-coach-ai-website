@@ -129,6 +129,15 @@
           "type": "integer",
           "description": "How many times the current step is done. Absent for a step with no count."
         },
+        "step_media_id": {
+          "type": "string",
+          "description": "The id of the image or video shown with the current step, as in the step's media. Absent when it has none."
+        },
+        "step_media_kind": {
+          "type": "enum",
+          "values": ["image", "video"],
+          "description": "Whether the current step shows an image or a video. Absent when it has none."
+        },
         "step_answer": {
           "type": "string",
           "description": "The current step's answer, once the coach says it."
@@ -296,18 +305,18 @@
         },
         "ai_request": {
           "type": "enum",
-          "values": ["create", "remake"],
-          "description": "The AI request that failed with this error. Its box shows the error; on any other screen than the box's, a toast does too.",
+          "values": ["create", "remake", "step_media"],
+          "description": "The AI request that failed with this error. The box of a create or remake shows the error; on any other screen than the box's, a toast does too. step_media is an image or video of a step, which has no box: a toast shows it, or the window to pick a reference image when those could not be read.",
           "required": false
         },
         "task_id": {
           "type": "string",
-          "description": "The task of the AI request that failed, as in the service's create_requested and remake_requested. Absent when it did not start.",
+          "description": "The task of the AI request that failed, as in the service's create_requested, remake_requested and step_media_requested. Absent when it did not start.",
           "required": false
         },
         "artifact_id": {
           "type": "string",
-          "description": "The artifact of a remake that failed.",
+          "description": "The artifact of a remake, or of a step's image or video, that failed.",
           "required": false
         },
         "form": {

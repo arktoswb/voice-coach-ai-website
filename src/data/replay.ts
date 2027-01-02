@@ -12,9 +12,9 @@ type AllLoaded = { [K in DataKind]: Loaded<DataKinds[K]> };
 const given = <T>(value: T | undefined): Loaded<T> =>
   value === undefined ? { status: "missing" } : { status: "ready", value };
 
-/** Own keys only: user ids come from records, and one can be named as an object property. */
-const ofUser = <T>(byUser: Record<string, T> | undefined, id: string | null): T | undefined =>
-  byUser && id !== null && Object.hasOwn(byUser, id) ? byUser[id] : undefined;
+/** Own keys only: ids come from records, and one can be named as an object property. */
+const ofId = <T>(byId: Record<string, T> | undefined, id: string | null): T | undefined =>
+  byId && id !== null && Object.hasOwn(byId, id) ? byId[id] : undefined;
 
 /**
  * A list as passed in, under the count its screen recorded: none recorded is an empty
@@ -57,17 +57,21 @@ function withRecorded(passed: Artifact[], state: AppState): Artifact[] {
 
 export function replayData(passed: PassedData, state: AppState): DataLayer {
   const screen = baseScreen(state);
-  const artifacts = ofUser(passed.artifacts, state.userId);
+  const artifacts = ofId(passed.artifacts, state.userId);
   const all: AllLoaded = {
     login_users: given(passed.content?.login_users),
     example_prompts: given(passed.content?.example_prompts),
     voices: given(passed.content?.voices),
     artifacts: counted(artifacts && withRecorded(artifacts, state), screen.artifact_count),
-    session_log: counted(ofUser(passed.session_log, state.userId), screen.session_count),
+    session_log: counted(ofId(passed.session_log, state.userId), screen.session_count),
   };
   return {
     get: <K extends DataKind>(kind: K) => all[kind] as Loaded<DataKinds[K]>,
     load: () => Promise.resolve(),
     subscribe: () => () => undefined,
+    media: ({ id }) => {
+      const url = ofId(passed.media, id);
+      return url === undefined ? null : { url, still: null };
+    },
   };
 }

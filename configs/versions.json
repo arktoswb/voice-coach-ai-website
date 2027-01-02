@@ -30,6 +30,15 @@
         "README with use cases, browser support for voice and screenshots."
       ],
       "compatibility": "First release. Built against service API 0.1.1. Later versions keep replaying its telemetry events, and keep the messages and input of integration_docs/REPLAY.md, or list what changed here."
+    },
+    {
+      "version": "0.2.0",
+      "status": "development",
+      "changes": [
+        "Images and short looping videos of steps, made by AI from a reference image the user picks in a window, with two buttons on each step of an artifact's page, in the form to create one by hand, and on a step without one in the coach player, and shown on the page and in the player.",
+        "The player screen records step_media_id and step_media_kind. The replay input takes media, as data URLs, and replay_needs asks for it."
+      ],
+      "compatibility": "Built against service API 0.2.0, which it needs. A dashboard built for 0.1.0 keeps working: without media, an icon shows in its place."
     }
   ]
 }

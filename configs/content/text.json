@@ -109,7 +109,9 @@
       "add": "Add a step",
       "add_question": "Add a question",
       "add_now": "Add",
-      "full": "No more steps fit"
+      "full": "No more steps fit",
+      "draw_image": "Make an image of {step} with AI",
+      "draw_video": "Make a video of {step} with AI"
     },
     "not_saved": "The change was not saved: {reason}",
     "repaired": "Saved, with a change: {repairs}",
@@ -222,6 +224,30 @@
     "failed": "The artifact was not created: {reason}",
     "forgotten": "This request is no longer known. If AI finished it, the artifact is in your list."
   },
+  "step_media": {
+    "image": "Image of {step}",
+    "video": "Video of {step}",
+    "missing": "{media}, which could not be shown",
+    "drawing_image": "AI is making an image of {step}. This takes about 10 seconds.",
+    "drawing_video": "AI is making a video of {step}. This takes about 30 seconds.",
+    "failed": "{step} was not drawn: {reason}",
+    "gave_up": "Drawing {step} takes longer than usual. AI goes on, and the step shows it the next time you open the page.",
+    "too_long": "It took too long.",
+    "step_gone": "The step is no longer there.",
+    "add_image": "Add an image",
+    "add_video": "Add a video",
+    "pick_image": "Make an image",
+    "pick_video": "Make a video",
+    "pick_hint": "Choose a reference image. AI takes its style from it, and its character when the step is an exercise or a pose.",
+    "sources": {
+      "this_artifact": "In this artifact",
+      "other_artifact": "In your other artifacts",
+      "default": "Default images"
+    },
+    "make_image": "Make image",
+    "make_video": "Make video",
+    "references_failed": "The reference images could not be read: {reason}"
+  },
   "remake": {
     "label": "Change it with AI",
     "placeholder": "Say what to change.",
@@ -245,7 +271,8 @@
     },
     "hint": "Add the steps in order. Count or Time gives each step an amount. Shuffle, random and repeat are set on the next page.",
     "submit": "Create",
-    "failed": "The artifact was not created: {reason}"
+    "failed": "The artifact was not created: {reason}",
+    "untitled": "Untitled"
   },
   "session_log": {
     "title": "Session Log",
@@ -322,6 +349,7 @@
     "missing_user": "settings of user {user_id}",
     "missing_artifacts": "artifacts of user {user_id}",
     "missing_session_log": "Session Log of user {user_id}",
+    "missing_media": "images and videos of steps ({count})",
     "content_names": {
       "login_users": "the list of users",
       "example_prompts": "example prompts",

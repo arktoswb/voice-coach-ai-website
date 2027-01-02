@@ -9,11 +9,15 @@ const Id = z.union([z.string(), z.number()]);
 
 const UserSchema = z.looseObject({ id: Id, name: z.string() });
 
+const StepMediaSchema = z.looseObject({ id: z.string(), kind: z.enum(["image", "video"]) });
+
 const StepSchema = z.looseObject({
   text: z.string(),
   seconds: z.number().optional(),
   reps: z.number().optional(),
   answer: z.string().optional(),
+  /** What AI drew of it. */
+  media: StepMediaSchema.nullish(),
 });
 
 const ArtifactSchema = z.looseObject({
@@ -45,6 +49,8 @@ const VoiceCatalogSchema = z.looseObject({
 
 export type UserSummary = z.infer<typeof UserSchema>;
 export type ArtifactStep = z.infer<typeof StepSchema>;
+export type StepMedia = z.infer<typeof StepMediaSchema>;
+export type MediaKind = StepMedia["kind"];
 export type Artifact = z.infer<typeof ArtifactSchema>;
 export type LogEntry = z.infer<typeof LogEntrySchema>;
 export type ExamplePrompt = z.infer<typeof ExamplePromptSchema>;
@@ -74,6 +80,8 @@ export const PassedDataSchema = z.object({
   users: z.record(z.string(), z.object({ theme: z.string().optional(), voice_id: z.string().optional() })).optional(),
   artifacts: z.record(z.string(), z.array(ArtifactSchema)).optional(),
   session_log: z.record(z.string(), z.array(LogEntrySchema)).optional(),
+  /** Images and videos of steps by id, as data URLs, so showing one calls nothing. */
+  media: z.record(z.string(), z.string().regex(/^data:(image|video)\//, "media is a data URL")).optional(),
   content: z
     .object({
       login_users: z.array(UserSchema).optional(),
@@ -107,6 +115,27 @@ export interface ArtifactTask {
   saved_as?: "new" | "replaced" | null;
   /** Once succeeded, unless it was deleted since. */
   artifact: Artifact | null;
+  error: { code: string; message: string } | null;
+  client_polling: { interval_seconds: number; give_up_after_seconds: number } | null;
+}
+
+/** An image a drawing can take its style from, as the service offers it for a step. */
+export interface MediaReference {
+  /** Sent back as it is to draw with this one. */
+  reference: { type: string; id: string };
+  source: "this_artifact" | "other_artifact" | "default";
+  /** The text of the step it is on, or a default image's name. */
+  name: string;
+  /** A path on the service. */
+  still_url: string;
+}
+
+/** A task that draws one step. */
+export interface StepMediaTask {
+  task_id: string;
+  status: "pending" | "succeeded" | "failed";
+  /** Once succeeded. */
+  media: StepMedia | null;
   error: { code: string; message: string } | null;
   client_polling: { interval_seconds: number; give_up_after_seconds: number } | null;
 }

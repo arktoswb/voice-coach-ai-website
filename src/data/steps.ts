@@ -3,7 +3,7 @@
 // another way, so the two always change together.
 
 import { config } from "../core/config";
-import type { ArtifactStep } from "./shapes";
+import type { ArtifactStep, StepMedia } from "./shapes";
 
 const { defaults, limits, reps_by, seconds_by } = config["content/artifact_editing.json"];
 
@@ -68,8 +68,10 @@ export function rememberAmounts(amounts: Amounts, ids: number[], steps: Artifact
 export function measured(steps: ArtifactStep[], kind: StepKind, had: (Amount | undefined)[] = []): StepsChange {
   return {
     step_kind: kind,
-    steps: steps.map(({ text, answer }, index) => {
-      const step: ArtifactStep = answer === undefined ? { text } : { text, answer };
+    steps: steps.map((was, index) => {
+      const step: ArtifactStep = { ...was };
+      delete step.seconds;
+      delete step.reps;
       if (kind === "timed") step.seconds = had[index]?.seconds ?? defaults.seconds;
       if (kind === "counted") step.reps = had[index]?.reps ?? defaults.reps;
       return step;
@@ -80,6 +82,39 @@ export function measured(steps: ArtifactStep[], kind: StepKind, had: (Amount | u
 /** kind says how the new one is measured where no step does yet. */
 export function added(steps: ArtifactStep[], text: string, step_kind = kindOf(steps)): StepsChange {
   return { step_kind, steps: [...steps, ...measured([{ text }], step_kind).steps] };
+}
+
+/** A step as it was, to find it after edits as the service does: nth of the same steps with its text. */
+export interface StepPlace {
+  index: number;
+  text: string;
+  nth: number;
+  same: number;
+}
+
+const withText = (steps: ArtifactStep[], text: string): number[] =>
+  steps.flatMap((step, index) => (step.text === text ? [index] : []));
+
+export function placeOfStep(steps: ArtifactStep[], index: number): StepPlace {
+  const { text } = steps[index];
+  const same = withText(steps, text);
+  return { index, text, nth: same.indexOf(index), same: same.length };
+}
+
+/** Where the step is now: as far down among as many of its text as before, else the closest to where it was. */
+export function findStep(steps: ArtifactStep[], place: StepPlace): number | null {
+  const same = withText(steps, place.text);
+  if (same.length === place.same) return same[place.nth];
+  return same.reduce<number | null>(
+    (best, at) => (best === null || Math.abs(at - place.index) < Math.abs(best - place.index) ? at : best),
+    null,
+  );
+}
+
+/** The steps with what was drawn on the one at this place, if it is still there. */
+export function withMedia(steps: ArtifactStep[], place: StepPlace, media: StepMedia): ArtifactStep[] {
+  const at = findStep(steps, place);
+  return steps.map((step, index) => (index === at ? { ...step, media } : step));
 }
 
 /** A list, of steps or of their ids, with one in another place. */

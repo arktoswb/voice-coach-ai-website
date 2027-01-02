@@ -6,7 +6,7 @@ The replay page calls no service, analytics included. The dashboard passes it th
 
 Settings are in `configs/web_tools/replay.json` of this repo. This doc and that file change together.
 
-The website's side is built: the page, its messages and its input, as described here. The service's and the analytics repo's sides are not built yet: "Where the data comes from" lists that work.
+The website's side is built: the page, its messages and its input, as described here. The service's side is built too, in its API 0.2.0. The analytics repo's side is not built yet: "Where the data comes from" lists that work.
 
 ## Where it runs
 
@@ -52,13 +52,13 @@ Each message is an object with a `type`. The names are `messages` in `configs/we
 ```json
 {
   "type": "replay_needs",
-  "needs": { "users": ["7"], "artifacts": ["7"], "session_log": [], "content": ["example_prompts"] }
+  "needs": { "users": ["7"], "artifacts": ["7"], "session_log": [], "media": [], "content": ["example_prompts"] }
 }
 ```
 
 - Sent to the window and origin the `replay_load` came from.
 - `needs` lists, by kind, the ids whose data the records' own events do not show. It depends only on the records, so it is the same after the second `replay_load` as after the first: a dashboard sends the data once, and does not answer the second `replay_needs`.
-- The kinds are `users`, `artifacts`, `session_log` and `content`, described under "The input". A kind that needs nothing is an empty list. Later kinds are added as new keys. A dashboard ignores keys it does not know, and may leave out data it does not have; what is not passed shows as a placeholder.
+- The kinds are `users`, `artifacts`, `session_log`, `media` and `content`, described under "The input". A kind that needs nothing is an empty list. Later kinds are added as new keys. A dashboard ignores keys it does not know, and may leave out data it does not have; what is not passed shows as a placeholder.
 
 ## The input
 
@@ -93,6 +93,9 @@ Each message is an object with a `type`. The names are `messages` in `configs/we
         }
       ]
     },
+    "media": {
+      "m_0f8c6a1e5b7d4c39a2e1f0b9d8c7a6e5": "data:image/webp;base64,UklGRg..."
+    },
     "content": {
       "login_users": [{ "id": 7, "name": "Anna" }],
       "example_prompts": [{ "id": "yoga_flow", "title": "Yoga flow", "prompt": "A gentle morning flow." }],
@@ -117,6 +120,7 @@ A bare list of records is also an input, with no data.
 - `artifacts`: a user id to the list of that user's artifacts now, newest first, each as `GET /artifacts` in the service's `API_USER.md` answers it. The page reads `id`, `updated_at` and the `document` fields above; more fields are fine. `updated_at` is optional: with it, the page says when an artifact was changed after the user saw it. `document.remake_placeholders` is optional too: the first one shows in the empty remake box.
   The page asks for them for the list, an open artifact, and a coach player that recorded no `step_text`, as website versions before the player did. A player that recorded it shows its steps from the events alone.
 - `session_log`: a user id to the list of that user's Session Log entries now, newest first, each as `GET /session-log` answers it. The page reads `id`, `text` and `created_at`.
+- `media`: the images and videos of steps, each by its id as a data URL: `data:image/webp;base64,...` or `data:video/mp4;base64,...`. Any other URL fails the input, since the page would call for it. `replay_needs` lists the ids the coach player recorded in `step_media_id`. An open artifact's page also shows the `media.id` of its steps, which are in the artifacts passed in and not in the records, so a dashboard adds those itself. One not passed shows as an icon.
 - `content`: data that is the same for every user, by name. `replay_needs` lists the names.
   - `login_users`: the users the login screen lists, as `users` in `GET /users`.
   - `example_prompts`: as `prompts` in `GET /content/example-prompts`.
@@ -124,7 +128,7 @@ A bare list of records is also an input, with no data.
 
 ## Where the data comes from
 
-Analytics stores only the fields its views use, so its DB does not hold all of this. It should not store more for replay: its backend collects the data when an admin plays a session, passes it on, and keeps none of it. The page needs no change for this. What follows is not built yet: it is the work left in the other two repos.
+Analytics stores only the fields its views use, so its DB does not hold all of this. It should not store more for replay: its backend collects the data when an admin plays a session, passes it on, and keeps none of it. The page needs no change for this. What is left to build is in the analytics repo.
 
 | Data                           | Source                                                           |
 | ------------------------------ | ---------------------------------------------------------------- |
@@ -132,24 +136,20 @@ Analytics stores only the fields its views use, so its DB does not hold all of t
 | `users`, `content.login_users` | Analytics DB, `users`: `entity_id`, `name`, `theme`, `voice_id`  |
 | `artifacts`                    | The service, snapshot of `artifacts` for the user                |
 | `session_log`                  | The service, snapshot of `session_logs` for the user             |
+| `media`                        | The service, `GET /media/{id}`, made into a data URL             |
 | `content.example_prompts`      | The service, `GET /content/example-prompts`, its `prompts`       |
 | `content.voices`               | The service, `GET /content/voices`, the whole answer             |
 
 ### In the service repo
 
-`GET /analytics/snapshot/{entity}` takes `after_id` and `limit` only, so one user's artifacts can be found only by reading everyone's. Add an optional query parameter `user_id`:
-
-1. In `snapshot_page` of `app/services/analytics_change_feed/service.py`, filter the rows by the entity's `user_id` column when it is given. Paging stays the same. Without it, the answer is as before.
-2. Take it as an optional integer in `snapshot_rows` of `app/routers/analytics.py`, and pass it on.
-3. For an entity with no `user_id` in its `fields`, such as `users`, answer `422` with a new code, such as `change_feed_entity_has_no_user`, in `answers` of `configs/system/analytics_change_feed.json` and in their model, `AnalyticsChangeFeedAnswers` in `app/core/config.py`. A user with no rows, or a deleted one, gets an empty page, not an error.
-4. API 0.1.1 is released, so this goes into a new version in development in `configs/versions.json`. Document it in `integration_docs/API_ANALYTICS.md`.
+Built, in API 0.2.0: `GET /analytics/snapshot/{entity}` takes an optional `user_id`, which gives one user's rows, as the service's `API_ANALYTICS.md` describes.
 
 ### In the analytics repo
 
 Backend:
 
-1. Move `source_service.api_version` in `configs/system/change_feed.json` to the service version with `user_id`, and add the two content paths to `paths` and to its model in `app/core/config.py`.
-2. In `app/services/source_service/client.py`, let `snapshot_page` take a `user_id`, and add the two content calls. They need no key, only the version headers the client sends already.
+1. Move `source_service.api_version` in `configs/system/change_feed.json` to 0.2.0, the service version with `user_id` and images, and add the two content paths to `paths` and to its model in `app/core/config.py`.
+2. In `app/services/source_service/client.py`, let `snapshot_page` take a `user_id`, and add the two content calls and `GET /media/{id}`. They need no key, only the version headers the client sends already.
 3. Add an endpoint that gives a session's records, such as `GET /replay/sessions/{session_id}`, as `{"records": [...]}` in the stored record shape:
    - Every event with that `session_id`, whatever the dashboard's filters are.
    - `time_server` with its UTC offset, and `time_user` as it is stored, with the user's. A time with no offset is read as the viewer's local time, and the events play out of order.
@@ -157,6 +157,7 @@ Backend:
 4. Add an endpoint that takes the page's `needs` as they are and answers the `data` of the input, such as `POST /replay/data`. Store and log none of the content. For each kind:
    - `users`: the listed ids from the DB, as `{"theme", "voice_id"}` by id.
    - `artifacts` and `session_log`: for each id, read every page of the snapshot while `has_more`. Make each row `{"id": entity_id, ...payload}`. Pages come by id, oldest first, so sort them: both by `created_at`, newest first.
+   - `media`: the listed ids, and those on the steps of the artifacts it answers that the session opened. `GET /media/{id}` needs no headers; its `Content-Type` is the data URL's type. Leave out one that answers `404`: an image no step uses is deleted after a while.
    - `content`: only the listed names. `login_users` is every user in the DB, oldest first, each as `{"id": entity_id, "name"}`.
    - Skip a kind it does not know.
 5. When the service cannot be reached, or does not have something, leave that part out and answer the rest. A user with no rows gets an empty list, which is not the same as left out.

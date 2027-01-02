@@ -133,6 +133,13 @@ export function createApi(context: ApiContext): Api {
   return { json, raw };
 }
 
+/** An image or video, or its still, which an element loads by itself: the service asks for no headers there. */
+export const mediaUrl = (id: string, still = false): string =>
+  fileUrl(`/media/${encodeURIComponent(id)}${still ? "/still" : ""}`);
+
+/** The same for a path the service gave, such as a reference image's. */
+export const fileUrl = (path: string): string => config["system/service.json"].base_url + path;
+
 const cutOff = ({ signal }: ApiRequest) =>
   signal?.aborted
     ? new ApiError(0, "cancelled", "The call was cancelled.")

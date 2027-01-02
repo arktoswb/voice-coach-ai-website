@@ -2,7 +2,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { config } from "../core/config";
 import { stepAmount } from "../core/format";
 import { oneLine, text } from "../core/text";
-import type { ArtifactStep } from "../data/shapes";
+import type { ArtifactStep, MediaKind } from "../data/shapes";
 import {
   added,
   idsAfter,
@@ -19,6 +19,7 @@ import {
 import { IconButton } from "../shell/Button";
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon, EditIcon } from "../shell/icons";
 import { Switch } from "./CoachParts";
+import { MEDIA_ICONS, MEDIA_KINDS, MediaBox, StepMediaView } from "./StepMedia";
 
 const { limits } = config["content/artifact_editing.json"];
 /** Two buttons for three kinds: pressing the one that is on measures nothing. */
@@ -55,9 +56,11 @@ export function StepsEditor(props: {
   minSteps: number;
   /** For a new artifact: whether it is a quiz, which the user says first. Without it, the steps tell, and answers are hidden until asked for. */
   quiz?: { on: boolean; onChange: (on: boolean) => void };
+  /** Asks AI to draw a step, and what it draws now, by the step's index. */
+  drawing?: { now: ReadonlyMap<number, MediaKind>; onDraw: (index: number, kind: MediaKind) => void };
   children: ReactNode;
 }) {
-  const { steps, onChange, kind = kindOf(steps), minSteps, quiz, children } = props;
+  const { steps, onChange, kind = kindOf(steps), minSteps, quiz, drawing, children } = props;
   // Which step is which, as they are renamed and moved: the service gives them no ids.
   const [known, setKnown] = useState(() => ({ steps, ids: newIds(steps.length) }));
   let { ids } = known;
@@ -134,47 +137,59 @@ export function StepsEditor(props: {
           {steps.map((step, index) => {
             const id = ids[index];
             const named = { step: step.text };
+            const drawn = drawing?.now.get(index);
             return (
               <li key={id} className="steps-item">
-                <div className="steps-top">
-                  <span className="artifact-step-number">{index + 1}</span>
+                <span className="artifact-step-number">{index + 1}</span>
+                {editing === id ? (
+                  <StepFields
+                    step={step}
+                    // One without an answer gives nothing away, and gets one here.
+                    asks={quiz?.on ?? (revealed || !step.answer)}
+                    atAnswer={asked === id}
+                    onDone={(next, byKey) => {
+                      setEditing(null);
+                      setAsked(null);
+                      // On to the next question, with no mouse.
+                      if (asked === id && byKey) addField.current?.focus();
+                      if (next.text !== step.text || next.answer !== step.answer) replace(index, next);
+                    }}
+                  />
+                ) : (
+                  <>
+                    <span className="artifact-step-text">
+                      {step.text}
+                      {showAnswers && step.answer && (
+                        <span className="artifact-step-answer">{text("artifact.answer", { answer: step.answer })}</span>
+                      )}
+                    </span>
+                    {drawn ? (
+                      <MediaBox kind={drawn} label={text(`step_media.drawing_${drawn}`, named)} waiting />
+                    ) : (
+                      step.media && <StepMediaView media={step.media} step={step.text} />
+                    )}
+                  </>
+                )}
+                {kind !== "unmeasured" && (
+                  <Stepper step={step} onChange={(amount) => replace(index, { ...step, ...amount })} />
+                )}
+                <div className="steps-buttons">
                   {editing === id ? (
-                    <StepFields
-                      step={step}
-                      // One without an answer gives nothing away, and gets one here.
-                      asks={quiz?.on ?? (revealed || !step.answer)}
-                      atAnswer={asked === id}
-                      onDone={(next, byKey) => {
-                        setEditing(null);
-                        setAsked(null);
-                        // On to the next question, with no mouse.
-                        if (asked === id && byKey) addField.current?.focus();
-                        if (next.text !== step.text || next.answer !== step.answer) replace(index, next);
-                      }}
-                    />
+                    <span />
                   ) : (
-                    <>
-                      <span className="artifact-step-text">
-                        {step.text}
-                        {showAnswers && step.answer && (
-                          <span className="artifact-step-answer">
-                            {text("artifact.answer", { answer: step.answer })}
-                          </span>
-                        )}
-                      </span>
-                      <IconButton
-                        className="steps-button"
-                        label={text("artifact.edit.rename", named)}
-                        onClick={() => setEditing(id)}
-                      >
-                        <EditIcon />
-                      </IconButton>
-                    </>
+                    <IconButton
+                      className="steps-button"
+                      label={text("artifact.edit.rename", named)}
+                      disabled={drawn !== undefined}
+                      onClick={() => setEditing(id)}
+                    >
+                      <EditIcon />
+                    </IconButton>
                   )}
                   <IconButton
                     className="steps-button"
                     label={text("artifact.edit.remove", named)}
-                    disabled={steps.length <= minSteps}
+                    disabled={steps.length <= minSteps || drawn !== undefined}
                     onClick={() =>
                       save(
                         steps.filter((_, at) => at !== index),
@@ -184,12 +199,21 @@ export function StepsEditor(props: {
                   >
                     <CloseIcon />
                   </IconButton>
-                </div>
-                <div className="steps-controls">
-                  {kind !== "unmeasured" && (
-                    <Stepper step={step} onChange={(amount) => replace(index, { ...step, ...amount })} />
-                  )}
-                  <span className="steps-spacer" />
+                  {drawing &&
+                    MEDIA_KINDS.map((one) => {
+                      const Icon = MEDIA_ICONS[one];
+                      return (
+                        <IconButton
+                          key={one}
+                          className="steps-button"
+                          label={text(`artifact.edit.draw_${one}`, named)}
+                          disabled={drawn !== undefined || editing === id}
+                          onClick={() => drawing.onDraw(index, one)}
+                        >
+                          <Icon />
+                        </IconButton>
+                      );
+                    })}
                   <IconButton
                     className="steps-button"
                     label={text("artifact.edit.up", named)}
