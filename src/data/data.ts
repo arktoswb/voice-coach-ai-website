@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useApp } from "../app/AppContext";
-import type { DataKind, DataKinds } from "./shapes";
+import type { DataKind, DataKinds, StepMedia } from "./shapes";
 
 export type Loaded<T> =
   | { status: "loading" }
@@ -14,12 +14,21 @@ export type Loaded<T> =
   /** Replay only: it was not passed in. */
   | { status: "missing" };
 
+/** Where an img or video element gets a step's image from. */
+export interface MediaSource {
+  url: string;
+  /** A video's first frame, where there is one. */
+  still: string | null;
+}
+
 export interface DataLayer {
   /** What is known now. The same object until it changes. */
   get<K extends DataKind>(kind: K): Loaded<DataKinds[K]>;
   /** Reads it again; what is known shows meanwhile. Never rejects. */
   load(kind: DataKind): Promise<void>;
   subscribe(onChange: () => void): () => void;
+  /** Null when it was not passed in with a replay. */
+  media(media: StepMedia): MediaSource | null;
 }
 
 /** A screen's data: read when the screen opens, and redrawn when it changes. */

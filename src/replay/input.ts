@@ -25,6 +25,8 @@ export interface DataNeeds {
   /** Users whose artifacts, or Session Log, a screen shows. */
   artifacts: string[];
   session_log: string[];
+  /** Images and videos of steps the player showed. An artifact's page also shows those its steps name. */
+  media: string[];
   /** Names of the data that is the same for every user. */
   content: string[];
 }
@@ -74,12 +76,31 @@ export function dataNeeded(records: EventRecord[]): DataNeeds {
   const hasPanel = records.some(
     (record) => userIdOf(record) !== null && Number(record.client_system?.screen_width) >= settings_panel_min_width,
   );
+  const played = records
+    .flatMap((record) => [record.state_before, record.state_after])
+    .map((state) => (state?.screen === "player" ? state.step_media_id : undefined))
+    .filter((id): id is string => typeof id === "string");
   return {
     users: usersNeedingSettings(records),
     artifacts: usersShown("artifacts"),
     session_log: usersShown("session_log"),
+    media: [...new Set(played)],
     content: CONTENT_KINDS.filter((kind) => showing(kind).length > 0 || (kind === "voices" && hasPanel)),
   };
+}
+
+/** The images on the steps of the artifacts a session's screens open, among those passed in. */
+function mediaOnPages(records: EventRecord[], artifacts: PassedData["artifacts"]): string[] {
+  const opened = new Set(
+    records
+      .flatMap((record) => [record.state_before, record.state_after])
+      .filter((state) => state && SHOWS.artifacts(state) && state.artifact_id !== undefined)
+      .map((state) => String(state!.artifact_id)),
+  );
+  return Object.values(artifacts ?? {})
+    .flat()
+    .filter(({ id }) => opened.has(String(id)))
+    .flatMap(({ document }) => document.steps.flatMap(({ media }) => (media ? [media.id] : [])));
 }
 
 /** What the records need that the data does not hold. */
@@ -88,6 +109,9 @@ export function dataMissing({ records, data }: ReplayInput): DataNeeds {
   const missing: DataNeeds = { ...needs };
   for (const kind of ["users", ...USER_KINDS] as const)
     missing[kind] = needs[kind].filter((id) => !Object.hasOwn(data[kind] ?? {}, id));
+  missing.media = [...new Set([...needs.media, ...mediaOnPages(records, data.artifacts)])].filter(
+    (id) => !Object.hasOwn(data.media ?? {}, id),
+  );
   missing.content = needs.content.filter((name) => !Object.hasOwn(data.content ?? {}, name));
   return missing;
 }

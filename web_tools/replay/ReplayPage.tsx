@@ -118,6 +118,7 @@ function missingNames(missing: DataNeeds): string[] {
     ...ofUsers("missing_user", missing.users),
     ...ofUsers("missing_artifacts", missing.artifacts),
     ...ofUsers("missing_session_log", missing.session_log),
+    ...(missing.media.length > 0 ? [text("replay.missing_media", { count: missing.media.length })] : []),
     ...missing.content.map((name) => text(`replay.content_names.${name}`)),
   ];
 }

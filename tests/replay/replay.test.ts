@@ -5,6 +5,7 @@ import { statesOf } from "../../src/replay/fold";
 import { dataMissing, dataNeeded, parseReplayInput } from "../../src/replay/input";
 import { buildTimeline, indexAt, parseRecords, type EventRecord } from "../../src/replay/records";
 import session from "../fixtures/session.json";
+import { artifact } from "../app/service";
 
 const maxGap = config["web_tools/replay.json"].max_gap_ms;
 
@@ -159,10 +160,33 @@ describe("replay input", () => {
       event: r.event === "settings_changed" ? "x" : r.event,
     }));
     const records = parseRecords(anonymous).map((r) => ({ ...r, state_before: null, state_after: null }));
-    const nothing = { users: [], artifacts: [], session_log: [], content: [] };
+    const nothing = { users: [], artifacts: [], session_log: [], media: [], content: [] };
     expect(dataNeeded(records)).toEqual({ ...nothing, users: ["7"] });
     expect(dataMissing({ records, data: {} })).toEqual({ ...nothing, users: ["7"] });
     expect(dataMissing({ records, data: { users: { "7": {} } } })).toEqual(nothing);
+  });
+
+  it("asks for the images the player showed, and misses those on the steps of an opened artifact", () => {
+    const at = (state_after: EventRecord["state_after"]) => ({
+      ...parseRecords(session)[0],
+      user_id: "7",
+      state_after,
+    });
+    const records = [
+      at({ screen: "player", artifact_id: "3", step_text: "a", step_media_id: "m_1", step_media_kind: "image" }),
+      at({ screen: "artifact", artifact_id: "3" }),
+    ];
+    expect(dataNeeded(records).media).toEqual(["m_1"]);
+    const withImage = (id: number, media: string) => {
+      const one = artifact(id, "Yoga");
+      one.document.steps[0].media = { id: media, kind: "video" };
+      return one;
+    };
+    const data = { artifacts: { "7": [withImage(3, "m_2"), withImage(4, "m_3")] } };
+    expect(dataMissing({ records, data }).media).toEqual(["m_1", "m_2"]);
+    const media = { m_1: "data:image/webp;base64,AA", m_2: "data:video/mp4;base64,AA" };
+    expect(dataMissing({ records, data: { ...data, media } }).media).toEqual([]);
+    expect(() => parseReplayInput({ records: session, data: { media: { m_1: "http://x/m_1" } } })).toThrow(/data URL/);
   });
 
   it("asks for the voices when the app was wide enough to show the settings next to its screen", () => {

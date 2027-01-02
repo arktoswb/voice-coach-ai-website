@@ -62,12 +62,61 @@
   color: var(--theme-text-50);
 }
 
+.player-stage {
+  position: relative;
+  align-self: stretch;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  max-width: 100%;
+  margin: 12px 0 16px;
+}
+
+/* With the step's image, which takes the room, the ring is small next to it. */
+.player-stage--media {
+  --media: clamp(160px, 100cqh - 665px, 360px);
+  --dial: 112px;
+}
+
+.player-stage--media .step-media {
+  flex: 0 1 var(--media);
+  width: var(--media);
+  min-width: 0;
+}
+
+/* To add an image to a step with none: icons beside the ring, which take no height. */
+.player-add {
+  position: absolute;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.player-add .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px;
+}
+
+.player-add svg {
+  width: 22px;
+  height: 22px;
+}
+
+.player-add span {
+  display: none;
+}
+
 .player-dial {
   position: relative;
   flex-shrink: 0;
   width: var(--dial);
   height: var(--dial);
-  margin: 12px 0 16px;
 }
 
 .player-dial svg {
@@ -336,4 +385,53 @@
   color: var(--theme-text-60);
   font-size: var(--theme-font-size-small);
   text-align: center;
+}
+
+/* Wide enough for the step's image on the right of the column, or the buttons to add one. The
+   two are in the middle of the room next to the settings panel, and the image takes all that
+   the column, 560px, leaves. */
+@container app (min-width: 1200px) {
+  .player {
+    --media: min(100cqw - var(--side-panel-width, 0px) - 584px, 100cqh - 48px, 960px);
+    position: relative;
+    left: calc((var(--side-panel-width, 0px) - var(--media)) / 2);
+  }
+
+  /* So the image takes its place from the page, not from here. */
+  .player-stage {
+    position: static;
+  }
+
+  .player-stage--media {
+    --dial: inherit;
+    --media: inherit;
+  }
+
+  .player-stage--media .step-media,
+  .player-add {
+    position: absolute;
+    top: 0;
+    right: auto;
+    bottom: 0;
+    left: 100%;
+    width: var(--media);
+    height: var(--media);
+    margin: auto 0;
+  }
+
+  .player-add {
+    flex-flow: row wrap;
+    align-content: center;
+    justify-content: center;
+    border: 1px dashed var(--theme-border, var(--theme-component-15));
+    border-radius: var(--theme-panel-radius);
+  }
+
+  .player-add .btn {
+    padding: var(--theme-control-padding);
+  }
+
+  .player-add span {
+    display: inline;
+  }
 }

@@ -125,28 +125,64 @@
   list-style: none;
 }
 
+/* Number, words, image and buttons, with the amount under the words and, where it is narrow, the image. */
 .steps-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto 1fr;
+  gap: 6px 10px;
   padding: 10px 8px 8px 12px;
   border-bottom: 1px solid var(--theme-border, var(--theme-component-06));
 }
 
-.steps-top,
-.steps-controls {
-  display: flex;
-  align-items: center;
+.steps-item .artifact-step-text {
+  grid-column: 2;
+  padding-top: 2px;
 }
 
-.steps-top .artifact-step-number {
-  margin-right: 12px;
+.steps-item .step-media {
+  grid-column: 3;
+  width: 72px;
 }
 
-/* Under the step's words, past its number. */
-.steps-controls {
-  margin: 4px 0 0 38px;
+.steps-item .stepper {
+  grid-area: 2 / 2 / auto / span 2;
+  place-self: start;
 }
 
-.steps-spacer {
-  flex: 1;
+.steps-buttons {
+  grid-area: 1 / 4 / span 2;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: start;
+}
+
+/* What AI drew of a step, always square. */
+.step-media {
+  display: block;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--theme-panel-radius);
+  background: var(--theme-component-06);
+}
+
+.step-media--empty,
+.step-media--waiting {
+  display: grid;
+  place-items: center;
+  color: var(--theme-text-50);
+}
+
+.step-media--waiting {
+  color: var(--theme-highlight);
+  animation: waiting-pulse 2.4s ease-in-out infinite;
+}
+
+/* Off, not only short, as .waiting. */
+@media (prefers-reduced-motion: reduce) {
+  .step-media--waiting {
+    animation: none;
+  }
 }
 
 .steps-button {
@@ -164,7 +200,7 @@
 }
 
 .steps-fields {
-  flex: 1;
+  grid-column: 2 / span 2;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -356,4 +392,96 @@
   line-height: 1.4;
   color: var(--theme-text-60);
   overflow-wrap: anywhere;
+}
+
+/* The window that asks for a reference image. */
+.draw-step-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.draw-step-hint {
+  margin: 6px 0 16px;
+  line-height: 1.4;
+}
+
+.references {
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+}
+
+.references-label {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: var(--theme-font-size-small);
+  font-weight: 600;
+}
+
+.references-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.reference {
+  position: relative;
+  cursor: pointer;
+}
+
+/* Over the image and not seen: the image shows what is picked. */
+.reference input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.reference .step-media {
+  width: 100%;
+}
+
+.reference--picked .step-media {
+  outline: 3px solid var(--theme-window-highlight);
+  outline-offset: 2px;
+}
+
+.reference:has(:focus-visible) .reference-name {
+  text-decoration: underline;
+}
+
+.reference-name {
+  display: -webkit-box;
+  margin-top: 6px;
+  overflow: hidden;
+  font-size: var(--theme-font-size-small);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* In sight however many images there are, down to the window's edge. */
+.draw-step-actions {
+  position: sticky;
+  /* Over the padding of the window, as its margins are. */
+  bottom: -24px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 0 -24px -24px;
+  padding: 16px 24px 24px;
+  background: var(--theme-window);
+}
+
+@container app (min-width: 720px) {
+  .steps-item .step-media {
+    grid-row: 1 / span 2;
+    width: 96px;
+  }
+
+  .steps-item .stepper {
+    grid-column: 2;
+  }
 }

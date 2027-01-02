@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { config } from "../../src/core/config";
-import { added, idsAfter, measured, moved, newIds, stepped } from "../../src/data/steps";
+import {
+  added,
+  findStep,
+  idsAfter,
+  measured,
+  moved,
+  newIds,
+  placeOfStep,
+  stepped,
+  withMedia,
+} from "../../src/data/steps";
 
 const { defaults, limits, reps_by, seconds_by } = config["content/artifact_editing.json"];
 const names = (steps: { text: string }[]) => steps.map(({ text }) => text);
@@ -44,6 +54,25 @@ describe("changes of steps", () => {
     expect(stepped({ text: "a", reps: limits.max_reps }, 1)).toBeNull();
     for (const { from, by } of seconds_by.slice(1))
       expect(stepped({ text: "a", seconds: from }, 1)).toEqual({ seconds: from + by });
+  });
+});
+
+describe("images of steps", () => {
+  const media = { id: "m_1", kind: "image" as const };
+  const steps = ["a", "rest", "b", "rest"].map((text) => ({ text }));
+
+  it("stay when steps are measured another way", () => {
+    expect(measured([{ text: "a", seconds: 9, media }], "unmeasured").steps).toEqual([{ text: "a", media }]);
+  });
+
+  it("go to the step they were drawn for, wherever it is by then", () => {
+    const place = placeOfStep(steps, 3);
+    expect(findStep([steps[1], steps[3], steps[0]], place)).toBe(1);
+    // One of the two is gone: the closest to where it was.
+    expect(findStep([steps[0], steps[2], steps[1]], place)).toBe(2);
+    expect(findStep([steps[0]], place)).toBeNull();
+    expect(withMedia(steps, place, media).map((step) => "media" in step)).toEqual([false, false, false, true]);
+    expect(withMedia([steps[0]], place, media)).toEqual([steps[0]]);
   });
 });
 

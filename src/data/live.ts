@@ -1,7 +1,7 @@
 // The live side of the data layer: reads the service, and keeps what it read so a
 // screen opens at once with it while it is read again.
 
-import { ApiError, type Api } from "../core/api";
+import { ApiError, mediaUrl, type Api } from "../core/api";
 import { config } from "../core/config";
 import { text } from "../core/text";
 import type { DataLayer, Loaded } from "./data";
@@ -112,6 +112,7 @@ export function createLiveData(
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    media: ({ id }) => ({ url: mediaUrl(id), still: mediaUrl(id, true) }),
     update<K extends DataKind>(kind: K, change: (value: DataKinds[K]) => DataKinds[K]) {
       const entry = entryOf(kind);
       entry.version += 1;

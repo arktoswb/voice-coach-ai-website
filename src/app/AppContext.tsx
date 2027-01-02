@@ -7,7 +7,7 @@ import { createContext, useContext } from "react";
 import type { Api } from "../core/api";
 import type { PlayerCommand } from "../core/config";
 import type { DataLayer } from "../data/data";
-import type { ExamplePrompt, LogEntry } from "../data/shapes";
+import type { ExamplePrompt, LogEntry, MediaKind, MediaReference } from "../data/shapes";
 import type { StepsChange } from "../data/steps";
 import type { PlaylistSettings } from "../player/playlist";
 import type { Telemetry } from "../telemetry/telemetry";
@@ -20,7 +20,7 @@ export interface AppActions {
   navigate(screen: ScreenState): void;
   /** Closes a full-screen screen, back to where it was opened. */
   back(): void;
-  openOverlay(overlay: Exclude<Overlay, "delete" | "log_entry" | null>): void;
+  openOverlay(overlay: Exclude<Overlay, "delete" | "log_entry" | "draw_step" | null>): void;
   closeOverlay(): void;
   login(userId: string | number): Promise<void>;
   /** Creates a user with this name and logs them in. */
@@ -53,6 +53,15 @@ export interface AppActions {
   changePlaylist(change: Partial<PlaylistSettings>): void;
   /** Shows an artifact's steps changed at once, and saves them a moment later. */
   changeSteps(artifactId: string, change: StepsChange): void;
+  /** Opens the window to pick a reference image for an image or video of a step. */
+  openDrawing(artifactId: string, index: number, kind: MediaKind): void;
+  /** The same for the step the coach is on, which waits meanwhile. */
+  drawCurrentStep(kind: MediaKind): void;
+  /** Reads the reference images again, after they could not be read. */
+  retryReferences(): void;
+  pickReference(reference: MediaReference): void;
+  /** Asks AI to draw the step of the window with the picked image, in place of what the step has. */
+  submitDrawing(): void;
   changeTitle(artifactId: string, title: string): void;
   /** It can be empty. */
   changeDescription(artifactId: string, description: string): void;
@@ -121,6 +130,11 @@ export const replayActions: AppActions = {
   playerCommand: () => undefined,
   changePlaylist: () => undefined,
   changeSteps: () => undefined,
+  openDrawing: () => undefined,
+  drawCurrentStep: () => undefined,
+  retryReferences: () => undefined,
+  pickReference: () => undefined,
+  submitDrawing: () => undefined,
   changeTitle: () => undefined,
   changeDescription: () => undefined,
   setAiAccess: () => undefined,

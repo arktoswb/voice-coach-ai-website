@@ -3,8 +3,8 @@ import { EMPTY_REQUEST, isBusy, type ScreenState } from "../app/state";
 import { clock } from "../core/format";
 import { text } from "../core/text";
 import { useData } from "../data/data";
-import { artifactById, type Artifact } from "../data/shapes";
-import { kindOf } from "../data/steps";
+import { artifactById, type Artifact, type MediaKind } from "../data/shapes";
+import { findStep, kindOf } from "../data/steps";
 import { wordFor } from "../player/commands";
 import { isEndless } from "../player/playlist";
 import { Button, IconButton } from "../shell/Button";
@@ -84,6 +84,11 @@ export function ArtifactScreen({ screen }: { screen: ScreenState }) {
   const remake = state.remakes.get(id) ?? EMPTY_REQUEST;
   // An edit while AI works would cancel the remake.
   const locked = isBusy(remake);
+  const drawnNow = new Map<number, MediaKind>();
+  for (const { artifactId, place, kind } of state.drawings) {
+    const at = artifactId === id ? findStep(steps, place) : null;
+    if (at !== null) drawnNow.set(at, kind);
+  }
   // As the user saw them, for a replay: the artifact may have been changed since.
   const isOn = (setting: (typeof PLAYLIST)[number]) => (screen[setting] ?? playlist[setting]) === true;
   return (
@@ -122,6 +127,7 @@ export function ArtifactScreen({ screen }: { screen: ScreenState }) {
           // The service keeps no artifact without steps.
           minSteps={1}
           onChange={(change) => actions.changeSteps(id, change)}
+          drawing={{ now: drawnNow, onDraw: (index, kind) => actions.openDrawing(id, index, kind) }}
         >
           <p className="artifact-how">{howOf(steps)}</p>
         </StepsEditor>

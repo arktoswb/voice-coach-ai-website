@@ -9,7 +9,8 @@ import type { PlayerView } from "../app/state";
 import { config, type PlayerCommand, type PlayerIssue } from "../core/config";
 import { text } from "../core/text";
 import { keepScreenOn } from "../core/wakeLock";
-import type { Artifact } from "../data/shapes";
+import type { Artifact, StepMedia } from "../data/shapes";
+import { placeOfStep, withMedia, type StepPlace } from "../data/steps";
 import type { Flat, ScreenState } from "../telemetry/check";
 import type { TrackInput } from "../telemetry/telemetry";
 import type { CoachVoice } from "./coachVoice";
@@ -70,6 +71,10 @@ export interface Player {
   hold(): void;
   /** Back from hold(): still paused, and listening. */
   release(): void;
+  /** The current step, to find it in the artifact as it is now. */
+  place(): StepPlace;
+  /** Shows what AI drew of a step since the session started. */
+  showMedia(place: StepPlace, media: StepMedia): void;
   screen(): ScreenState;
   view(): PlayerView;
   /** Ends it, with nothing more said, heard or changed. */
@@ -82,7 +87,8 @@ const after = (seconds: number, run: () => void) => setTimeout(run, seconds * 10
 
 export function createPlayer(options: PlayerOptions): Player {
   const { artifact, onChange } = options;
-  const { title, steps, playlist: startSettings } = artifact.document;
+  const { title, playlist: startSettings } = artifact.document;
+  let { steps } = artifact.document;
   const artifactId = String(artifact.id);
   const playlist = createPlaylist(steps.length, startSettings);
   // The service measures all steps of an artifact alike, so the first one tells.
@@ -148,6 +154,8 @@ export function createPlayer(options: PlayerOptions): Player {
       step_text: now.text,
       step_seconds: now.seconds,
       step_reps: now.reps,
+      step_media_id: now.media?.id,
+      step_media_kind: now.media?.kind,
       step_has_answer: now.answer ? true : null,
       step_answer: phase === "answer" ? now.answer : null,
       answer_right: answer?.right,
@@ -507,6 +515,11 @@ export function createPlayer(options: PlayerOptions): Player {
       if (!held) return;
       held = false;
       listenSoon();
+    },
+    place: () => placeOfStep(steps, playlist.current()),
+    showMedia(place, media) {
+      steps = withMedia(steps, place, media);
+      onChange();
     },
     screen,
     view: () => ({

@@ -1,16 +1,18 @@
 import { useState, type ReactNode } from "react";
 import { useApp } from "../app/AppContext";
-import { EMPTY_REQUEST, isBusy, type PlayerView, type ScreenState } from "../app/state";
+import { EMPTY_REQUEST, isBusy, type PlayerView, type ScreenState, type StepDrawing } from "../app/state";
 import { config, type PlayerCommand } from "../core/config";
 import { clock, stepAmount } from "../core/format";
 import { text } from "../core/text";
-import { useData } from "../data/data";
-import { artifactById } from "../data/shapes";
+import { useData, type DataLayer } from "../data/data";
+import { artifactById, type MediaKind, type StepMedia } from "../data/shapes";
+import { findStep } from "../data/steps";
 import { wordFor } from "../player/commands";
 import { Button, IconButton } from "../shell/Button";
 import { BackIcon, CheckGlyph, PauseGlyph, PlayGlyph, RepeatGlyph, SkipGlyph } from "../shell/icons";
 import { FlowSteps, Footer } from "./CoachParts";
 import { PlaceholderScreen } from "./PlaceholderScreen";
+import { MEDIA_ICONS, MEDIA_KINDS, MediaBox, StepMediaView } from "./StepMedia";
 
 const { timing } = config["content/player.json"];
 /** Bars that move while the coach listens, so the user sees when to speak. */
@@ -36,16 +38,22 @@ function FromArtifact({ screen }: { screen: ScreenState }) {
   const shown: ScreenState = { artifact_title: artifact.document.title, step_text: step.text, ...screen };
   if (step.seconds !== undefined) shown.step_seconds = step.seconds;
   if (step.reps !== undefined) shown.step_reps = step.reps;
+  if (step.media) Object.assign(shown, { step_media_id: step.media.id, step_media_kind: step.media.kind });
   return <Player screen={shown} />;
 }
 
 function Player({ screen }: { screen: ScreenState }) {
-  const { state, actions } = useApp();
+  const { state, actions, data } = useApp();
   const paused = screen.player_state === "paused";
   const phase = String(screen.phase ?? "step");
   const right = phase === "answer" && screen.answer_right === true;
   const finish: PlayerCommand = screen.step_reps !== undefined && phase === "step" ? "done" : "next";
   const quiet = phase !== "step" && !right;
+  const media: StepMedia | null =
+    screen.step_media_id === undefined
+      ? null
+      : { id: String(screen.step_media_id), kind: screen.step_media_kind === "video" ? "video" : "image" };
+  const drawn = media ? null : drawnNow(screen, state.drawings, data);
   // These are the artifact's own settings, and an edit while AI works would cancel the remake.
   const locked = isBusy(state.remakes.get(String(screen.artifact_id)) ?? EMPTY_REQUEST);
   return (
@@ -72,7 +80,38 @@ function Player({ screen }: { screen: ScreenState }) {
         </span>
       </div>
 
-      <Dial screen={screen} quiet={quiet} />
+      <div className={media || drawn ? "player-stage player-stage--media" : "player-stage"}>
+        {media ? (
+          <StepMediaView media={media} step={String(screen.step_text)} />
+        ) : drawn ? (
+          <MediaBox
+            kind={drawn}
+            label={text(`step_media.drawing_${drawn}`, { step: String(screen.step_text) })}
+            waiting
+          />
+        ) : (
+          <div className="player-add">
+            {MEDIA_KINDS.map((kind) => {
+              const Icon = MEDIA_ICONS[kind];
+              const label = text(`step_media.add_${kind}`);
+              return (
+                <Button
+                  key={kind}
+                  variant="cancel"
+                  aria-label={label}
+                  title={label}
+                  disabled={locked}
+                  onClick={() => actions.drawCurrentStep(kind)}
+                >
+                  <Icon />
+                  <span>{label}</span>
+                </Button>
+              );
+            })}
+          </div>
+        )}
+        <Dial screen={screen} quiet={quiet} />
+      </div>
       <p className="player-step">{screen.step_text}</p>
       {screen.step_answer !== undefined && <p className="player-answer">{screen.step_answer}</p>}
       <p className="player-next">{nextOf(screen, phase)}</p>
@@ -124,6 +163,21 @@ function Player({ screen }: { screen: ScreenState }) {
       </Footer>
     </div>
   );
+}
+
+/** What AI draws now of the step on screen. */
+function drawnNow(screen: ScreenState, drawings: readonly StepDrawing[], data: DataLayer): MediaKind | null {
+  const artifacts = data.get("artifacts");
+  const artifact = artifacts.status === "ready" ? artifactById(artifacts.value, screen.artifact_id) : undefined;
+  if (!artifact) return null;
+  const { steps } = artifact.document;
+  const drawing = drawings.find(
+    ({ artifactId, place }) =>
+      artifactId === String(artifact.id) &&
+      place.text === screen.step_text &&
+      findStep(steps, place) === screen.step_index,
+  );
+  return drawing?.kind ?? null;
 }
 
 /** What comes after the step on screen, with its time or its count. */

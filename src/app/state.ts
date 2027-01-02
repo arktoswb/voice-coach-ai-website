@@ -6,13 +6,14 @@
 // the data layer (src/data/data.ts).
 
 import type { PlayerCommand, PlayerIssue } from "../core/config";
-import type { StepsChange } from "../data/steps";
+import type { MediaKind, MediaReference } from "../data/shapes";
+import type { StepPlace, StepsChange } from "../data/steps";
 import type { ScreenState } from "../telemetry/check";
 
 export type { ScreenState };
 
 /** Overlays that are not screens of their own in telemetry, so replay does not show them. */
-export type Overlay = "user_menu" | "licenses" | "delete" | "log_entry" | null;
+export type Overlay = "user_menu" | "licenses" | "delete" | "log_entry" | "draw_step" | null;
 
 export interface Toast {
   id: number;
@@ -42,6 +43,23 @@ export const EMPTY_REQUEST: AiRequest = { prompt: "", taskId: null, status: "dra
 
 /** Whether the request is on its way, so its box waits. */
 export const isBusy = ({ status }: AiRequest): boolean => status === "starting" || status === "waiting";
+
+/** A step AI draws now. */
+export interface StepDrawing {
+  artifactId: string;
+  /** The step when the user asked. It can move meanwhile. */
+  place: StepPlace;
+  kind: MediaKind;
+}
+
+/** The window where the user picks the image a drawing takes its style from, before AI starts. */
+export interface DrawingDraft extends StepDrawing {
+  /** Best first. Null until the service gave them. */
+  references: MediaReference[] | null;
+  picked: MediaReference | null;
+  /** For the user, when they could not be read. */
+  error: string | null;
+}
 
 /** The artifact being written by hand. */
 export interface ManualDraft extends StepsChange {
@@ -122,6 +140,10 @@ export interface AppState {
   create: AiRequest;
   /** The remake box of each artifact, by its id. One that is not here is empty. */
   remakes: ReadonlyMap<string, AiRequest>;
+  /** One that failed, or took too long, is no longer here: a toast tells it. */
+  drawings: readonly StepDrawing[];
+  /** Kept after its window closes, so it keeps its content while it animates out. */
+  drawingDraft: DrawingDraft | null;
   manual: ManualDraft;
   feedback: Record<FeedbackKind, FeedbackDraft>;
   /**
@@ -150,6 +172,8 @@ export type AppAction =
   | { type: "create"; create: AiRequest }
   /** Null empties the box. */
   | { type: "remake"; artifactId: string; remake: AiRequest | null }
+  | { type: "drawings"; drawings: readonly StepDrawing[] }
+  | { type: "drawing_draft"; drawingDraft: DrawingDraft | null }
   | { type: "manual"; manual: ManualDraft }
   | { type: "feedback"; kind: FeedbackKind; feedback: FeedbackDraft }
   | { type: "ai_access"; aiAccess: ReadonlyMap<string, boolean> }
@@ -183,6 +207,8 @@ export function sameScreen(a: ScreenState | null, b: ScreenState | null): boolea
 const EMPTY_DRAFTS = {
   create: EMPTY_REQUEST,
   remakes: new Map<string, AiRequest>(),
+  drawings: [] as readonly StepDrawing[],
+  drawingDraft: null,
   manual: EMPTY_MANUAL,
   feedback: { feature_request: EMPTY_FEEDBACK, contact_message: EMPTY_FEEDBACK },
   logEntry: EMPTY_LOG_ENTRY,
@@ -242,6 +268,10 @@ export function reduce(state: AppState, action: AppAction): AppState {
       else remakes.delete(action.artifactId);
       return { ...state, remakes };
     }
+    case "drawings":
+      return { ...state, drawings: action.drawings };
+    case "drawing_draft":
+      return { ...state, drawingDraft: action.drawingDraft };
     case "manual":
       return { ...state, manual: action.manual };
     case "feedback":
